@@ -181,6 +181,8 @@ public partial class MainWindow : Window
                 s.WindowHeight = r.Height;
             }
             s.Save();
+            if (s.AutoCleanOnExit && Active?.Core != null)
+                _ = Active.Core.Profile.ClearBrowsingDataAsync();
         }
 
         int? browserPid = null;
@@ -722,6 +724,9 @@ public partial class MainWindow : Window
         m.Items.Add(Item("Mở lại tab vừa đóng", "", ReopenClosedTab, "Ctrl+Shift+T"));
         m.Items.Add(Item("Lưu dấu trang", "", ToggleBookmark, "Ctrl+D"));
         m.Items.Add(Item("Chia đôi màn hình (xem 2 trang)", "", () => _ = ToggleSplitViewAsync(), "Ctrl+Shift+V"));
+        m.Items.Add(Item("Chế độ Đọc tập trung", "", () => _ = ToggleReaderModeAsync(), "Ctrl+Shift+R"));
+        m.Items.Add(Item("Lưu trang đọc ngoại tuyến", "", () => _ = SavePageOfflineAsync(), "Ctrl+Shift+O"));
+        m.Items.Add(Item("Két mật khẩu cục bộ...", "", OpenPasswordVault));
         m.Items.Add(Item("Hình trong hình (PiP)", "", () => _ = TogglePictureInPictureAsync(), "Ctrl+Shift+P"));
         m.Items.Add(Item("Tải xuống", "", () => DownloadsWindow.ShowFor(this), "Ctrl+J"));
         m.Items.Add(Item("Tiện ích mở rộng (Nhà phát triển)", "", () => ExtensionsWindow.ShowFor(this)));
@@ -1185,6 +1190,8 @@ public partial class MainWindow : Window
         else if (ctrl && shift && key == Key.S) _ = SummarizePageAsync();
         else if (ctrl && shift && key == Key.G) _ = PushGitHubNowAsync();
         else if (ctrl && shift && key == Key.V) _ = ToggleSplitViewAsync();
+        else if (ctrl && shift && key == Key.R) _ = ToggleReaderModeAsync();
+        else if (ctrl && shift && key == Key.O) _ = SavePageOfflineAsync();
         else if (ctrl && key == Key.D) ToggleBookmark();
         else if (ctrl && shift && key == Key.A) ShowAiPanel(AiColumn.Width.Value <= 0);
         else if (ctrl && key == Key.T) _ = NewTabAndFocusAsync();
@@ -1269,5 +1276,61 @@ public partial class MainWindow : Window
         }
         if (IsIncognito)
             Background = new SolidColorBrush(Color.FromRgb(0x2A, 0x1F, 0x45));
+    }
+
+    async Task ToggleReaderModeAsync()
+    {
+        if (Active?.Core == null) return;
+        const string script = """
+            (() => {
+                if (window.__hdReaderActive) { location.reload(); return; }
+                window.__hdReaderActive = true;
+                const el = document.querySelector('article, main, [role="main"]') || document.body;
+                const title = document.title || '';
+                const html = el.innerHTML;
+                document.head.innerHTML = `<meta charset="utf-8"><title>${title}</title><style>
+                    body { background:#18181b; color:#e4e4e7; font:19px/1.75 system-ui,sans-serif; max-width:740px; margin:40px auto; padding:0 24px; }
+                    img, video { max-width:100%; height:auto; border-radius:8px; }
+                    a { color:#60a5fa; }
+                    h1,h2,h3 { color:#fafafa; line-height:1.3; }
+                </style>`;
+                document.body.innerHTML = `<h1>${title}</h1>${html}`;
+            })();
+            """;
+        try { await Active.Core.ExecuteScriptAsync(script); } catch { }
+    }
+
+    async Task SavePageOfflineAsync()
+    {
+        if (Active?.Core == null) return;
+        try
+        {
+            var raw = await Active.Core.ExecuteScriptAsync("document.documentElement.outerHTML");
+            var html = System.Text.Json.JsonSerializer.Deserialize<string>(raw) ?? "";
+            if (string.IsNullOrWhiteSpace(html)) return;
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Filter = "Trang web ngoại tuyến (*.html)|*.html",
+                FileName = string.Join("_", (Active.Title ?? "trang-web").Split(System.IO.Path.GetInvalidFileNameChars())) + ".html"
+            };
+            if (dlg.ShowDialog(this) == true)
+            {
+                await System.IO.File.WriteAllTextAsync(dlg.FileName, html, System.Text.Encoding.UTF8);
+                StatusText.Text = $"Đã lưu trang ngoại tuyến: {System.IO.Path.GetFileName(dlg.FileName)}";
+            }
+        }
+        catch { }
+    }
+
+    void OpenPasswordVault()
+    {
+        var entries = PasswordVault.LoadAll();
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"Két mật khẩu cục bộ (mã hóa Windows DPAPI) — Hiện có {entries.Count} tài khoản:\n");
+        foreach (var e in entries.Take(15))
+            sb.AppendLine($"• {e.Host} | {e.Username}");
+        if (entries.Count == 0)
+            sb.AppendLine("(Chưa có mật khẩu nào được lưu)");
+        MessageBox.Show(this, sb.ToString(), "Két mật khẩu cục bộ - Trình duyệt HD", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 }

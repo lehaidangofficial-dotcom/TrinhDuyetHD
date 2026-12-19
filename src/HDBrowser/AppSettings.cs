@@ -24,6 +24,12 @@ public sealed class AppSettings
     public string GitHubSyncFolder { get; set; } = "";
     public bool GitHubAutoSync { get; set; }
     public List<BookmarkEntry> Bookmarks { get; set; } = [];
+    public bool HttpsOnlyMode { get; set; } = true;
+    public bool AntiFingerprintEnabled { get; set; } = true;
+    public bool AutoCleanOnExit { get; set; }
+    public bool RestoreSessionOnStartup { get; set; } = true;
+    public bool VerticalTabs { get; set; }
+    public List<string> SavedSessionUrls { get; set; } = [];
 
     /// <summary>Địa chỉ file JSON mô tả bản mới (để trống: chưa có máy chủ cập nhật).</summary>
     public string UpdateUrl { get; set; } = "";

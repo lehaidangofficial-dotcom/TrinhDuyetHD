@@ -54,7 +54,7 @@ public partial class App : Application
         {
             Language = "vi",
             AreBrowserExtensionsEnabled = enableExtensions,
-            AdditionalBrowserArguments = "--enable-quic --enable-gpu-rasterization --enable-zero-copy --ignore-gpu-blocklist",
+            AdditionalBrowserArguments = "--enable-quic --enable-gpu-rasterization --enable-zero-copy --ignore-gpu-blocklist --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-background-networking",
         };
         return CoreWebView2Environment.CreateAsync(null, userDataFolder, options);
     }

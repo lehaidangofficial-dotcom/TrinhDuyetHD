@@ -103,6 +103,12 @@ public sealed class BrowserTab
         core.SourceChanged += (_, _) => { Url = core.Source; Raise(); };
         core.NavigationStarting += (_, e) =>
         {
+            if (SecurityShield.TryUpgradeToHttps(e.Uri, out var httpsUrl))
+            {
+                e.Cancel = true;
+                core.Navigate(httpsUrl);
+                return;
+            }
             if (App.Settings.AdBlockEnabled && ShouldBlockNavigation(core, e))
             {
                 e.Cancel = true;
@@ -378,6 +384,9 @@ public sealed class BrowserTab
                 core.RemoveScriptToExecuteOnDocumentCreated(_popupScriptId);
             _ytScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(YouTubeAdBlock.Script(App.Settings.AdBlockEnabled));
             _popupScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(PopupBlock.Script(App.Settings.AdBlockEnabled));
+            if (App.Settings.AntiFingerprintEnabled)
+                await core.AddScriptToExecuteOnDocumentCreatedAsync(SecurityShield.AntiFingerprintScript);
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(SecurityShield.MouseGesturesScript);
         }
         catch { }
     }
