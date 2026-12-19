@@ -10,6 +10,7 @@
         <Grid.RowDefinitions>
             <RowDefinition x:Name="TabsRow" Height="Auto"/>
             <RowDefinition x:Name="ToolbarRow" Height="Auto"/>
+            <RowDefinition x:Name="BookmarksRow" Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition x:Name="StatusRow" Height="Auto"/>
         </Grid.RowDefinitions>
@@ -109,8 +110,14 @@
             </Grid>
         </Border>
 
+        <!-- Thanh dấu trang -->
+        <Border x:Name="BookmarkBarBorder" Grid.Row="2" Visibility="Collapsed" Background="{DynamicResource ToolbarBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="8,3">
+            <WrapPanel x:Name="BookmarkBar" Orientation="Horizontal"/>
+        </Border>
+
         <!-- Nội dung: các tab + thanh AI -->
-        <Grid Grid.Row="2" Background="{DynamicResource ToolbarBrush}">
+        <Grid Grid.Row="3" Background="{DynamicResource ToolbarBrush}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MinWidth="300"/>
                 <ColumnDefinition x:Name="SplitterColumn" Width="0"/>
@@ -141,7 +148,7 @@
         </Grid>
 
         <!-- Thanh trạng thái -->
-        <Border Grid.Row="3" Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource BorderBrush}"
+        <Border Grid.Row="4" Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="0,1,0,0" Padding="10,3">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">

@@ -76,6 +76,7 @@ public partial class MainWindow : Window
 
         StartupTrace.Mark("đặt vị trí cửa sổ xong");
         BuildAiServiceButtons();
+        RenderBookmarks();
         StartupTrace.Mark("nút AI xong");
         // Bắt đầu tạo tab ngay khi cửa sổ có HWND, không chờ vẽ xong khung hình đầu tiên.
         SourceInitialized += (s, _) => OnLoaded(s, new RoutedEventArgs());
@@ -719,6 +720,8 @@ public partial class MainWindow : Window
         m.Items.Add(Item("Cửa sổ ẩn danh mới", "", () => new MainWindow(true).Show(), "Ctrl+Shift+N"));
         m.Items.Add(new Separator());
         m.Items.Add(Item("Mở lại tab vừa đóng", "", ReopenClosedTab, "Ctrl+Shift+T"));
+        m.Items.Add(Item("Lưu dấu trang", "", ToggleBookmark, "Ctrl+D"));
+        m.Items.Add(Item("Chia đôi màn hình (xem 2 trang)", "", () => _ = ToggleSplitViewAsync(), "Ctrl+Shift+V"));
         m.Items.Add(Item("Hình trong hình (PiP)", "", () => _ = TogglePictureInPictureAsync(), "Ctrl+Shift+P"));
         m.Items.Add(Item("Tải xuống", "", () => DownloadsWindow.ShowFor(this), "Ctrl+J"));
         m.Items.Add(Item("Tiện ích mở rộng (Nhà phát triển)", "", () => ExtensionsWindow.ShowFor(this)));
@@ -1021,6 +1024,68 @@ public partial class MainWindow : Window
         StatusText.Text = msg;
     }
 
+    void ToggleBookmark()
+    {
+        if (Active == null || string.IsNullOrWhiteSpace(Active.Url) || Active.Url == "about:blank")
+            return;
+        var existing = App.Settings.Bookmarks.FirstOrDefault(b => b.Url == Active.Url);
+        if (existing != null)
+        {
+            App.Settings.Bookmarks.Remove(existing);
+            StatusText.Text = "Đã xóa khỏi dấu trang.";
+        }
+        else
+        {
+            App.Settings.Bookmarks.Add(new BookmarkEntry
+            {
+                Title = string.IsNullOrWhiteSpace(Active.Title) ? Active.Url : Active.Title,
+                Url = Active.Url
+            });
+            StatusText.Text = "Đã lưu vào thanh dấu trang.";
+        }
+        App.Settings.Save();
+        RenderBookmarks();
+    }
+
+    void RenderBookmarks()
+    {
+        BookmarkBar.Children.Clear();
+        BookmarkBarBorder.Visibility = App.Settings.Bookmarks.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var bm in App.Settings.Bookmarks)
+        {
+            var btn = new Button
+            {
+                Content = bm.Title.Length > 26 ? bm.Title[..26] + "…" : bm.Title,
+                ToolTip = $"{bm.Title}\n{bm.Url}\n(Chuột phải để xóa)",
+                Margin = new Thickness(0, 0, 6, 0),
+                Padding = new Thickness(8, 2, 8, 2),
+                FontSize = 12,
+                Style = (Style)FindResource("ToolbarButtonStyle")
+            };
+            btn.Click += (_, _) => Active?.Navigate(bm.Url);
+            btn.MouseRightButtonUp += (_, _) =>
+            {
+                App.Settings.Bookmarks.Remove(bm);
+                App.Settings.Save();
+                RenderBookmarks();
+            };
+            BookmarkBar.Children.Add(btn);
+        }
+    }
+
+    async Task ToggleSplitViewAsync()
+    {
+        if (AiColumn.Width.Value > 0)
+        {
+            ShowAiPanel(false);
+            return;
+        }
+        ShowAiPanel(true);
+        await (AiReady ?? Task.CompletedTask);
+        if (_aiView?.CoreWebView2 != null && Active != null && !string.IsNullOrWhiteSpace(Active.Url))
+            _aiView.CoreWebView2.Navigate(Active.Url);
+    }
+
     public void SelectAiService(string key)
     {
         var match = AiServicesList.FirstOrDefault(a => a.Key == key);
@@ -1119,6 +1184,8 @@ public partial class MainWindow : Window
         else if (ctrl && shift && key == Key.P) _ = TogglePictureInPictureAsync();
         else if (ctrl && shift && key == Key.S) _ = SummarizePageAsync();
         else if (ctrl && shift && key == Key.G) _ = PushGitHubNowAsync();
+        else if (ctrl && shift && key == Key.V) _ = ToggleSplitViewAsync();
+        else if (ctrl && key == Key.D) ToggleBookmark();
         else if (ctrl && shift && key == Key.A) ShowAiPanel(AiColumn.Width.Value <= 0);
         else if (ctrl && key == Key.T) _ = NewTabAndFocusAsync();
         else if (ctrl && key == Key.N) new MainWindow(false).Show();
@@ -1170,6 +1237,7 @@ public partial class MainWindow : Window
     {
         ApplyTitleBarTheme();
         BuildAiServiceButtons();
+        RenderBookmarks();
         foreach (var t in Tabs)
         {
             UpdateHeader(t);

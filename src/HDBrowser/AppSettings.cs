@@ -23,6 +23,7 @@ public sealed class AppSettings
     public string AiProjectFolder { get; set; } = "";
     public string GitHubSyncFolder { get; set; } = "";
     public bool GitHubAutoSync { get; set; }
+    public List<BookmarkEntry> Bookmarks { get; set; } = [];
 
     /// <summary>Địa chỉ file JSON mô tả bản mới (để trống: chưa có máy chủ cập nhật).</summary>
     public string UpdateUrl { get; set; } = "";
@@ -79,6 +80,12 @@ public sealed class AppSettings
         {
         }
     }
+}
+
+public sealed class BookmarkEntry
+{
+    public string Title { get; set; } = "";
+    public string Url { get; set; } = "";
 }
 
 /// <summary>Đọc/ghi cài đặt bằng mã sinh sẵn (không dùng reflection): mở app nhanh hơn.</summary>

@@ -2,7 +2,7 @@
 ; Kh�ng d?t l�m tr�nh duy?t m?c d?nh, kh�ng dang k� li�n k?t file hay giao th?c.
 
 #define AppName "Tr�nh duy?t HD"
-#define AppVersion "1.0.10"
+#define AppVersion "1.0.11"
 #define AppExe "HDBrowser.exe"
 
 [Setup]
