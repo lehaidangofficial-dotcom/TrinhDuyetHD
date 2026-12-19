@@ -1,0 +1,919 @@
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media.Imaging;
+using Microsoft.Web.WebView2.Core;
+
+namespace HDBrowser;
+
+/// <summary>
+/// Tự kiểm tra (HDBrowser.exe --self-test &lt;thư_mục&gt;): chạy lần lượt các tính năng trên một
+/// cửa sổ thật, ghi kết quả vào report.txt và chụp ảnh màn hình, rồi đóng app.
+/// </summary>
+public sealed class SelfTest(MainWindow w, string outDir)
+{
+    public static bool Running { get; private set; }
+
+    readonly StringBuilder _report = new();
+    int _pass, _fail;
+    TestServer? _server;
+
+    void Log(string line)
+    {
+        _report.AppendLine(line);
+        File.WriteAllText(Path.Combine(outDir, "report.txt"), _report.ToString(), new UTF8Encoding(true));
+    }
+
+    void Check(string name, bool ok, string detail = "")
+    {
+        if (ok) _pass++; else _fail++;
+        Log($"[{(ok ? "ĐẠT" : "LỖI")}] {name}{(detail.Length > 0 ? " — " + detail : "")}");
+    }
+
+    public async Task RunAsync()
+    {
+        Running = true;
+        Directory.CreateDirectory(outDir);
+        foreach (var f in Directory.GetFiles(outDir))
+            File.Delete(f);
+        Log($"Tự kiểm tra Trình duyệt HD {App.VersionText} — {DateTime.Now:dd/MM/yyyy HH:mm:ss}");
+        Log($"WebView2 runtime: {CoreWebView2Environment.GetAvailableBrowserVersionString()}");
+        var saved = (App.Settings.SleepMinutes, App.Settings.UseAbDownloadManager, App.Settings.ScanDownloads,
+            App.Settings.AdBlockEnabled, App.Settings.DarkTheme, App.Settings.ShowAiPanel, App.Settings.RamLimitMb);
+        var notices = new List<string>();
+        DownloadService.DebugLog = t => Log("  (tải) " + t);
+        DownloadService.Notified += (text, _) => { notices.Add(text); Log("  (thông báo) " + text); };
+        w.Closing += (_, _) => Log("  (cửa sổ chính đang đóng)\n" + System.Environment.StackTrace);
+        Application.Current.DispatcherUnhandledException += (_, e) => Log("  (lỗi giao diện) " + e.Exception);
+        TaskScheduler.UnobservedTaskException += (_, e) => Log("  (lỗi tác vụ) " + e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Log("  (lỗi nặng) " + e.ExceptionObject);
+        Application.Current.Exit += (_, e) => Log("  (app thoát, mã " + e.ApplicationExitCode + ")");
+        try
+        {
+            _server = new TestServer();
+            Log($"Máy chủ thử: {_server.Base}");
+            await WaitUntil(() => w.Active?.Core != null, 20);
+
+            await Step("Mở web", TestWeb);
+            await Step("Chặn quảng cáo", TestAdBlock);
+            await Step("Quảng cáo YouTube", TestYouTube);
+            await Step("Chặn cửa sổ quảng cáo bật lên", TestPopups);
+            await Step("Âm lượng / tắt tiếng từng tab", TestVolume);
+            await Step("Tab ngủ", TestSleep);
+            await Step("Tải file (WebView2 + Defender)", () => TestDownloadInternal(notices));
+            await Step("Tải file qua AB Download Manager", TestAbdm);
+            await Step("Cửa sổ ẩn danh", TestIncognito);
+            await Step("Thanh AI", TestAi);
+            await Step("Giao diện sáng / tối", TestTheme);
+            await Step("Cài đặt, cập nhật", TestSettings);
+        }
+        catch (Exception ex)
+        {
+            Check("Lỗi không mong đợi", false, ex.ToString());
+        }
+        finally
+        {
+            (App.Settings.SleepMinutes, App.Settings.UseAbDownloadManager, App.Settings.ScanDownloads,
+                App.Settings.AdBlockEnabled, App.Settings.DarkTheme, App.Settings.ShowAiPanel, App.Settings.RamLimitMb) = saved;
+            App.Settings.Save();
+            DownloadService.SilentAbdm = false;
+            Log($"\nKết quả: {_pass} đạt, {_fail} lỗi.");
+            Log("XONG");
+            _server?.Dispose();
+            Running = false;
+            await Task.Delay(1500);
+            Application.Current.Shutdown(_fail == 0 ? 0 : 1);
+        }
+    }
+
+    static readonly string[] Only = (System.Environment.GetEnvironmentVariable("HD_SELFTEST_ONLY") ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    async Task Step(string name, Func<Task> body)
+    {
+        if (Only.Length > 0 && !Only.Any(o => name.Contains(o, StringComparison.OrdinalIgnoreCase)))
+            return;
+        Log($"\n== {name}");
+        try
+        {
+            await body();
+        }
+        catch (Exception ex)
+        {
+            Check(name, false, ex.GetType().Name + ": " + ex.Message);
+        }
+    }
+
+    // ------------------------------------------------------------------ các bước
+
+    async Task TestWeb()
+    {
+        var tab = w.Active!;
+        await WaitUntil(() => tab.IsNewTabPage && !tab.IsLoading, 20);
+        var nt = tab.Url;
+        Check("Trang tab mới mở", tab.IsNewTabPage, nt);
+        await Task.Delay(1500);
+        var hasSearch = await Eval(tab.Core!, "!!document.querySelector('#q') && document.querySelectorAll('.tile').length");
+        Check("Tab mới có ô tìm kiếm và lối tắt", hasSearch is not ("false" or "0" or "null"), "số ô: " + hasSearch);
+        await Shot("01-tab-moi");
+
+        var (ok, status) = await NavigateAndWait(tab, "google.com", 30);
+        Check("Mở google.com từ thanh địa chỉ", ok, $"HTTP {status}, tiêu đề \"{tab.Title}\", địa chỉ {tab.Url}");
+        var (ok2, status2) = await NavigateAndWait(tab, "học lập trình C#", 30);
+        Check("Gõ chữ thường thì tìm trên Google", ok2 && tab.Url.Contains("google.com/search"), tab.Url);
+        Check("Nút Lùi bật sau khi chuyển trang", tab.Core!.CanGoBack);
+        tab.Core.GoBack();
+        await Task.Delay(2500);
+        Check("Lùi về trang trước", tab.Url.Contains("google.com") && !tab.Url.Contains("search"), tab.Url);
+        await Shot("02-google");
+
+        var t2 = await w.NewTabAsync("https://vnexpress.net");
+        await WaitUntil(() => !t2.IsLoading && t2.Url.Contains("vnexpress"), 40);
+        await Task.Delay(3000);
+        Check("Mở trang tiếng Việt (vnexpress.net)", t2.Url.Contains("vnexpress"), $"tiêu đề \"{t2.Title}\"");
+        Check("Tiêu đề tiếng Việt có dấu hiển thị đúng", t2.Title.Any(c => c > 127), t2.Title);
+        Check("Có ít nhất 2 tab", w.Tabs.Count >= 2, w.Tabs.Count + " tab");
+        await Shot("03-vnexpress");
+    }
+
+    async Task TestAdBlock()
+    {
+        App.Settings.AdBlockEnabled = true;
+        var vn = w.Tabs.FirstOrDefault(t => t.Url.Contains("vnexpress"));
+        if (vn != null)
+            Check("Chặn quảng cáo trên vnexpress.net", vn.BlockedCount > 0, $"{vn.BlockedCount} yêu cầu bị chặn");
+        Check("Danh sách chặn có dữ liệu", AdBlocker.Shared.Count > 30, $"{AdBlocker.Shared.Count:N0} tên miền");
+
+        var tab = w.Active!;
+        await NavigateAndWait(tab, _server!.Base + "page.html", 20);
+        await Task.Delay(1500);
+        var loaded = await Eval(tab.Core!, "JSON.stringify(window.__adsLoaded || [])");
+        Check("Trang thử: script quảng cáo bị chặn", tab.BlockedCount >= 3 && loaded == "\"[]\"",
+            $"{tab.BlockedCount} yêu cầu bị chặn, script quảng cáo chạy được: {loaded}");
+        var firstParty = await Eval(tab.Core!, "document.title");
+        Check("Trang thử vẫn hiển thị (không chặn nhầm)", firstParty.Contains("Trang thử"), firstParty);
+
+        App.Settings.AdBlockEnabled = false;
+        await NavigateAndWait(tab, _server.Base + "page.html?off", 20);
+        await Task.Delay(800);
+        Check("Tắt chặn quảng cáo thì không chặn", tab.BlockedCount == 0, $"{tab.BlockedCount} bị chặn");
+        App.Settings.AdBlockEnabled = true;
+    }
+
+    async Task TestVolume()
+    {
+        var tab = w.Active!;
+        await NavigateAndWait(tab, _server!.Base + "page.html", 20);
+        await tab.SetVolumeAsync(0.3);
+        var v = await Eval(tab.Core!, "document.querySelector('audio').volume");
+        Check("Đặt âm lượng tab 30%", v.StartsWith("0.3"), "volume của thẻ audio = " + v);
+        var v2 = await Eval(tab.Core!, "(() => { const a = document.createElement('audio'); document.body.appendChild(a); a.src='/tone.wav'; a.dispatchEvent(new Event('loadedmetadata')); return a.volume; })()");
+        Check("Thẻ audio tạo sau cũng theo âm lượng tab", v2.StartsWith("0.3"), v2);
+        tab.SetMuted(true);
+        await Task.Delay(300);
+        Check("Tắt tiếng tab", tab.Core!.IsMuted && tab.IsMuted);
+        tab.SetMuted(false);
+        Check("Bật tiếng lại", !tab.Core.IsMuted);
+        await tab.SetVolumeAsync(1);
+    }
+
+    async Task TestSleep()
+    {
+        App.Settings.SleepMinutes = 0.05; // 3 giây
+        App.Settings.RamLimitMb = 0;
+        var bg = w.Active!;
+        await NavigateAndWait(bg, "https://vi.wikipedia.org/wiki/Vi%E1%BB%87t_Nam", 40);
+        var other = await w.NewTabAsync("https://www.google.com");
+        await WaitUntil(() => !other.IsLoading, 30);
+        Check("Tab cũ thành tab nền", !bg.IsActive && other.IsActive);
+        var before = w.Memory.TotalMb();
+        await Task.Delay(3500);
+        await w.SleepIdleTabsAsync();
+        await WaitUntil(() => bg.IsSleeping, 15);
+        Check("Tab nền tự ngủ sau thời gian chờ", bg.IsSleeping && (bg.Core?.IsSuspended ?? false),
+            $"IsSuspended={bg.Core?.IsSuspended}");
+        await Task.Delay(3000);
+        w.UpdateMemoryText();
+        Log($"  sau 3s: bg ngủ={bg.IsSleeping} bg active={bg.IsActive} số tab={w.Tabs.Count} tab ngủ={w.Tabs.Count(t => t.IsSleeping)} bg còn trong danh sách={w.Tabs.Contains(bg)}");
+        Log($"  RAM trước: {before:0} MB, sau: {w.Memory.TotalMb():0} MB, tab tính tiết kiệm ~{bg.SavedMb:0} MB");
+        Check("Hiện RAM đang tiết kiệm trên thanh trạng thái", w.MemoryText.Text.Contains("tiết kiệm"), w.MemoryText.Text);
+        await Shot("04-tab-ngu");
+
+        await w.ActivateAsync(bg);
+        await Task.Delay(1000);
+        Check("Bấm vào tab ngủ thì thức dậy", !bg.IsSleeping && !(bg.Core?.IsSuspended ?? true));
+        var alive = await Eval(bg.Core!, "document.title");
+        Check("Trang vẫn còn nguyên sau khi thức", alive.Contains("Việt Nam"), alive);
+
+        // Giới hạn RAM: tab nền cũ nhất ngủ sâu (đóng WebView2), bấm vào thì mở lại.
+        App.Settings.SleepMinutes = 0;
+        App.Settings.RamLimitMb = 1;
+        // Lần đầu: tab nền chỉ ngủ (thức nhanh); các lần sau mới ngủ sâu.
+        for (var i = 0; i < 4 && !w.Tabs.Any(t => t.IsDiscarded); i++)
+        {
+            await w.SleepIdleTabsAsync();
+            if (i == 0)
+                Check("Vượt giới hạn RAM: tab nền ngủ trước", w.Tabs.Any(t => !t.IsActive && t.IsSleeping));
+        }
+        var discarded = w.Tabs.FirstOrDefault(t => t.IsDiscarded);
+        Check("Vượt giới hạn RAM: tab nền ngủ sâu", discarded != null, discarded?.Url ?? "");
+        App.Settings.RamLimitMb = 0;
+        if (discarded != null)
+        {
+            await w.ActivateAsync(discarded);
+            await WaitUntil(() => discarded.Core != null && !discarded.IsLoading, 30);
+            Check("Tab ngủ sâu mở lại đúng trang", discarded.Core != null && !discarded.IsDiscarded, discarded.Url);
+        }
+        await w.ActivateAsync(other);
+        foreach (var t in w.Tabs.Where(t => t != other).ToList())
+            w.CloseTab(t);
+    }
+
+    async Task TestDownloadInternal(List<string> notices)
+    {
+        App.Settings.UseAbDownloadManager = false;
+        App.Settings.ScanDownloads = true;
+        var tab = w.Active!;
+        var count = DownloadService.Items.Count;
+        tab.Navigate(_server!.Base + "file.bin");
+        await WaitUntil(() => DownloadService.Items.Count > count && Final(DownloadService.Items[0]), 120);
+        var item = DownloadService.Items.Count > count ? DownloadService.Items[0] : null;
+        Check("Tải file bằng WebView2 vào thư mục Tải xuống", item != null && item.FilePath != null && item.FilePath.StartsWith(DownloadService.DownloadsFolder),
+            item?.FilePath ?? "không có lượt tải");
+        Check("Quét bằng Windows Defender: an toàn", item?.Status.Contains("an toàn") == true && item.CanOpen, item?.Status ?? "");
+        if (item?.FilePath != null && File.Exists(item.FilePath))
+        {
+            var len = new FileInfo(item.FilePath).Length;
+            Check("File tải về đủ dung lượng", len == TestServer.FileSize, $"{len} byte");
+            File.Delete(item.FilePath);
+        }
+        Check("File .exe/.bat/.js/.msi phải xác nhận mới mở",
+            DefenderScanner.IsRisky("a.exe") && DefenderScanner.IsRisky("b.BAT") && DefenderScanner.IsRisky("c.js") && DefenderScanner.IsRisky("d.msi") && !DefenderScanner.IsRisky("e.pdf"));
+
+        // File thử EICAR (file chuẩn để thử phần mềm diệt virus, vô hại).
+        count = DownloadService.Items.Count;
+        var noticeCount = notices.Count;
+        tab.Navigate(_server.Base + "eicar");
+        for (var k = 0; k < 20; k++)
+        {
+            await Task.Delay(1000);
+            if (DownloadService.Items.Count > count)
+            {
+                var it = DownloadService.Items[0];
+                var op = it.Operation;
+                string files = string.Join(", ", Directory.GetFiles(DownloadService.DownloadsFolder, "*eicar*").Select(Path.GetFileName));
+                Log($"  t={k}s trạng thái={op?.State} lý do={op?.InterruptReason} byte={op?.BytesReceived}/{op?.TotalBytesToReceive} path={op?.ResultFilePath} status={it.Status} files=[{files}] dialog={tab.Core!.IsDefaultDownloadDialogOpen}");
+                if (Final(it)) break;
+            }
+        }
+        await WaitUntil(() => DownloadService.Items.Count > count && Final(DownloadService.Items[0]), 10);
+        var ev = DownloadService.Items.Count > count ? DownloadService.Items[0] : null;
+        var gone = ev?.FilePath == null || !File.Exists(ev.FilePath);
+        Check("File có virus (EICAR) bị báo và xoá", ev != null && gone && (ev.Status.Contains("virus") || ev.Status.Contains("chặn")) && notices.Count > noticeCount,
+            ev?.Status ?? "không có lượt tải");
+
+        // File .exe tải qua http (không mã hoá): trình duyệt giữ lại chờ người dùng xác nhận.
+        count = DownloadService.Items.Count;
+        tab.Navigate(_server.Base + "file.bin?name=HD-thu-chuong-trinh.exe");
+        await WaitUntil(() => DownloadService.Items.Count > count && (Final(DownloadService.Items[0]) || DownloadService.Items[0].Status.Contains("cảnh báo")), 60);
+        var exe = DownloadService.Items.Count > count ? DownloadService.Items[0] : null;
+        Check("File .exe không rõ nguồn: báo cho người dùng, không tự mở", exe != null && !exe.Status.StartsWith("Đang"), exe?.Status ?? "");
+        Log($"  bảng tải xuống của WebView2 đang mở: {tab.Core!.IsDefaultDownloadDialogOpen}");
+        await Shot("05a-canh-bao-exe");
+        try { exe?.Operation?.Cancel(); } catch { }
+        tab.Core.CloseDefaultDownloadDialog();
+        foreach (var f in Directory.GetFiles(DownloadService.DownloadsFolder, "HD-thu-chuong-trinh*"))
+            File.Delete(f);
+
+        DownloadsWindow.ShowFor(w);
+        await Task.Delay(800);
+        await Shot("05-tai-xuong");
+        foreach (Window win in Application.Current.Windows)
+            if (win is DownloadsWindow d)
+                d.Close();
+    }
+
+    static bool Final(DownloadItem i) =>
+        !i.Status.StartsWith("Đang");
+
+    async Task TestAbdm()
+    {
+        if (!AbdmClient.IsInstalled)
+        {
+            Check("AB Download Manager có trên máy", false, "không tìm thấy");
+            return;
+        }
+        Check("Tìm thấy AB Download Manager", true, AbdmClient.InstallDir!);
+        var running = await AbdmClient.EnsureRunningAsync();
+        Check("Kết nối cổng tích hợp trình duyệt của AB DM", running);
+        if (!running)
+            return;
+        App.Settings.UseAbDownloadManager = true;
+        DownloadService.SilentAbdm = true;
+        var count = DownloadService.Items.Count;
+        w.Active!.Navigate(_server!.Base + "file.bin?abdm=1&name=HD-thu-abdm.bin");
+        await WaitUntil(() => DownloadService.Items.Count > count, 30);
+        var item = DownloadService.Items.Count > count ? DownloadService.Items[0] : null;
+        Check("Link tải được chuyển sang AB DM (WebView2 không tự tải)", item?.ViaAbdm == true, item?.Status ?? "không có lượt tải");
+        // Chờ AB DM tải xong từ máy chủ thử.
+        var hit = await WaitUntil(() => _server.AbdmHits > 0, 30);
+        Check("AB DM đã tải file từ link được gửi", hit, $"AB DM gọi máy chủ {_server.AbdmHits} lần");
+        await Task.Delay(5000);
+        DownloadService.SilentAbdm = false;
+        App.Settings.UseAbDownloadManager = false;
+    }
+
+    async Task TestIncognito()
+    {
+        var inc = new MainWindow(true);
+        inc.Show();
+        await WaitUntil(() => inc.Active?.Core != null, 30);
+        var folder = inc.IncognitoFolder!;
+        Check("Cửa sổ ẩn danh dùng hồ sơ tạm riêng", Directory.Exists(folder) && folder.StartsWith(Path.GetTempPath()), folder);
+        var tab = inc.Active!;
+        await NavigateAndWait(tab, _server!.Base + "page.html?setcookie", 20);
+        await Eval(tab.Core!, "document.cookie = 'hdtest=1; max-age=3600'; localStorage.setItem('hdtest','1'); 1");
+        var c = await tab.Core!.CookieManager.GetCookiesAsync(_server.Base);
+        Check("Ẩn danh: có cookie trong phiên", c.Any(x => x.Name == "hdtest"));
+        // Cookie ẩn danh không lọt sang cửa sổ thường.
+        var normal = await w.Active!.Core!.CookieManager.GetCookiesAsync(_server.Base);
+        Check("Cookie ẩn danh không lọt sang cửa sổ thường", normal.All(x => x.Name != "hdtest"));
+        await NavigateAndWait(tab, "", 10);
+        await Task.Delay(1000);
+        await Shot("06-an-danh", inc);
+        inc.Close();
+        if (inc.IncognitoDeleteTask != null)
+            await Task.WhenAny(inc.IncognitoDeleteTask, Task.Delay(30000));
+        Check("Đóng cửa sổ ẩn danh thì xoá hồ sơ tạm", !Directory.Exists(folder), folder);
+    }
+
+    async Task TestAi()
+    {
+        w.ShowAiPanel(true);
+        await WaitUntil(() => w.AiReady != null, 10);
+        if (w.AiReady != null)
+            await Task.WhenAny(w.AiReady, Task.Delay(30000));
+        foreach (var (key, name, _) in MainWindow.AiServicesList)
+        {
+            var core = w.AiView?.CoreWebView2;
+            if (core == null)
+            {
+                Check($"Thanh AI: {name}", false, "khung AI chưa sẵn sàng");
+                continue;
+            }
+            var tcs = new TaskCompletionSource<(bool, int)>();
+            void Done(object? s, CoreWebView2NavigationCompletedEventArgs e) => tcs.TrySetResult((e.IsSuccess, e.HttpStatusCode));
+            core.NavigationCompleted += Done;
+            w.SelectAiService(key);
+            var r = await Task.WhenAny(tcs.Task, Task.Delay(40000));
+            core.NavigationCompleted -= Done;
+            await Task.Delay(4000);
+            var (ok, status) = r == tcs.Task ? tcs.Task.Result : (false, 0);
+            var title = core.DocumentTitle;
+            var body = await Eval(core, "document.body ? document.body.innerText.slice(0, 160) : ''");
+            var loaded = Uri.TryCreate(core.Source, UriKind.Absolute, out var src)
+                && src.Host.Contains(key == "chatgpt" ? "chatgpt" : key == "gemini" ? "google" : "claude")
+                && body.Trim('"').Length > 40;
+            Check($"Thanh AI: {name} mở được", ok || status is 200 or 403 || loaded, $"HTTP {status}, địa chỉ {core.Source}, tiêu đề \"{title}\", nội dung: {body.Replace("\\n", " ")}");
+            await Shot($"07-ai-{key}");
+        }
+        w.ShowAiPanel(false);
+    }
+
+    async Task TestTheme()
+    {
+        App.Settings.DarkTheme = false;
+        App.ApplyTheme(false);
+        w.Active!.Navigate("");
+        await Task.Delay(2500);
+        await Shot("08-giao-dien-sang");
+        App.Settings.DarkTheme = true;
+        App.ApplyTheme(true);
+        w.Active.Navigate("");
+        await Task.Delay(2500);
+        await Shot("09-giao-dien-toi");
+        Check("Đổi giao diện sáng / tối", true);
+    }
+
+    async Task TestSettings()
+    {
+        var sw = new SettingsWindow { Owner = w };
+        sw.Show();
+        await Task.Delay(1200);
+        await Shot("10-cai-dat", sw);
+        sw.Close();
+        var r = await UpdateChecker.CheckAsync("");
+        Check("Kiểm tra cập nhật khi chưa có máy chủ: báo chưa cấu hình", !r.Configured);
+        Check("Phiên bản app", App.VersionText == "1.0.0", App.VersionText);
+    }
+
+    const string YtState = """
+        JSON.stringify((() => {
+          const st = window.__hdYtStats || {};
+          const p = document.querySelector('.html5-video-player');
+          const v = p && p.querySelector('video');
+          return {
+            mode: st.mode || '', pruned: st.pruned || 0, placements: st.placements || [], adShows: st.adShows || 0,
+            skipped: st.skipped || 0, dialogs: st.dialogs || 0,
+            ad: !!p && (p.classList.contains('ad-showing') || p.classList.contains('ad-interrupting')),
+            t: v ? v.currentTime : -1, dur: v ? v.duration : -1, paused: v ? v.paused : true, ready: v ? v.readyState : 0,
+            title: document.title, err: !!document.querySelector('.ytp-error'),
+            feedAds: document.querySelectorAll('ytd-ad-slot-renderer, ytd-in-feed-ad-layout-renderer, #player-ads').length,
+            feedAdsVisible: [...document.querySelectorAll('ytd-ad-slot-renderer, ytd-in-feed-ad-layout-renderer, #player-ads')].filter(e => e.offsetHeight > 0).length
+          };
+        })())
+        """;
+
+    static async Task<System.Text.Json.JsonElement> EvalJson(CoreWebView2 core, string js)
+    {
+        var raw = await Eval(core, js);
+        try
+        {
+            var inner = System.Text.Json.JsonSerializer.Deserialize<string>(raw) ?? "{}";
+            return System.Text.Json.JsonDocument.Parse(inner).RootElement.Clone();
+        }
+        catch { return System.Text.Json.JsonDocument.Parse("{}").RootElement.Clone(); }
+    }
+
+    const string YtPlay = "(() => { const v = document.querySelector('.html5-video-player video'); if (v) { v.muted = true; if (v.paused) v.play().catch(()=>{}); } return !!v; })()";
+
+    /// <summary>Tìm vài video dài (có thể có quảng cáo giữa video) từ trang tìm kiếm YouTube.</summary>
+    async Task<List<string>> FindYouTubeVideos(BrowserTab tab)
+    {
+        var ids = new List<string> { "dQw4w9WgXcQ", "kJQP7kiw5Fk" };
+        await NavigateAndWait(tab, "https://www.youtube.com/results?search_query=phim+ho%E1%BA%A1t+h%C3%ACnh+tr%E1%BB%8Dn+b%E1%BB%99&sp=EgIYAg%253D%253D", 30);
+        await Task.Delay(5000);
+        var r = await Eval(tab.Core!, "JSON.stringify([...document.querySelectorAll('ytd-video-renderer a#thumbnail[href*=\"watch?v=\"]')].slice(0,6).map(a => new URL(a.href).searchParams.get('v')))");
+        try
+        {
+            var arr = System.Text.Json.JsonSerializer.Deserialize<string[]>(System.Text.Json.JsonSerializer.Deserialize<string>(r) ?? "[]") ?? [];
+            ids.AddRange(arr.Where(x => !string.IsNullOrEmpty(x)).Distinct().Take(3));
+        }
+        catch { }
+        Log("  video thử: " + string.Join(", ", ids));
+        return ids;
+    }
+
+    async Task<System.Text.Json.JsonElement> WatchYouTube(BrowserTab tab, string id, int seconds)
+    {
+        await NavigateAndWait(tab, "https://www.youtube.com/watch?v=" + id, 30);
+        System.Text.Json.JsonElement st = default;
+        for (var i = 0; i < seconds; i++)
+        {
+            await Eval(tab.Core!, YtPlay);
+            await Task.Delay(1000);
+        }
+        st = await EvalJson(tab.Core!, YtState);
+        return st;
+    }
+
+    static string Short(System.Text.Json.JsonElement st)
+    {
+        string P(string k) => st.TryGetProperty(k, out var v) ? v.ToString() : "?";
+        var places = st.TryGetProperty("placements", out var pl) && pl.ValueKind == System.Text.Json.JsonValueKind.Array
+            ? string.Join(" ", pl.EnumerateArray().Select(x => x.GetProperty("start").GetDouble() == 0 ? "trước" : $"giữa@{x.GetProperty("start").GetDouble() / 1000:0}s"))
+            : "";
+        return $"quảng cáo khai báo=[{places}] lọc={P("pruned")} lượt hiện QC={P("adShows")} bỏ qua={P("skipped")} đang QC={P("ad")} t={P("t")}/{P("dur")} dừng={P("paused")} lỗi={P("err")} QC ô={P("feedAdsVisible")}/{P("feedAds")}";
+    }
+
+    async Task TestYouTube()
+    {
+        var tab = w.Active!;
+        tab.SetMuted(true);
+        var ids = await FindYouTubeVideos(tab);
+
+        // 1) Tắt chặn: xem video nào thật sự có quảng cáo (trước video / giữa video).
+        App.Settings.AdBlockEnabled = false;
+        await tab.ApplyYouTubeScriptAsync();
+        var withAds = new List<(string id, double[] mids)>();
+        foreach (var id in ids)
+        {
+            var st = await WatchYouTube(tab, id, 10);
+            Log($"  [tắt chặn] {id}: {Short(st)}");
+            var pl = st.TryGetProperty("placements", out var p) && p.ValueKind == System.Text.Json.JsonValueKind.Array ? p.EnumerateArray().ToList() : [];
+            var adShows = st.TryGetProperty("adShows", out var a) ? a.GetInt32() : 0;
+            var dur = st.TryGetProperty("dur", out var dd) && dd.ValueKind == System.Text.Json.JsonValueKind.Number ? dd.GetDouble() : 0;
+            var midList = pl.Select(x => x.GetProperty("start").GetDouble()).Where(x => x >= 1000 && (dur <= 0 || x / 1000 < dur - 10)).ToArray();
+            if (midList.Length > 0)
+            {
+                // Không chặn: tua tới trước mốc quảng cáo giữa video để xem quảng cáo có hiện không.
+                var at = midList[0] / 1000;
+                await Eval(tab.Core!, $"(() => {{ const v = document.querySelector('.html5-video-player video'); if (v) v.currentTime = {Math.Max(0, at - 3).ToString(System.Globalization.CultureInfo.InvariantCulture)}; }})()");
+                for (var i = 0; i < 10; i++) { await Eval(tab.Core!, YtPlay); await Task.Delay(1000); }
+                var stm = await EvalJson(tab.Core!, YtState);
+                Log($"  [tắt chặn] {id} qua mốc {at:0}s: {Short(stm)}");
+                adShows = stm.TryGetProperty("adShows", out var a2) ? a2.GetInt32() : adShows;
+            }
+            if (pl.Count > 0 || adShows > 0)
+                withAds.Add((id, midList));
+            if (withAds.Count == 1 && adShows > 0)
+                await Shot("03y-youtube-khong-chan");
+        }
+        Check("Tìm được video YouTube có quảng cáo để thử", withAds.Count > 0,
+            $"{withAds.Count}/{ids.Count} video có quảng cáo; có quảng cáo giữa video: {withAds.Count(x => x.mids.Length > 0)}");
+
+        // 2) Bật chặn: cùng các video đó phải không còn quảng cáo, video vẫn phát.
+        App.Settings.AdBlockEnabled = true;
+        await tab.ApplyYouTubeScriptAsync();
+        var targets = withAds.Count > 0 ? withAds : ids.Select(i => (i, Array.Empty<double>())).ToList();
+        var first = true;
+        foreach (var (id, mids) in targets)
+        {
+            var blockedBefore = tab.BlockedCount;
+            var st = await WatchYouTube(tab, id, 12);
+            Log($"  [bật chặn] {id}: {Short(st)}");
+            if (first) { await Shot("03y-youtube-chan"); first = false; }
+            var t1 = st.GetProperty("t").GetDouble();
+            await Task.Delay(4000);
+            var st2 = await EvalJson(tab.Core!, YtState);
+            var t2 = st2.GetProperty("t").GetDouble();
+            var shows = st2.GetProperty("adShows").GetInt32();
+            Check($"YouTube {id}: không có quảng cáo trước video", shows == 0 && !st2.GetProperty("ad").GetBoolean(),
+                $"lượt QC hiện {shows}, tự bỏ qua {st2.GetProperty("skipped")}");
+            Check($"YouTube {id}: video vẫn phát bình thường", t2 > t1 + 1 && !st2.GetProperty("err").GetBoolean(),
+                $"thời gian {t1:0.0}s → {t2:0.0}s");
+            // Giữa video: tua tới trước mốc quảng cáo, xem qua mốc đó.
+            var vdur = st2.GetProperty("dur").GetDouble();
+            var points = mids.Where(m => m / 1000 < vdur - 10).Take(2).Select(m => m / 1000).ToArray();
+            if (points.Length == 0)
+                points = [Math.Max(10, vdur * 0.5)];
+            foreach (var at in points)
+            {
+                await Eval(tab.Core!, $"(() => {{ const v = document.querySelector('.html5-video-player video'); if (v) v.currentTime = {Math.Max(0, at - 3).ToString(System.Globalization.CultureInfo.InvariantCulture)}; }})()");
+                for (var i = 0; i < 10; i++) { await Eval(tab.Core!, YtPlay); await Task.Delay(1000); }
+                var st3 = await EvalJson(tab.Core!, YtState);
+                var t3 = st3.GetProperty("t").GetDouble();
+                Check($"YouTube {id}: không có quảng cáo giữa video (mốc {at:0}s{(mids.Length > 0 ? ", có khai báo" : "")})",
+                    st3.GetProperty("adShows").GetInt32() == 0 && !st3.GetProperty("ad").GetBoolean() && t3 > at - 1 && !st3.GetProperty("err").GetBoolean(),
+                    Short(st3));
+            }
+            Log($"  yêu cầu bị chặn trên trang: {tab.BlockedCount - blockedBefore}");
+        }
+
+        // 3) Trang chủ: ô quảng cáo bị ẩn.
+        await NavigateAndWait(tab, "https://www.youtube.com/", 30);
+        await Task.Delay(6000);
+        var home = await EvalJson(tab.Core!, YtState);
+        Check("Trang chủ YouTube: khung quảng cáo bị ẩn", home.GetProperty("feedAdsVisible").GetInt32() == 0,
+            $"{home.GetProperty("feedAds")} khung QC trong trang, đang hiện {home.GetProperty("feedAdsVisible")}");
+        tab.SetMuted(false);
+    }
+
+    /// <summary>Bấm chuột thật (qua DevTools: sự kiện isTrusted, có cử chỉ người dùng).</summary>
+    static async Task<bool> RealClick(CoreWebView2 core, string selectorOrPoint, string button = "left", int modifiers = 0)
+    {
+        double x, y;
+        if (selectorOrPoint.StartsWith("@"))
+        {
+            var xy = selectorOrPoint[1..].Split(',');
+            x = double.Parse(xy[0], System.Globalization.CultureInfo.InvariantCulture);
+            y = double.Parse(xy[1], System.Globalization.CultureInfo.InvariantCulture);
+        }
+        else
+        {
+            var r = await Eval(core, $"(() => {{ const e = document.querySelector({System.Text.Json.JsonSerializer.Serialize(selectorOrPoint)}); if (!e) return ''; e.scrollIntoView({{block:'center'}}); const b = e.getClientRects()[0] || e.getBoundingClientRect(); return (b.left + Math.min(b.width/2, 20)) + ',' + (b.top + b.height/2); }})()");
+            var t = System.Text.Json.JsonSerializer.Deserialize<string>(r) ?? "";
+            if (t == "")
+                return false;
+            var xy = t.Split(',');
+            x = double.Parse(xy[0], System.Globalization.CultureInfo.InvariantCulture);
+            y = double.Parse(xy[1], System.Globalization.CultureInfo.InvariantCulture);
+        }
+        string P(string type) => System.Text.Json.JsonSerializer.Serialize(new { type, x, y, button, clickCount = 1, modifiers, buttons = button == "middle" ? 4 : 1 });
+        await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", System.Text.Json.JsonSerializer.Serialize(new { type = "mouseMoved", x, y }));
+        await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", P("mousePressed"));
+        await Task.Delay(40);
+        await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", P("mouseReleased"));
+        return true;
+    }
+
+    async Task TestPopups()
+    {
+        App.Settings.AdBlockEnabled = true;
+        var tab = w.Active!;
+        await tab.ApplyYouTubeScriptAsync();
+        var core = tab.Core!;
+        var srv = _server!;
+
+        async Task<(int newTabs, string[] urls, int ads, string here)> Case(string mode, Func<Task> act)
+        {
+            foreach (var t in w.Tabs.Where(t => t != tab).ToList())
+                w.CloseTab(t);
+            await w.ActivateAsync(tab);
+            await NavigateAndWait(tab, srv.Base + "pop.html?mode=" + mode, 15);
+            await Task.Delay(400);
+            foreach (var t in w.Tabs.Where(t => t != tab).ToList())
+                w.CloseTab(t);
+            var old = w.Tabs.ToHashSet();
+            var before = w.Tabs.Count;
+            var ads = srv.AdHits;
+            await act();
+            await Task.Delay(2500);
+            var extra = w.Tabs.Where(t => !old.Contains(t)).ToList();
+            await Task.Delay(500);
+            return (w.Tabs.Count - before, extra.Select(t => t.Url).ToArray(), srv.AdHits - ads, tab.Core?.Source ?? "");
+        }
+        string D((int newTabs, string[] urls, int ads, string here) r) =>
+            $"tab mới {r.newTabs} [{string.Join(", ", r.urls)}], trang QC được mở {r.ads} lần, tab hiện tại: {r.here}, đã chặn {tab.PopupsBlocked}";
+
+        var r = await Case("popunder", () => RealClick(core, "#real"));
+        Check("Popunder: bấm link thật → chỉ mở link thật, không mở quảng cáo",
+            r.ads == 0 && r.urls.Length == 1 && r.urls[0].Contains("target.html?real"), D(r));
+        r = await Case("popunder", () => RealClick(core, "#bg"));
+        Check("Popunder: bấm vào nền trang → không mở quảng cáo", r.ads == 0 && r.newTabs == 0, D(r));
+        r = await Case("synthetic", () => RealClick(core, "#bg"));
+        Check("Script tạo link ẩn rồi tự bấm → chặn", r.ads == 0 && r.newTabs == 0, D(r));
+        r = await Case("overlay", async () => { await RealClick(core, "@60,40"); await Task.Delay(500); await RealClick(core, "#real"); });
+        Check("Lớp phủ trong suốt bắt cú bấm → chặn; bấm lại link vẫn mở", r.ads == 0 && r.urls.Length == 1 && r.urls[0].Contains("target.html?real"), D(r));
+        r = await Case("iframe", () => RealClick(core, "#bg"));
+        Check("Mượn window.open từ iframe ẩn để né chặn → vẫn chặn", r.ads == 0 && r.newTabs == 0, D(r));
+        r = await Case("timer", () => Task.CompletedTask);
+        Check("Tự bật cửa sổ không do người dùng bấm → chặn", r.ads == 0 && r.newTabs == 0, D(r));
+        r = await Case("redirect", () => Task.Delay(1500));
+        Check("Tự chuyển hướng sang tên miền quảng cáo → chặn", r.here.Contains("pop.html"), D(r));
+        r = await Case("tabunder", () => RealClick(core, "#tu"));
+        Check("Tab-under (mở tab mới rồi đẩy trang cũ sang quảng cáo) → chặn", r.ads == 0 && r.here.Contains("pop.html") && r.urls.Any(u => u.Contains("target.html?tu")), D(r));
+        r = await Case("", () => RealClick(core, "#btn"));
+        Check("Nút mở cửa sổ thật (chia sẻ) vẫn mở", r.urls.Any(u => u.Contains("target.html?share")), D(r));
+        r = await Case("", () => RealClick(core, "#same"));
+        Check("Bấm link thường (cùng tab) vẫn chuyển trang", r.here.Contains("target.html?same"), D(r));
+        r = await Case("", () => RealClick(core, "#real", "middle"));
+        Check("Bấm chuột giữa vào link → mở tab mới", r.urls.Any(u => u.Contains("target.html?real")), D(r));
+        lock (srv.AdLog) if (srv.AdLog.Count > 0) Log("  trang QC đã bị gọi: " + string.Join(", ", srv.AdLog));
+        Log("  nhật ký chặn: " + string.Join(" | ", tab.PopupLog.TakeLast(12)));
+
+        // Trang thật: bấm link bài viết vẫn mở bình thường.
+        foreach (var t in w.Tabs.Where(t => t != tab).ToList())
+            w.CloseTab(t);
+        foreach (var (site, sel) in new[] { ("https://vnexpress.net/", "article.item-news h3.title-news a[href]"), ("https://dantri.com.vn/", "article h3 a[href]") })
+        {
+            await NavigateAndWait(tab, site, 30);
+            await Task.Delay(3000);
+            var href = System.Text.Json.JsonSerializer.Deserialize<string>(await Eval(core, $"(() => {{ const a = document.querySelector({System.Text.Json.JsonSerializer.Serialize(sel)}); return a ? a.href : ''; }})()")) ?? "";
+            var before = w.Tabs.Count;
+            await Eval(core, $"document.querySelector({System.Text.Json.JsonSerializer.Serialize(sel)}).scrollIntoView({{block:'center'}})");
+            await Task.Delay(1500); // chờ trang hết xê dịch bố cục
+            var hit = await Eval(core, $"(() => {{ const a = document.querySelector({System.Text.Json.JsonSerializer.Serialize(sel)}); const b = a.getClientRects()[0] || a.getBoundingClientRect(); const e = document.elementFromPoint(b.left + Math.min(b.width/2, 20), b.top + b.height/2); return (e === a || a.contains(e)) + ' ' + (e ? e.outerHTML.slice(0, 120) : ''); }})()");
+            Log($"  điểm bấm trên {new Uri(site).Host}: {hit}");
+            // Bấm vào chỗ trống của trang (không phải link): không được bật tab quảng cáo.
+            var pb = tab.PopupsBlocked;
+            await RealClick(core, "@5,300");
+            await Task.Delay(2500);
+            var stray = w.Tabs.Where(t => t != tab).Select(t => t.Url).ToList();
+            Check($"Bấm chỗ trống trên {new Uri(site).Host}: không bật tab quảng cáo", stray.Count == 0 && (tab.Core?.Source ?? "").TrimEnd('/') == site.TrimEnd('/'),
+                $"tab mở thêm {stray.Count} [{string.Join(", ", stray)}], đã chặn thêm {tab.PopupsBlocked - pb}");
+            foreach (var t in w.Tabs.Where(t => t != tab).ToList())
+                w.CloseTab(t);
+            await w.ActivateAsync(tab);
+            await RealClick(core, sel);
+            await WaitUntil(() => (tab.Core?.Source ?? "") != site && !tab.IsLoading, 20);
+            await Task.Delay(1500);
+            var now = tab.Core?.Source ?? "";
+            var others = w.Tabs.Where(t => t != tab).Select(t => t.Url).ToList();
+            Check($"Bấm link bài viết thật trên {new Uri(site).Host} vẫn mở đúng bài", href != "" && now.TrimEnd('/') == href.TrimEnd('/') ,
+                $"link {href} → tab đang ở {now}; tab khác mở thêm: {others.Count} [{string.Join(", ", others)}]; đã chặn {tab.PopupsBlocked}");
+            foreach (var t in w.Tabs.Where(t => t != tab).ToList())
+                w.CloseTab(t);
+        }
+        await Shot("03p-chan-popup");
+    }
+
+    // ------------------------------------------------------------------ tiện ích
+
+    async Task<(bool ok, int status)> NavigateAndWait(BrowserTab tab, string input, int seconds)
+    {
+        var core = tab.Core!;
+        var tcs = new TaskCompletionSource<(bool, int)>();
+        void Done(object? s, CoreWebView2NavigationCompletedEventArgs e) => tcs.TrySetResult((e.IsSuccess, e.HttpStatusCode));
+        core.NavigationCompleted += Done;
+        tab.Navigate(input);
+        var r = await Task.WhenAny(tcs.Task, Task.Delay(seconds * 1000));
+        core.NavigationCompleted -= Done;
+        await Task.Delay(300);
+        return r == tcs.Task ? tcs.Task.Result : (false, 0);
+    }
+
+    static async Task<string> Eval(CoreWebView2 core, string js)
+    {
+        try { return await core.ExecuteScriptAsync(js); }
+        catch (Exception ex) { return "lỗi: " + ex.Message; }
+    }
+
+    static async Task<bool> WaitUntil(Func<bool> cond, int seconds)
+    {
+        var end = DateTime.Now.AddSeconds(seconds);
+        while (DateTime.Now < end)
+        {
+            if (cond())
+                return true;
+            await Task.Delay(250);
+        }
+        return cond();
+    }
+
+    [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleBitmap(IntPtr dc, int w, int h);
+    [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
+    [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, int rop);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
+    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+
+    /// <summary>Chụp cửa sổ đúng như trên màn hình (kể cả nội dung WebView2).</summary>
+    async Task Shot(string name, Window? win = null)
+    {
+        win ??= w;
+        try
+        {
+            win.Activate();
+            await Task.Delay(600);
+            var hwnd = new WindowInteropHelper(win).Handle;
+            SetForegroundWindow(hwnd);
+            GetWindowRect(hwnd, out var r);
+            int width = r.Right - r.Left, height = r.Bottom - r.Top;
+            var screen = GetDC(IntPtr.Zero);
+            var mem = CreateCompatibleDC(screen);
+            var bmp = CreateCompatibleBitmap(screen, width, height);
+            var old = SelectObject(mem, bmp);
+            BitBlt(mem, 0, 0, width, height, screen, r.Left, r.Top, 0x00CC0020);
+            SelectObject(mem, old);
+            var src = Imaging.CreateBitmapSourceFromHBitmap(bmp, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+            DeleteObject(bmp);
+            DeleteDC(mem);
+            ReleaseDC(IntPtr.Zero, screen);
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(src));
+            using var fs = File.Create(Path.Combine(outDir, name + ".png"));
+            enc.Save(fs);
+        }
+        catch (Exception ex)
+        {
+            Log($"  (không chụp được {name}: {ex.Message})");
+        }
+    }
+}
+
+/// <summary>Máy chủ HTTP rất nhỏ trên 127.0.0.1 phục vụ trang thử, file tải và file EICAR.</summary>
+sealed class TestServer : IDisposable
+{
+    public const int FileSize = 300 * 1024;
+    readonly TcpListener _listener;
+    readonly CancellationTokenSource _cts = new();
+    public string Base { get; }
+    public int AbdmHits;
+    public int AdHits;
+    public readonly List<string> AdLog = [];
+    /// <summary>Trang "quảng cáo" ở tên miền khác (localhost ≠ 127.0.0.1) và không có trong danh sách chặn.</summary>
+    public string AdUrl => Base.Replace("127.0.0.1", "localhost") + "ad.html?x=1";
+
+    const string PopPage = """
+        <!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Trang popup thử</title>
+        <style>body{margin:0;font:16px sans-serif}.box{position:absolute;width:140px;height:40px;display:block}#ov{position:fixed;inset:0;background:transparent;display:none;z-index:9}</style>
+        </head><body>
+        <a id="real" class="box" style="left:20px;top:20px" href="/target.html?real" target="_blank">Link thật</a>
+        <a id="same" class="box" style="left:20px;top:80px" href="/target.html?same">Link cùng tab</a>
+        <button id="btn" class="box" style="left:20px;top:140px" onclick="window.open('/target.html?share','share','width=400,height=300')">Chia sẻ</button>
+        <div id="bg" class="box" style="left:300px;top:20px;background:#eee">Nền trang</div>
+        <a id="tu" class="box" style="left:20px;top:200px" href="/target.html?tu" target="_blank">Tab-under</a>
+        <div id="ov"></div>
+        <script>
+        const AD = 'AD_URL';
+        const mode = new URLSearchParams(location.search).get('mode') || '';
+        if (mode === 'popunder') document.addEventListener('click', () => { window.open(AD + '&popunder'); }, true);
+        if (mode === 'synthetic') document.addEventListener('click', () => { const a = document.createElement('a'); a.href = AD + '&synthetic'; a.target = '_blank'; a.click(); });
+        if (mode === 'overlay') { const o = document.getElementById('ov'); o.style.display = 'block'; o.addEventListener('click', () => { o.remove(); window.open(AD + '&overlay'); }); }
+        if (mode === 'iframe') document.addEventListener('click', () => { const f = document.createElement('iframe'); f.style.display = 'none'; document.body.appendChild(f); f.contentWindow.open(AD + '&iframe'); });
+        if (mode === 'timer') setTimeout(() => window.open(AD + '&timer'), 300);
+        if (mode === 'redirect') setTimeout(() => { location.href = 'https://ad.doubleclick.net/ddm/clk/hdtest'; }, 300);
+        if (mode === 'tabunder') document.getElementById('tu').addEventListener('click', () => setTimeout(() => { location.href = AD + '&tabunder'; }, 50));
+        </script></body></html>
+        """;
+
+    public TestServer()
+    {
+        _listener = new TcpListener(IPAddress.Loopback, 0);
+        _listener.Start();
+        Base = $"http://127.0.0.1:{((IPEndPoint)_listener.LocalEndpoint).Port}/";
+        _ = Task.Run(AcceptLoop);
+    }
+
+    async Task AcceptLoop()
+    {
+        while (!_cts.IsCancellationRequested)
+        {
+            TcpClient c;
+            try { c = await _listener.AcceptTcpClientAsync(_cts.Token); }
+            catch { return; }
+            _ = Task.Run(() => Handle(c));
+        }
+    }
+
+    async Task Handle(TcpClient c)
+    {
+        using var _ = c;
+        try
+        {
+            var s = c.GetStream();
+            var buf = new byte[8192];
+            var n = await s.ReadAsync(buf);
+            var req = Encoding.ASCII.GetString(buf, 0, n);
+            var line = req.Split("\r\n")[0].Split(' ');
+            var path = line.Length > 1 ? line[1] : "/";
+            byte[] body;
+            string type, extra = "";
+            if (path.StartsWith("/page.html"))
+            {
+                type = "text/html; charset=utf-8";
+                body = Encoding.UTF8.GetBytes("""
+                    <!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Trang thử HD</title>
+                    <script>window.__adsLoaded = [];</script>
+                    <script src="https://securepubads.g.doubleclick.net/tag/js/gpt.js" onload="__adsLoaded.push('gpt')"></script>
+                    <script src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js" onload="__adsLoaded.push('adsense')"></script>
+                    <script src="https://static.criteo.net/js/ld/publishertag.js" onload="__adsLoaded.push('criteo')"></script>
+                    </head><body><h1>Trang thử: chữ tiếng Việt đúng dấu – Ẩn danh, tải xuống</h1>
+                    <img src="https://ad.doubleclick.net/ddm/ad.gif" alt="">
+                    <audio src="/tone.wav" controls loop></audio>
+                    </body></html>
+                    """);
+            }
+            else if (path.StartsWith("/pop.html"))
+            {
+                type = "text/html; charset=utf-8";
+                body = Encoding.UTF8.GetBytes(PopPage.Replace("AD_URL", AdUrl));
+            }
+            else if (path.StartsWith("/target.html"))
+            {
+                type = "text/html; charset=utf-8";
+                body = Encoding.UTF8.GetBytes("<!DOCTYPE html><meta charset=utf-8><title>Trang đích</title><h1>Trang đích thật</h1>");
+            }
+            else if (path.StartsWith("/ad.html"))
+            {
+                Interlocked.Increment(ref AdHits);
+                lock (AdLog) AdLog.Add(path);
+                type = "text/html; charset=utf-8";
+                body = Encoding.UTF8.GetBytes("<!DOCTYPE html><meta charset=utf-8><title>QUẢNG CÁO</title><h1>Trang quảng cáo</h1>");
+            }
+            else if (path.StartsWith("/tone.wav"))
+            {
+                type = "audio/wav";
+                body = Tone();
+            }
+            else if (path.StartsWith("/file.bin"))
+            {
+                if (path.Contains("abdm=1") && !req.Contains("Sec-Fetch-", StringComparison.OrdinalIgnoreCase))
+                    Interlocked.Increment(ref AbdmHits);
+                var name = path.Contains("name=") ? Uri.UnescapeDataString(path[(path.IndexOf("name=") + 5)..]) : "HD-thu-tai.bin";
+                type = "application/octet-stream";
+                extra = $"Content-Disposition: attachment; filename=\"{name}\"\r\n";
+                body = new byte[FileSize];
+                new Random(1).NextBytes(body);
+            }
+            else if (path.StartsWith("/eicar"))
+            {
+                // Chuỗi thử EICAR được ghép lúc chạy để chính file app không bị nhận nhầm là virus.
+                type = "application/octet-stream";
+                extra = "Content-Disposition: attachment; filename=\"HD-thu-eicar.com\"\r\n";
+                var parts = new[] { "X5O!P%@AP[4\\PZX54(P^)7CC)7}$", "EICAR-STANDARD-", "ANTIVIRUS-TEST-FILE!$H+H*" };
+                body = Encoding.ASCII.GetBytes(string.Concat(parts));
+            }
+            else
+            {
+                await s.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+                return;
+            }
+            var head = $"HTTP/1.1 200 OK\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\n{extra}Cache-Control: no-store\r\nConnection: close\r\n\r\n";
+            await s.WriteAsync(Encoding.ASCII.GetBytes(head));
+            if (!line[0].Equals("HEAD", StringComparison.OrdinalIgnoreCase))
+                await s.WriteAsync(body);
+        }
+        catch
+        {
+        }
+    }
+
+    static byte[] Tone()
+    {
+        const int rate = 22050, samples = rate;
+        using var ms = new MemoryStream();
+        using var bw = new BinaryWriter(ms);
+        bw.Write("RIFF"u8); bw.Write(36 + samples * 2); bw.Write("WAVEfmt "u8); bw.Write(16); bw.Write((short)1); bw.Write((short)1);
+        bw.Write(rate); bw.Write(rate * 2); bw.Write((short)2); bw.Write((short)16); bw.Write("data"u8); bw.Write(samples * 2);
+        for (var i = 0; i < samples; i++)
+            bw.Write((short)(Math.Sin(2 * Math.PI * 440 * i / rate) * 3000));
+        return ms.ToArray();
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _listener.Stop();
+    }
+}

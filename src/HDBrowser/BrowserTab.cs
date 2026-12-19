@@ -1,0 +1,585 @@
+using System.Runtime.InteropServices;
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
+
+namespace HDBrowser;
+
+/// <summary>
+/// Một tab: một WebView2. Tab nền lâu không dùng thì ngủ (TrySuspend + giảm RAM); khi trình
+/// duyệt dùng quá giới hạn RAM, tab cũ nhất được cho "ngủ sâu" (đóng WebView2, giữ địa chỉ,
+/// mở lại khi bấm vào).
+/// </summary>
+public sealed class BrowserTab
+{
+    readonly MainWindow _owner;
+    string? _pendingTopUrl;
+    string? _userNavigateUrl;
+
+    public WebView2? WebView { get; private set; }
+    public CoreWebView2? Core => WebView?.CoreWebView2;
+
+    public string Title { get; private set; } = "Tab mới";
+    public string Url { get; private set; } = "";
+    public ImageSource? Favicon { get; private set; }
+    public DateTime LastActive { get; set; } = DateTime.Now;
+    public bool IsActive { get; set; }
+    public bool IsLoading { get; private set; }
+    public bool IsSleeping { get; private set; }
+    public bool IsDiscarded { get; private set; }
+    public bool PlayingAudio { get; private set; }
+    public bool IsMuted { get; private set; }
+    /// <summary>Âm lượng riêng của tab (0..1), áp cho mọi thẻ video/audio của trang.</summary>
+    public double Volume { get; private set; } = 1.0;
+    /// <summary>Số MB ước tính tiết kiệm được khi tab ngủ.</summary>
+    public double SavedMb { get; private set; }
+    public int BlockedCount { get; private set; }
+    public string StatusText { get; private set; } = "";
+
+    /// <summary>Có gì đổi (tiêu đề, biểu tượng, trạng thái...) để giao diện vẽ lại.</summary>
+    public event Action<BrowserTab>? Changed;
+
+    public BrowserTab(MainWindow owner) => _owner = owner;
+
+    /// <summary>Tab mở lại từ phiên trước: chỉ giữ địa chỉ và tiêu đề, bấm vào mới tải.</summary>
+    public void InitLazy(string url, string title)
+    {
+        Url = url;
+        Title = !string.IsNullOrWhiteSpace(title) ? title : url == "" ? "Tab mới" : url;
+        IsDiscarded = true;
+        IsSleeping = true;
+    }
+
+    public bool IsNewTabPage => Url.StartsWith(App.NewTabUrl, StringComparison.OrdinalIgnoreCase);
+
+    public async Task InitializeAsync(CoreWebView2Environment env, string? url, CoreWebView2NewWindowRequestedEventArgs? opener = null)
+    {
+        var wv = new WebView2
+        {
+            DefaultBackgroundColor = App.Settings.DarkTheme ? System.Drawing.Color.FromArgb(255, 31, 34, 43) : System.Drawing.Color.White,
+            Visibility = IsActive ? Visibility.Visible : Visibility.Hidden,
+        };
+        WebView = wv;
+        _owner.AttachWebView(this);
+        StartupTrace.Mark("tạo WebView2 cho tab");
+        await wv.EnsureCoreWebView2Async(env);
+        StartupTrace.Mark("WebView2 sẵn sàng");
+        var core = wv.CoreWebView2;
+        Configure(core);
+        StartupTrace.Mark("cấu hình tab xong");
+        if (opener != null)
+        {
+            // Trang mở cửa sổ mới (đăng nhập, window.open): giữ liên kết với trang mở nó.
+            opener.NewWindow = core;
+            opener.Handled = true;
+        }
+        else
+            Navigate(string.IsNullOrWhiteSpace(url) ? "" : url!);
+    }
+
+    void Configure(CoreWebView2 core)
+    {
+        var s = core.Settings;
+        s.IsStatusBarEnabled = false;
+        s.IsReputationCheckingRequired = System.Environment.GetEnvironmentVariable("HD_BENCH_NOSMARTSCREEN") != "1"; // SmartScreen
+        s.AreDefaultContextMenusEnabled = true;
+        s.IsZoomControlEnabled = true;
+        s.IsPasswordAutosaveEnabled = !_owner.IsIncognito;
+        s.IsGeneralAutofillEnabled = !_owner.IsIncognito;
+        try { core.Profile.PreferredColorScheme = CoreWebView2PreferredColorScheme.Auto; } catch { }
+        core.SetVirtualHostNameToFolderMapping(App.NewTabHost, App.NewTabFolder, CoreWebView2HostResourceAccessKind.Allow);
+        core.SetVirtualHostNameToFolderMapping(App.OldNewTabHost, App.NewTabFolder, CoreWebView2HostResourceAccessKind.Allow);
+
+        core.DocumentTitleChanged += (_, _) => { Title = string.IsNullOrWhiteSpace(core.DocumentTitle) ? Url : core.DocumentTitle; Raise(); };
+        core.SourceChanged += (_, _) => { Url = core.Source; Raise(); };
+        core.NavigationStarting += (_, e) =>
+        {
+            if (App.Settings.AdBlockEnabled && ShouldBlockNavigation(core, e))
+            {
+                e.Cancel = true;
+                if (!PopupLog.Any(l => l.EndsWith(e.Uri)))
+                    CountPopupBlocked("chuyển hướng", e.Uri);
+                return;
+            }
+            _pendingTopUrl = e.Uri;
+            BlockedCount = 0;
+            IsLoading = true;
+            Raise();
+        };
+        core.NavigationCompleted += (_, _) =>
+        {
+            StartupTrace.Mark("tải xong " + core.Source);
+            IsLoading = false;
+            Raise();
+            if (Math.Abs(Volume - 1) > 0.001)
+                _ = ApplyVolumeAsync();
+        };
+        core.HistoryChanged += (_, _) => Raise();
+        core.FaviconChanged += async (_, _) => await LoadFaviconAsync(core);
+        core.StatusBarTextChanged += (_, _) => { StatusText = core.StatusBarText; Raise(); };
+        core.IsDocumentPlayingAudioChanged += (_, _) => { PlayingAudio = core.IsDocumentPlayingAudio; Raise(); };
+        core.IsMutedChanged += (_, _) => { IsMuted = core.IsMuted; Raise(); };
+        core.NewWindowRequested += (_, e) =>
+        {
+            if (!App.Settings.AdBlockEnabled)
+            {
+                _owner.OnNewWindowRequested(this, e);
+                return;
+            }
+            if (ShouldBlockPopup(e))
+            {
+                e.Handled = true; // không mở cửa sổ nào; window.open trả về null
+                CountPopupBlocked("cửa sổ bật lên", e.Uri);
+                return;
+            }
+            // Đợi chút để tin báo cú bấm từ trang tới kịp, rồi xét cú bấm đó.
+            var deferral = e.GetDeferral();
+            _ = _owner.Dispatcher.InvokeAsync(async () =>
+            {
+                try
+                {
+                    await Task.Delay(120);
+                    if (!ClickAllows(e.Uri))
+                    {
+                        e.Handled = true;
+                        CountPopupBlocked("cửa sổ quảng cáo", e.Uri);
+                        return;
+                    }
+                    _lastPopupAt = DateTime.UtcNow;
+                    await _owner.NewTabAsync(e.Uri, true, e);
+                }
+                catch { }
+                finally
+                {
+                    deferral.Complete();
+                }
+            });
+        };
+        core.WebMessageReceived += (_, e) =>
+        {
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(e.WebMessageAsJson);
+                var root = doc.RootElement;
+                if (root.ValueKind == System.Text.Json.JsonValueKind.Object && root.TryGetProperty("__hdClick", out System.Text.Json.JsonElement _))
+                {
+                    _lastClickAt = DateTime.UtcNow;
+                    _lastClickInter = root.TryGetProperty("inter", out var it) && it.ValueKind == System.Text.Json.JsonValueKind.True;
+                    _lastClickHref = root.TryGetProperty("href", out var hr) ? hr.GetString() ?? "" : "";
+                    return;
+                }
+                if (root.ValueKind == System.Text.Json.JsonValueKind.Object && root.TryGetProperty("__hdPopupBlocked", out System.Text.Json.JsonElement _))
+                    CountPopupBlocked("cửa sổ quảng cáo", root.TryGetProperty("url", out var u) ? u.GetString() ?? "" : "");
+            }
+            catch { }
+        };
+        core.ContainsFullScreenElementChanged += (_, _) => _owner.SetFullScreen(core.ContainsFullScreenElement);
+        core.WindowCloseRequested += (_, _) => _owner.CloseTab(this);
+        core.ProcessFailed += (_, e) =>
+        {
+            if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited ||
+                e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
+            {
+                StatusText = "Trang bị treo hoặc dừng; bấm Tải lại.";
+                Raise();
+            }
+        };
+
+        // Chặn quảng cáo theo tên miền.
+        if (System.Environment.GetEnvironmentVariable("HD_BENCH_NOFILTER") == "1")
+        {
+            DownloadService.Attach(core, _owner.IsIncognito);
+            return; // chỉ để đo: tắt hết bộ lọc và mã tiêm vào trang
+        }
+        core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
+        core.WebResourceRequested += (_, e) =>
+        {
+            if (!App.Settings.AdBlockEnabled)
+                return;
+            var uri = e.Request.Uri;
+            var isDoc = e.ResourceContext == CoreWebView2WebResourceContext.Document;
+            // Tab-under: yêu cầu trang mới ngay sau khi vừa bật tab mới (chặn cả ở mức mạng).
+            if (isDoc && uri != _userNavigateUrl &&
+                (DateTime.UtcNow - _lastPopupAt).TotalSeconds < 2 &&
+                Uri.TryCreate(uri, UriKind.Absolute, out var nu) && Uri.TryCreate(core.Source, UriKind.Absolute, out var cu) &&
+                !AdBlocker.SameSite(nu.IdnHost, cu.IdnHost))
+            {
+                e.Response = core.Environment.CreateWebResourceResponse(null, 204, "Blocked", "");
+                if (!PopupLog.Any(l => l.EndsWith(uri)))
+                    CountPopupBlocked("chuyển hướng", uri);
+                return;
+            }
+            if (isDoc && uri == _pendingTopUrl)
+                return; // trang người dùng tự mở
+            var page = _pendingTopUrl ?? core.Source;
+            if (YouTubeAdBlock.ShouldBlock(uri) || AdBlocker.Shared.ShouldBlock(uri, page))
+            {
+                e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
+                BlockedCount++;
+                _owner.OnBlockedChanged(this);
+            }
+        };
+
+        // Âm lượng riêng từng tab: áp cho mọi thẻ video/audio, kể cả thẻ tạo sau.
+        _ = core.AddScriptToExecuteOnDocumentCreatedAsync(VolumeScript);
+        _ = ApplyYouTubeScriptAsync();
+        DownloadService.Attach(core, _owner.IsIncognito);
+    }
+
+    DateTime _lastPopupAt = DateTime.MinValue;
+
+    /// <summary>Số cửa sổ quảng cáo / chuyển hướng quảng cáo đã chặn trên trang hiện tại.</summary>
+    public int PopupsBlocked { get; private set; }
+
+    /// <summary>Danh sách gần đây (để tự kiểm tra và hiện trong menu khiên).</summary>
+    public List<string> PopupLog { get; } = [];
+
+    DateTime _lastClickAt = DateTime.MinValue;
+    bool _lastClickInter;
+    string _lastClickHref = "";
+
+    /// <summary>
+    /// Cú bấm thật gần nhất có cho phép mở <paramref name="uri"/> không: bấm vào nền trang / lớp
+    /// phủ thì không; bấm vào link thật thì chỉ được mở đúng trang của link đó.
+    /// </summary>
+    bool ClickAllows(string uri)
+    {
+        if ((DateTime.UtcNow - _lastClickAt).TotalSeconds > 2)
+            return true; // không có tin cú bấm (bàn phím, menu chuột phải...): đã có IsUserInitiated
+        if (!_lastClickInter)
+            return false;
+        if (_lastClickHref == "")
+            return true;
+        if (!Uri.TryCreate(uri, UriKind.Absolute, out var u) || !Uri.TryCreate(_lastClickHref, UriKind.Absolute, out var h))
+            return true;
+        if (u.Scheme is not ("http" or "https"))
+            return !uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase);
+        if (u.IdnHost == h.IdnHost || AdBlocker.SameSite(u.IdnHost, h.IdnHost))
+            return true;
+        // Link trong trang trỏ về chính trang (vd. link "chia sẻ" mở cửa sổ khác) vẫn cho.
+        return Uri.TryCreate(Core?.Source, UriKind.Absolute, out var cur) && AdBlocker.SameSite(cur.IdnHost, h.IdnHost) && AdBlocker.SameSite(cur.IdnHost, u.IdnHost);
+    }
+
+    bool ShouldBlockPopup(CoreWebView2NewWindowRequestedEventArgs e)
+    {
+        if (!e.IsUserInitiated)
+            return true; // không do người dùng bấm thật
+        return AdBlocker.Shared.IsAdUrl(e.Uri);
+    }
+
+    bool ShouldBlockNavigation(CoreWebView2 core, CoreWebView2NavigationStartingEventArgs e)
+    {
+        if (e.Uri == _userNavigateUrl || e.NavigationKind != CoreWebView2NavigationKind.NewDocument)
+            return false; // người dùng tự gõ, lùi/tới, tải lại
+        var current = core.Source;
+        if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var target) || (target.Scheme != "http" && target.Scheme != "https"))
+            return false;
+        var crossSite = !Uri.TryCreate(current, UriKind.Absolute, out var cur) || !AdBlocker.SameSite(cur.IdnHost, target.IdnHost);
+        // Chuyển hướng (do script hoặc máy chủ) tới tên miền quảng cáo đã biết.
+        if ((!e.IsUserInitiated || e.IsRedirected) && crossSite && AdBlocker.Shared.IsAdUrl(e.Uri))
+            return true;
+        // Tab-under: vừa bật tab mới xong thì trang cũ tự nhảy sang trang khác.
+        if (crossSite && !e.IsRedirected && (DateTime.UtcNow - _lastPopupAt).TotalSeconds < 2 && !e.Uri.StartsWith("about:"))
+            return true;
+        return false;
+    }
+
+    void CountPopupBlocked(string kind, string url)
+    {
+        PopupsBlocked++;
+        BlockedCount++;
+        PopupLog.Add($"{kind}: {url}");
+        if (PopupLog.Count > 50)
+            PopupLog.RemoveAt(0);
+        StatusText = $"Đã chặn {kind} quảng cáo ({PopupsBlocked})";
+        Raise();
+        _owner.OnBlockedChanged(this);
+    }
+
+    string? _ytScriptId;
+    string? _popupScriptId;
+
+    /// <summary>Nạp lại mã chặn quảng cáo YouTube theo cài đặt hiện tại (áp dụng từ lần tải trang sau).</summary>
+    public async Task ApplyYouTubeScriptAsync()
+    {
+        var core = Core;
+        if (core == null)
+            return;
+        try
+        {
+            if (_ytScriptId != null)
+                core.RemoveScriptToExecuteOnDocumentCreated(_ytScriptId);
+            if (_popupScriptId != null)
+                core.RemoveScriptToExecuteOnDocumentCreated(_popupScriptId);
+            _ytScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(YouTubeAdBlock.Script(App.Settings.AdBlockEnabled));
+            _popupScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(PopupBlock.Script(App.Settings.AdBlockEnabled));
+        }
+        catch { }
+    }
+
+    /// <summary>Áp lại mã YouTube cho mọi tab của mọi cửa sổ khi bật/tắt chặn quảng cáo.</summary>
+    public static void AdBlockSettingChanged()
+    {
+        foreach (System.Windows.Window w in System.Windows.Application.Current.Windows)
+            if (w is MainWindow m)
+                foreach (var t in m.Tabs)
+                    _ = t.ApplyYouTubeScriptAsync();
+    }
+
+    const string VolumeScript = """
+        (() => {
+          if (window.__hdVolInit) return; window.__hdVolInit = 1;
+          if (typeof window.__hdVol !== 'number') window.__hdVol = 1;
+          const apply = m => { try { m.volume = window.__hdVol; } catch (e) {} };
+          for (const ev of ['play', 'loadedmetadata'])
+            document.addEventListener(ev, e => { if (e.target instanceof HTMLMediaElement) apply(e.target); }, true);
+          window.__hdSetVol = v => { window.__hdVol = v; document.querySelectorAll('video,audio').forEach(apply); return v; };
+        })();
+        """;
+
+    async Task LoadFaviconAsync(CoreWebView2 core)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(core.FaviconUri))
+            {
+                Favicon = null;
+                Raise();
+                return;
+            }
+            using var stream = await core.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png);
+            if (stream == null || stream.Length == 0)
+                return;
+            var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            ms.Position = 0;
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.StreamSource = ms;
+            bmp.DecodePixelWidth = 32;
+            bmp.EndInit();
+            bmp.Freeze();
+            Favicon = bmp;
+            Raise();
+        }
+        catch
+        {
+        }
+    }
+
+    void Raise() => Changed?.Invoke(this);
+
+    /// <summary>Mở địa chỉ hoặc tìm trên Google.</summary>
+    public void Navigate(string input)
+    {
+        var url = NormalizeInput(input);
+        if (url == App.NewTabUrl)
+            url = App.NewTabUrl + (App.Settings.DarkTheme ? "?theme=dark" : "?theme=light") + (_owner.IsIncognito ? "&incognito=1" : "");
+        if (IsDiscarded)
+        {
+            Url = url;
+            return;
+        }
+        try
+        {
+            _userNavigateUrl = url;
+            Core?.Navigate(url);
+        }
+        catch (ArgumentException)
+        {
+            _userNavigateUrl = "https://www.google.com/search?q=" + Uri.EscapeDataString(input);
+            Core?.Navigate(_userNavigateUrl);
+        }
+    }
+
+    public static string NormalizeInput(string input)
+    {
+        var t = input.Trim();
+        if (t.Length == 0)
+            return App.NewTabUrl;
+        if (t.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || t.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+            t.StartsWith("file:", StringComparison.OrdinalIgnoreCase) || t.StartsWith("about:", StringComparison.OrdinalIgnoreCase) ||
+            t.StartsWith("edge:", StringComparison.OrdinalIgnoreCase) || t.StartsWith("view-source:", StringComparison.OrdinalIgnoreCase))
+            return t;
+        var looksLikeHost = !t.Contains(' ') &&
+            (t.StartsWith("localhost", StringComparison.OrdinalIgnoreCase) ||
+             (t.Contains('.') && !t.EndsWith('.') && Uri.CheckHostName(t.Split('/', '?', '#')[0].Split(':')[0]) != UriHostNameType.Unknown));
+        if (looksLikeHost)
+            return (t.StartsWith("localhost") || t.StartsWith("127.") ? "http://" : "https://") + t;
+        return "https://www.google.com/search?q=" + Uri.EscapeDataString(t);
+    }
+
+    public void SetMuted(bool muted)
+    {
+        IsMuted = muted;
+        if (Core != null)
+            Core.IsMuted = muted;
+        Raise();
+    }
+
+    public async Task SetVolumeAsync(double v)
+    {
+        Volume = Math.Clamp(v, 0, 1);
+        await ApplyVolumeAsync();
+        Raise();
+    }
+
+    public async Task<string> ApplyVolumeAsync()
+    {
+        if (Core == null)
+            return "";
+        try
+        {
+            return await Core.ExecuteScriptAsync(
+                $"window.__hdSetVol ? window.__hdSetVol({Volume.ToString(System.Globalization.CultureInfo.InvariantCulture)}) : null");
+        }
+        catch
+        {
+            return "";
+        }
+    }
+
+    /// <summary>Cho tab nền ngủ: giảm RAM và dừng chạy mã trang. Không ngủ khi đang phát âm thanh.</summary>
+    public async Task<bool> SleepAsync(bool force = false)
+    {
+        var core = Core;
+        if (core == null || IsActive || IsSleeping || IsDiscarded || (PlayingAudio && !force))
+            return false;
+        var before = _owner.Memory.TotalMb();
+        try
+        {
+            core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low;
+            var ok = await core.TrySuspendAsync();
+            if (!ok)
+                return false;
+        }
+        catch
+        {
+            return false;
+        }
+        IsSleeping = true;
+        Raise();
+        await Task.Delay(2500);
+        if (IsSleeping)
+        {
+            SavedMb = Math.Max(0, before - _owner.Memory.TotalMb());
+            Raise();
+        }
+        return true;
+    }
+
+    /// <summary>Ngủ sâu: đóng hẳn WebView2 của tab, giữ địa chỉ và tiêu đề; mở lại khi bấm vào.</summary>
+    public async Task<bool> DiscardAsync()
+    {
+        if (IsActive || IsDiscarded || WebView == null)
+            return false;
+        var before = _owner.Memory.TotalMb();
+        var wv = WebView;
+        _owner.DetachWebView(this);
+        WebView = null;
+        wv.Dispose();
+        IsDiscarded = true;
+        IsSleeping = true;
+        Raise();
+        await Task.Delay(2500);
+        SavedMb = Math.Max(SavedMb, before - _owner.Memory.TotalMb());
+        Raise();
+        return true;
+    }
+
+    /// <summary>Tab được chọn lại: đánh thức (hoặc mở lại nếu đã ngủ sâu).</summary>
+    public async Task WakeAsync(CoreWebView2Environment env)
+    {
+        LastActive = DateTime.Now;
+        if (IsDiscarded)
+        {
+            IsDiscarded = false;
+            IsSleeping = false;
+            SavedMb = 0;
+            Raise();
+            await InitializeAsync(env, Url);
+            return;
+        }
+        if (IsSleeping && Core != null)
+        {
+            try
+            {
+                Core.Resume();
+                Core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal;
+            }
+            catch
+            {
+            }
+            IsSleeping = false;
+            SavedMb = 0;
+            Raise();
+        }
+    }
+
+    public void Close()
+    {
+        if (WebView != null)
+        {
+            _owner.DetachWebView(this);
+            WebView.Dispose();
+            WebView = null;
+        }
+    }
+}
+
+/// <summary>Đo RAM của mọi tiến trình WebView2 (trình duyệt, trang, GPU...) của một môi trường.</summary>
+public sealed class MemoryMonitor
+{
+    CoreWebView2Environment? _env;
+
+    public void Attach(CoreWebView2Environment env) => _env = env;
+
+    public double TotalMb()
+    {
+        if (_env == null)
+            return 0;
+        long total = 0;
+        try
+        {
+            // Đọc thẳng bộ nhớ từng tiến trình (nhanh), thay vì Process.GetProcessById vốn quét
+            // toàn bộ tiến trình của máy mỗi lần và làm khựng luồng giao diện.
+            foreach (var info in _env.GetProcessInfos())
+            {
+                var h = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, info.ProcessId);
+                if (h == IntPtr.Zero)
+                    continue;
+                try
+                {
+                    var c = new PROCESS_MEMORY_COUNTERS { cb = (uint)Marshal.SizeOf<PROCESS_MEMORY_COUNTERS>() };
+                    if (K32GetProcessMemoryInfo(h, ref c, c.cb))
+                        total += (long)c.WorkingSetSize;
+                }
+                finally
+                {
+                    CloseHandle(h);
+                }
+            }
+        }
+        catch
+        {
+        }
+        return total / 1048576.0;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct PROCESS_MEMORY_COUNTERS
+    {
+        public uint cb, PageFaultCount;
+        public UIntPtr PeakWorkingSetSize, WorkingSetSize, QuotaPeakPagedPoolUsage, QuotaPagedPoolUsage,
+            QuotaPeakNonPagedPoolUsage, QuotaNonPagedPoolUsage, PagefileUsage, PeakPagefileUsage;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll")] static extern bool K32GetProcessMemoryInfo(IntPtr h, ref PROCESS_MEMORY_COUNTERS c, uint cb);
+}

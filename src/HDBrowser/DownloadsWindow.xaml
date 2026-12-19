@@ -1,0 +1,45 @@
+<Window x:Class="HDBrowser.DownloadsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Tải xuống – Trình duyệt HD" Width="560" Height="460" MinWidth="380" MinHeight="240"
+        Icon="pack://application:,,,/Assets/hd.ico" Background="{DynamicResource ToolbarBrush}"
+        FontFamily="{StaticResource UiFont}" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="14">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="Mở thư mục Tải xuống" Click="OpenFolder_Click"/>
+            <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="Xoá danh sách" Margin="0,0,8,0" Click="Clear_Click"/>
+            <StackPanel>
+                <TextBlock Text="Tải xuống" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                <TextBlock x:Name="ModeText" FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </DockPanel>
+        <Grid>
+            <TextBlock x:Name="EmptyText" Text="Chưa có lượt tải nào." Foreground="{DynamicResource SubTextBrush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="List">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource FieldBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                    CornerRadius="10" Padding="12,10" Margin="0,0,0,8">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                        <Button Style="{StaticResource TextButton}" Content="Mở" Padding="12,4" Margin="0,0,6,0"
+                                                IsEnabled="{Binding CanOpen}" Click="Open_Click"/>
+                                        <Button Style="{StaticResource IconButton}" Content="&#xE838;" ToolTip="Hiện trong thư mục" Click="Show_Click"/>
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource SubTextBrush}" Margin="0,2,0,6" TextWrapping="Wrap"/>
+                                        <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="1" Height="4"
+                                                     Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource BorderBrush}" BorderThickness="0"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</Window>

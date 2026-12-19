@@ -1,0 +1,21 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Color x:Key="ChromeColor">#FF16181F</Color>
+    <SolidColorBrush x:Key="ChromeBrush" Color="#FF16181F"/>
+    <SolidColorBrush x:Key="ToolbarBrush" Color="#FF1F222B"/>
+    <SolidColorBrush x:Key="TabActiveBrush" Color="#FF1F222B"/>
+    <SolidColorBrush x:Key="TabHoverBrush" Color="#FF262A35"/>
+    <SolidColorBrush x:Key="FieldBrush" Color="#FF13151B"/>
+    <SolidColorBrush x:Key="FieldFocusBrush" Color="#FF0F1116"/>
+    <SolidColorBrush x:Key="HoverBrush" Color="#FF2C303C"/>
+    <SolidColorBrush x:Key="PressedBrush" Color="#FF363B49"/>
+    <SolidColorBrush x:Key="BorderBrush" Color="#FF2E3240"/>
+    <SolidColorBrush x:Key="TextBrush" Color="#FFE9ECF4"/>
+    <SolidColorBrush x:Key="SubTextBrush" Color="#FF9AA1B5"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#FF3FA9FF"/>
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#333FA9FF"/>
+    <SolidColorBrush x:Key="GoodBrush" Color="#FF4CD08A"/>
+    <SolidColorBrush x:Key="WarnBrush" Color="#FFFFB547"/>
+    <SolidColorBrush x:Key="PanelBrush" Color="#FF1A1C24"/>
+    <SolidColorBrush x:Key="PopupBrush" Color="#FF242733"/>
+</ResourceDictionary>

@@ -1,0 +1,75 @@
+using System.IO;
+using System.Text.Json;
+
+namespace HDBrowser;
+
+/// <summary>Cài đặt của trình duyệt, lưu ở %LOCALAPPDATA%\HDBrowser\settings.json.</summary>
+public sealed class AppSettings
+{
+    /// <summary>Tab không dùng quá số phút này thì tự ngủ. 0: không bao giờ.</summary>
+    public double SleepMinutes { get; set; } = 10;
+
+    /// <summary>Khi tổng RAM của trình duyệt vượt mức này (MB), tab cũ nhất được cho ngủ sâu. 0: tắt.</summary>
+    public int RamLimitMb { get; set; } = 3072;
+
+    public bool AdBlockEnabled { get; set; } = true;
+    public bool UseAbDownloadManager { get; set; } = true;
+    public bool ScanDownloads { get; set; } = true;
+    public bool DarkTheme { get; set; } = true;
+    public bool ShowAiPanel { get; set; }
+    public string AiService { get; set; } = "chatgpt";
+    public double AiPanelWidth { get; set; } = 420;
+
+    /// <summary>Địa chỉ file JSON mô tả bản mới (để trống: chưa có máy chủ cập nhật).</summary>
+    public string UpdateUrl { get; set; } = "";
+    public DateTime LastUpdateCheck { get; set; }
+
+    public double WindowLeft { get; set; } = double.NaN;
+    public double WindowTop { get; set; } = double.NaN;
+    public double WindowWidth { get; set; } = 1280;
+    public double WindowHeight { get; set; } = 800;
+    public bool WindowMaximized { get; set; }
+
+    /// <summary>Thư mục dữ liệu. HD_DATA_DIR (chỉ dùng khi đo tốc độ) chuyển sang thư mục khác.</summary>
+    public static string DataDir { get; } =
+        Environment.GetEnvironmentVariable("HD_DATA_DIR") is { Length: > 0 } d ? d :
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HDBrowser");
+
+    static string FilePath => Path.Combine(DataDir, "settings.json");
+
+
+    public static AppSettings Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+                return JsonSerializer.Deserialize(File.ReadAllText(FilePath), AppSettingsJson.Default.AppSettings) ?? new();
+        }
+        catch
+        {
+            // File hỏng: dùng cài đặt mặc định, không làm phiền người dùng.
+        }
+        return new();
+    }
+
+    public void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(DataDir);
+            var tmp = FilePath + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(this, AppSettingsJson.Default.AppSettings));
+            File.Move(tmp, FilePath, true);
+        }
+        catch
+        {
+        }
+    }
+}
+
+/// <summary>Đọc/ghi cài đặt bằng mã sinh sẵn (không dùng reflection): mở app nhanh hơn.</summary>
+[System.Text.Json.Serialization.JsonSourceGenerationOptions(WriteIndented = true)]
+[System.Text.Json.Serialization.JsonSerializable(typeof(AppSettings))]
+internal partial class AppSettingsJson : System.Text.Json.Serialization.JsonSerializerContext
+{
+}

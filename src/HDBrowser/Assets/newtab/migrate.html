@@ -1,0 +1,4 @@
+<!DOCTYPE html><meta charset="utf-8"><script>
+// Đọc lối tắt đã lưu ở địa chỉ cũ của trang tab mới và gửi sang trang mới.
+try { parent.postMessage({ hdShortcuts: localStorage.getItem('hd.shortcuts') }, 'https://hd.example'); } catch (e) {}
+</script>

@@ -1,0 +1,156 @@
+<Window x:Class="HDBrowser.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Trình duyệt HD" Width="1280" Height="800" MinWidth="520" MinHeight="360"
+        Icon="pack://application:,,,/Assets/hd.ico"
+        Background="{DynamicResource ChromeBrush}"
+        FontFamily="{StaticResource UiFont}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="TabsRow" Height="Auto"/>
+            <RowDefinition x:Name="ToolbarRow" Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition x:Name="StatusRow" Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Dải tab -->
+        <Grid Grid.Row="0" Margin="6,6,6,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border x:Name="IncognitoBadge" Visibility="Collapsed" CornerRadius="8" Padding="10,0" Margin="0,0,6,4"
+                    Background="#FF4B2C83" VerticalAlignment="Stretch">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="&#xE727;" FontFamily="{StaticResource IconFont}" Foreground="White" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBlock Text="Ẩn danh" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+            <DockPanel Grid.Column="1" LastChildFill="False">
+                <ScrollViewer x:Name="TabScroll" DockPanel.Dock="Left" HorizontalScrollBarVisibility="Hidden"
+                              VerticalScrollBarVisibility="Disabled" PreviewMouseWheel="TabScroll_Wheel">
+                    <StackPanel Orientation="Horizontal">
+                        <StackPanel x:Name="TabStrip" Orientation="Horizontal"/>
+                        <!-- Nút tab mới nằm ngay sau tab cuối (như Chrome), cách xa nút × đóng tab. -->
+                        <Button x:Name="NewTabButton" Style="{StaticResource IconButton}" Content="&#xE710;"
+                                ToolTip="Tab mới (Ctrl+T)" Click="NewTab_Click" Margin="10,0,0,4" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Grid>
+
+        <!-- Thanh công cụ -->
+        <Border Grid.Row="1" Background="{DynamicResource ToolbarBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,0,1" Padding="6,5">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="BackButton" Style="{StaticResource IconButton}" Content="&#xE72B;" ToolTip="Lùi (Alt+←)" Click="Back_Click"/>
+                    <Button x:Name="ForwardButton" Style="{StaticResource IconButton}" Content="&#xE72A;" ToolTip="Tới (Alt+→)" Click="Forward_Click"/>
+                    <Button x:Name="ReloadButton" Style="{StaticResource IconButton}" Content="&#xE72C;" ToolTip="Tải lại (F5)" Click="Reload_Click"/>
+                    <Button x:Name="HomeButton" Style="{StaticResource IconButton}" Content="&#xE80F;" ToolTip="Trang tab mới" Click="Home_Click"/>
+                </StackPanel>
+
+                <Grid Grid.Column="1" Margin="6,0">
+                    <TextBox x:Name="AddressBox" Style="{StaticResource FieldBox}" Height="34" FontSize="14"
+                             Padding="15,2,6,2" KeyDown="Address_KeyDown" TextChanged="Address_TextChanged" GotKeyboardFocus="Address_GotFocus"
+                             PreviewMouseLeftButtonDown="Address_PreviewMouseDown"/>
+                    <TextBlock x:Name="AddressIcon" Text="&#xE72E;" FontFamily="{StaticResource IconFont}" FontSize="13"
+                               Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" Margin="13,0,0,0"
+                               HorizontalAlignment="Left" IsHitTestVisible="False"/>
+                    <TextBlock x:Name="AddressHint" Text="Tìm trên Google hoặc nhập địa chỉ web" IsHitTestVisible="False"
+                               Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" Margin="35,0,0,0" FontSize="14"/>
+                </Grid>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <Button x:Name="ShieldButton" Style="{StaticResource IconButton}" Width="Auto" Padding="8,0" Click="Shield_Click"
+                            ToolTip="Chặn quảng cáo">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="ShieldIcon" Text="&#xEA18;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource GoodBrush}"/>
+                            <TextBlock x:Name="ShieldCount" Text="0" FontFamily="{StaticResource UiFont}" FontSize="12"
+                                       Margin="5,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="VolumeButton" Style="{StaticResource IconButton}" Content="&#xE767;" ToolTip="Âm lượng của tab này" Click="Volume_Click"/>
+                    <Button x:Name="DownloadsButton" Style="{StaticResource IconButton}" Content="&#xE896;" ToolTip="Tải xuống (Ctrl+J)" Click="Downloads_Click"/>
+                    <Button x:Name="AiButton" Style="{StaticResource IconButton}" Width="Auto" Padding="9,0" ToolTip="Thanh AI: ChatGPT, Gemini, Claude" Click="Ai_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE945;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center"/>
+                            <TextBlock Text="AI" FontFamily="{StaticResource UiFont}" FontWeight="SemiBold" FontSize="12" Margin="5,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="MenuButton" Style="{StaticResource IconButton}" Content="&#xE712;" ToolTip="Menu" Click="Menu_Click"/>
+                </StackPanel>
+
+                <!-- Âm lượng tab -->
+                <Popup x:Name="VolumePopup" PlacementTarget="{Binding ElementName=VolumeButton}" Placement="Bottom"
+                       StaysOpen="False" AllowsTransparency="True" HorizontalOffset="-110">
+                    <Border Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            CornerRadius="10" Padding="14,10" Width="250" Margin="0,4,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Âm lượng của tab này" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold"/>
+                            <DockPanel Margin="0,8,0,4">
+                                <TextBlock x:Name="VolumeValue" DockPanel.Dock="Right" Width="40" TextAlignment="Right"
+                                           Foreground="{DynamicResource SubTextBrush}" Text="100%"/>
+                                <Slider x:Name="VolumeSlider" Minimum="0" Maximum="100" Value="100" ValueChanged="VolumeSlider_Changed"
+                                        IsMoveToPointEnabled="True"/>
+                            </DockPanel>
+                            <CheckBox x:Name="MuteCheck" Content="Tắt tiếng tab" Click="MuteCheck_Click"/>
+                        </StackPanel>
+                    </Border>
+                </Popup>
+            </Grid>
+        </Border>
+
+        <!-- Nội dung: các tab + thanh AI -->
+        <Grid Grid.Row="2" Background="{DynamicResource ToolbarBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="300"/>
+                <ColumnDefinition x:Name="SplitterColumn" Width="0"/>
+                <ColumnDefinition x:Name="AiColumn" Width="0"/>
+            </Grid.ColumnDefinitions>
+            <Grid x:Name="TabHost"/>
+            <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="{DynamicResource BorderBrush}"
+                          DragCompleted="Splitter_DragCompleted" ResizeBehavior="PreviousAndNext"/>
+            <Grid x:Name="AiPanel" Grid.Column="2" Background="{DynamicResource PanelBrush}" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="8,6">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8BB;" FontSize="11"
+                                ToolTip="Đóng thanh AI" Click="Ai_Click"/>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8A7;" FontSize="13"
+                                ToolTip="Mở trong tab" Click="AiOpenInTab_Click"/>
+                        <StackPanel x:Name="AiServices" Orientation="Horizontal"/>
+                    </DockPanel>
+                </Border>
+                <Grid x:Name="AiHost" Grid.Row="1"/>
+                <TextBlock x:Name="AiHint" Grid.Row="1" TextWrapping="Wrap" Margin="24" VerticalAlignment="Center"
+                           TextAlignment="Center" Foreground="{DynamicResource SubTextBrush}"
+                           Text="Đang mở… Lần đầu dùng, anh đăng nhập tài khoản ngay trong khung này; lần sau trình duyệt nhớ đăng nhập."/>
+            </Grid>
+        </Grid>
+
+        <!-- Thanh trạng thái -->
+        <Border Grid.Row="3" Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,1,0,0" Padding="10,3">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <TextBlock Text="&#xE708;" FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center"
+                               Foreground="{DynamicResource AccentBrush}" Margin="0,0,6,0"/>
+                    <TextBlock x:Name="MemoryText" FontSize="12" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock x:Name="StatusText" FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>
