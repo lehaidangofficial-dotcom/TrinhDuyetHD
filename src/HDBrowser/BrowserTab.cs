@@ -85,14 +85,19 @@ public sealed class BrowserTab
     {
         var s = core.Settings;
         s.IsStatusBarEnabled = false;
+#if DEBUG || HD_BENCH
         s.IsReputationCheckingRequired = System.Environment.GetEnvironmentVariable("HD_BENCH_NOSMARTSCREEN") != "1"; // SmartScreen
+#else
+        s.IsReputationCheckingRequired = true; // SmartScreen luôn bật ở bản phát hành
+#endif
+        s.AreHostObjectsAllowed = false;
         s.AreDefaultContextMenusEnabled = true;
         s.IsZoomControlEnabled = true;
         s.IsPasswordAutosaveEnabled = !_owner.IsIncognito;
         s.IsGeneralAutofillEnabled = !_owner.IsIncognito;
         try { core.Profile.PreferredColorScheme = CoreWebView2PreferredColorScheme.Auto; } catch { }
-        core.SetVirtualHostNameToFolderMapping(App.NewTabHost, App.NewTabFolder, CoreWebView2HostResourceAccessKind.Allow);
-        core.SetVirtualHostNameToFolderMapping(App.OldNewTabHost, App.NewTabFolder, CoreWebView2HostResourceAccessKind.Allow);
+        core.SetVirtualHostNameToFolderMapping(App.NewTabHost, App.NewTabFolder, CoreWebView2HostResourceAccessKind.DenyCors);
+        core.SetVirtualHostNameToFolderMapping(App.OldNewTabHost, App.NewTabFolder, CoreWebView2HostResourceAccessKind.DenyCors);
 
         core.DocumentTitleChanged += (_, _) => { Title = string.IsNullOrWhiteSpace(core.DocumentTitle) ? Url : core.DocumentTitle; Raise(); };
         core.SourceChanged += (_, _) => { Url = core.Source; Raise(); };
@@ -113,6 +118,7 @@ public sealed class BrowserTab
         core.NavigationCompleted += (_, _) =>
         {
             StartupTrace.Mark("tải xong " + core.Source);
+            _pendingTopUrl = null;
             IsLoading = false;
             Raise();
             if (Math.Abs(Volume - 1) > 0.001)
@@ -163,17 +169,32 @@ public sealed class BrowserTab
         {
             try
             {
+                if (!Uri.TryCreate(e.Source, UriKind.Absolute, out var src) || src.Scheme is not ("http" or "https"))
+                    return;
                 using var doc = System.Text.Json.JsonDocument.Parse(e.WebMessageAsJson);
                 var root = doc.RootElement;
-                if (root.ValueKind == System.Text.Json.JsonValueKind.Object && root.TryGetProperty("__hdClick", out System.Text.Json.JsonElement _))
+                if (root.ValueKind != System.Text.Json.JsonValueKind.Object)
+                    return;
+                if (root.TryGetProperty("__hdClick", out System.Text.Json.JsonElement _))
                 {
+                    var inter = root.TryGetProperty("inter", out var it) && it.ValueKind == System.Text.Json.JsonValueKind.True;
+                    var rawHref = inter && root.TryGetProperty("href", out var hr) && hr.ValueKind == System.Text.Json.JsonValueKind.String
+                        ? hr.GetString() ?? ""
+                        : "";
+                    if (rawHref.Length > 2048 || (rawHref.Length > 0 && (!Uri.TryCreate(rawHref, UriKind.Absolute, out var hu) || hu.Scheme is not ("http" or "https"))))
+                        rawHref = "";
                     _lastClickAt = DateTime.UtcNow;
-                    _lastClickInter = root.TryGetProperty("inter", out var it) && it.ValueKind == System.Text.Json.JsonValueKind.True;
-                    _lastClickHref = root.TryGetProperty("href", out var hr) ? hr.GetString() ?? "" : "";
+                    _lastClickInter = inter;
+                    _lastClickHref = rawHref;
                     return;
                 }
-                if (root.ValueKind == System.Text.Json.JsonValueKind.Object && root.TryGetProperty("__hdPopupBlocked", out System.Text.Json.JsonElement _))
-                    CountPopupBlocked("cửa sổ quảng cáo", root.TryGetProperty("url", out var u) ? u.GetString() ?? "" : "");
+                if (root.TryGetProperty("__hdPopupBlocked", out System.Text.Json.JsonElement _))
+                {
+                    var rawUrl = root.TryGetProperty("url", out var u) && u.ValueKind == System.Text.Json.JsonValueKind.String
+                        ? u.GetString() ?? ""
+                        : "";
+                    CountPopupBlocked("cửa sổ quảng cáo", SanitizeLogText(rawUrl, 300));
+                }
             }
             catch { }
         };
@@ -190,11 +211,13 @@ public sealed class BrowserTab
         };
 
         // Chặn quảng cáo theo tên miền.
+#if DEBUG || HD_BENCH
         if (System.Environment.GetEnvironmentVariable("HD_BENCH_NOFILTER") == "1")
         {
             DownloadService.Attach(core, _owner.IsIncognito);
             return; // chỉ để đo: tắt hết bộ lọc và mã tiêm vào trang
         }
+#endif
         core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
         core.WebResourceRequested += (_, e) =>
         {
@@ -257,7 +280,7 @@ public sealed class BrowserTab
         if (!Uri.TryCreate(uri, UriKind.Absolute, out var u) || !Uri.TryCreate(_lastClickHref, UriKind.Absolute, out var h))
             return true;
         if (u.Scheme is not ("http" or "https"))
-            return !uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase);
+            return false; // không cho popup mở file:, edge:, javascript:, data: hoặc giao thức hệ điều hành khác
         if (u.IdnHost == h.IdnHost || AdBlocker.SameSite(u.IdnHost, h.IdnHost))
             return true;
         // Link trong trang trỏ về chính trang (vd. link "chia sẻ" mở cửa sổ khác) vẫn cho.
@@ -288,11 +311,19 @@ public sealed class BrowserTab
         return false;
     }
 
+    static string SanitizeLogText(string value, int maxLen)
+    {
+        if (string.IsNullOrEmpty(value))
+            return "";
+        var chars = value.Where(c => !char.IsControl(c)).Take(maxLen).ToArray();
+        return new string(chars);
+    }
+
     void CountPopupBlocked(string kind, string url)
     {
         PopupsBlocked++;
         BlockedCount++;
-        PopupLog.Add($"{kind}: {url}");
+        PopupLog.Add($"{kind}: {SanitizeLogText(url, 300)}");
         if (PopupLog.Count > 50)
             PopupLog.RemoveAt(0);
         StatusText = $"Đã chặn {kind} quảng cáo ({PopupsBlocked})";
@@ -352,10 +383,19 @@ public sealed class BrowserTab
                 return;
             }
             using var stream = await core.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png);
-            if (stream == null || stream.Length == 0)
+            const int maxFaviconBytes = 2 * 1024 * 1024;
+            if (stream == null || stream.Length == 0 || stream.Length > maxFaviconBytes)
                 return;
             var ms = new MemoryStream();
-            await stream.CopyToAsync(ms);
+            var buffer = new byte[8192];
+            int read, total = 0;
+            while ((read = await stream.ReadAsync(buffer)) > 0)
+            {
+                total += read;
+                if (total > maxFaviconBytes)
+                    return;
+                ms.Write(buffer, 0, read);
+            }
             ms.Position = 0;
             var bmp = new BitmapImage();
             bmp.BeginInit();
@@ -410,7 +450,7 @@ public sealed class BrowserTab
             (t.StartsWith("localhost", StringComparison.OrdinalIgnoreCase) ||
              (t.Contains('.') && !t.EndsWith('.') && Uri.CheckHostName(t.Split('/', '?', '#')[0].Split(':')[0]) != UriHostNameType.Unknown));
         if (looksLikeHost)
-            return (t.StartsWith("localhost") || t.StartsWith("127.") ? "http://" : "https://") + t;
+            return (t.StartsWith("localhost", StringComparison.OrdinalIgnoreCase) || t.StartsWith("127.") ? "http://" : "https://") + t;
         return "https://www.google.com/search?q=" + Uri.EscapeDataString(t);
     }
 

@@ -21,7 +21,7 @@ public static class DefenderScanner
         {
             try
             {
-                var platform = @"C:\ProgramData\Microsoft\Windows Defender\Platform";
+                var platform = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Microsoft", "Windows Defender", "Platform");
                 if (Directory.Exists(platform))
                 {
                     var latest = Directory.GetDirectories(platform)
@@ -76,7 +76,8 @@ public static class DefenderScanner
             }
             var text = await output;
             // Mã thoát 2: có mối đe doạ. 0: sạch.
-            if (p.ExitCode == 2 || text.Contains("found", StringComparison.OrdinalIgnoreCase) && text.Contains("threat", StringComparison.OrdinalIgnoreCase) && !text.Contains("no threats", StringComparison.OrdinalIgnoreCase))
+            if (p.ExitCode == 2 ||
+                System.Text.RegularExpressions.Regex.IsMatch(text, @"\bfound\s+[1-9]\d*\s+threat", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
                 return ScanResult.Threat;
             if (p.ExitCode == 0)
                 return File.Exists(file) ? ScanResult.Clean : ScanResult.Threat;
@@ -90,11 +91,17 @@ public static class DefenderScanner
 
     static readonly string[] RiskyExtensions =
     [
-        ".exe", ".bat", ".cmd", ".js", ".jse", ".msi", ".msp", ".vbs", ".vbe", ".ps1", ".scr",
-        ".com", ".pif", ".hta", ".wsf", ".jar", ".lnk", ".reg", ".appx", ".msix",
+        ".exe", ".bat", ".cmd", ".js", ".jse", ".msi", ".msp", ".vbs", ".vbe", ".ps1", ".psm1", ".psd1", ".scr",
+        ".com", ".pif", ".hta", ".wsf", ".wsh", ".jar", ".lnk", ".url", ".reg", ".appx", ".appxbundle", ".msix",
+        ".msixbundle", ".dll", ".cpl", ".msc", ".chm", ".inf", ".iso", ".img", ".vhd", ".vhdx", ".application",
+        ".xbap", ".scf", ".settingcontent-ms", ".diagcab", ".pyw",
     ];
 
     /// <summary>File có thể chạy chương trình: phải hỏi lại trước khi mở.</summary>
-    public static bool IsRisky(string path) =>
-        RiskyExtensions.Contains(Path.GetExtension(path).ToLowerInvariant());
+    public static bool IsRisky(string path)
+    {
+        // Windows bỏ dấu cách/dấu chấm ở cuối tên khi chạy qua ShellExecute -> phải cắt trước khi lấy phần mở rộng.
+        var normalized = (path ?? "").TrimEnd(' ', '.');
+        return RiskyExtensions.Contains(Path.GetExtension(normalized).ToLowerInvariant());
+    }
 }

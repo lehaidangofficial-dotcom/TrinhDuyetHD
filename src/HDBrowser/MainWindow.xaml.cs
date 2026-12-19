@@ -744,8 +744,14 @@ public partial class MainWindow : Window
         var core = view.CoreWebView2;
         core.Settings.IsStatusBarEnabled = false;
         core.Settings.IsReputationCheckingRequired = true;
+        core.Settings.AreHostObjectsAllowed = false;
         core.NewWindowRequested += (_, e) =>
         {
+            if (!e.IsUserInitiated || !Uri.TryCreate(e.Uri, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
+            {
+                e.Handled = true;
+                return;
+            }
             // Cửa sổ đăng nhập (Google, Microsoft...) mở thành tab, vẫn liên kết với khung AI.
             var deferral = e.GetDeferral();
             Dispatcher.InvokeAsync(async () =>
@@ -761,18 +767,20 @@ public partial class MainWindow : Window
 
     public void SelectAiService(string key)
     {
-        _aiService = key;
+        var match = AiServicesList.FirstOrDefault(a => a.Key == key);
+        if (match.Key == null)
+            match = AiServicesList[0];
+        _aiService = match.Key;
         HighlightAiService();
         if (!IsIncognito)
         {
-            App.Settings.AiService = key;
+            App.Settings.AiService = _aiService;
             App.Settings.Save();
         }
-        var url = AiServicesList.FirstOrDefault(a => a.Key == key).Url ?? AiServicesList[0].Url;
         if (_aiView?.CoreWebView2 != null)
         {
             AiHint.Visibility = Visibility.Visible;
-            _aiView.CoreWebView2.Navigate(url);
+            _aiView.CoreWebView2.Navigate(match.Url);
         }
     }
 
@@ -780,7 +788,9 @@ public partial class MainWindow : Window
 
     void AiOpenInTab_Click(object s, RoutedEventArgs e)
     {
-        var url = _aiView?.CoreWebView2?.Source ?? AiServicesList.First(a => a.Key == _aiService).Url;
+        var url = _aiView?.CoreWebView2?.Source;
+        if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
+            url = AiServicesList.FirstOrDefault(a => a.Key == _aiService).Url ?? AiServicesList[0].Url;
         _ = NewTabAsync(url);
     }
 

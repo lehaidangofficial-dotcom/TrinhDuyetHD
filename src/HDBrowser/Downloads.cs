@@ -67,22 +67,30 @@ public static class DownloadService
             {
                 e.Handled = true; // không hiện bảng tải xuống mặc định của WebView2
                 var op = e.DownloadOperation;
-                var name = Path.GetFileName(e.ResultFilePath);
+                var name = SanitizeFileName(e.ResultFilePath);
                 var uri = op.Uri;
                 var page = core.Source;
                 var s = App.Settings;
 
                 if (s.UseAbDownloadManager && !incognito && AbdmClient.IsInstalled &&
-                    (uri.StartsWith("http://") || uri.StartsWith("https://")))
+                    (uri.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || uri.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
                 {
-                    var headers = new Dictionary<string, string> { ["User-Agent"] = core.Settings.UserAgent };
-                    if (!string.IsNullOrEmpty(page) && page.StartsWith("http"))
-                        headers["Referer"] = page;
+                    var headers = new Dictionary<string, string> { ["User-Agent"] = StripCrLf(core.Settings.UserAgent) };
+                    if (!string.IsNullOrEmpty(page) &&
+                        (page.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || page.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+                        headers["Referer"] = StripCrLf(page);
                     try
                     {
                         var cookies = await core.CookieManager.GetCookiesAsync(uri);
                         if (cookies.Count > 0)
-                            headers["Cookie"] = string.Join("; ", cookies.Select(c => $"{c.Name}={c.Value}"));
+                        {
+                            var pairs = cookies
+                                .Where(c => !HasCrLf(c.Name) && !HasCrLf(c.Value))
+                                .Select(c => $"{c.Name}={c.Value}");
+                            var cookieHeader = string.Join("; ", pairs);
+                            if (cookieHeader.Length > 0)
+                                headers["Cookie"] = cookieHeader;
+                        }
                     }
                     catch
                     {
@@ -106,7 +114,7 @@ public static class DownloadService
                 }
 
                 // Tải bằng WebView2.
-                var target = UniquePath(Path.Combine(DownloadsFolder, name));
+                var target = UniquePath(SafeDownloadPath(DownloadsFolder, name));
                 e.ResultFilePath = target;
                 var item = new DownloadItem
                 {
@@ -223,20 +231,33 @@ public static class DownloadService
                     new DirectoryInfo(dir).GetFiles("*", new EnumerationOptions { AttributesToSkip = 0 })
                         .Where(f => f.LastWriteTime >= started.AddSeconds(-5) || f.CreationTime >= started.AddSeconds(-5))
                         .Select(f => $"{f.Name} ({f.Length} B, {f.Attributes})")));
-                // Dữ liệu nằm ở đúng tên file đích, hoặc ở file tạm .crdownload.
+                // Dữ liệu nằm ở đúng tên file đích, hoặc ở file tạm .crdownload trùng tên đích.
+                var targetName = Path.GetFileName(op.ResultFilePath);
                 var temp = File.Exists(op.ResultFilePath)
                     ? new FileInfo(op.ResultFilePath)
                     : Directory.GetFiles(dir, "*.crdownload")
                         .Select(f => new FileInfo(f))
-                        .Where(f => f.LastWriteTime >= started.AddSeconds(-5))
+                        .Where(f => f.LastWriteTime >= started.AddSeconds(-5) &&
+                                    !string.IsNullOrEmpty(targetName) &&
+                                    f.Name.StartsWith(targetName, StringComparison.OrdinalIgnoreCase))
                         .OrderByDescending(f => f.LastWriteTime)
                         .FirstOrDefault();
                 var threat = temp == null
-                    ? ScanResult.Threat // Defender đã xoá file tạm ngay khi ghi
+                    ? ScanResult.Unknown
                     : App.Settings.ScanDownloads ? await DefenderScanner.ScanAsync(temp.FullName) : ScanResult.Unknown;
                 if (op.State != CoreWebView2DownloadState.InProgress)
                     return;
-                if (threat == ScanResult.Threat)
+                if (temp == null && App.Settings.ScanDownloads)
+                {
+                    // File đích và file tạm trùng tên đều biến mất (thường do Defender thời gian thực đã xoá).
+                    item.Finalized = true;
+                    try { op.Cancel(); } catch { }
+                    item.Progress = 0;
+                    item.Status = "Có virus – Windows Defender đã chặn và xoá file";
+                    item.CanOpen = false;
+                    Notify($"Windows Defender phát hiện virus trong \"{item.Name}\". File đã bị chặn và xoá.", true);
+                }
+                else if (threat == ScanResult.Threat)
                 {
                     item.Finalized = true;
                     try { op.Cancel(); } catch { }
@@ -277,15 +298,20 @@ public static class DownloadService
     /// <summary>Mở file đã tải; file chạy được (.exe, .bat, .js, .msi...) phải xác nhận trước.</summary>
     public static void Open(DownloadItem item, Window owner)
     {
-        if (item.FilePath == null || !File.Exists(item.FilePath))
+        if (string.IsNullOrWhiteSpace(item.FilePath) || !File.Exists(item.FilePath))
         {
             MessageBox.Show(owner, "File không còn trên máy.", "Trình duyệt HD", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        if (DefenderScanner.IsRisky(item.FilePath))
+        var unscanned = item.Status.Contains("không quét", StringComparison.OrdinalIgnoreCase);
+        if (DefenderScanner.IsRisky(item.FilePath) || unscanned)
         {
+            var reason = DefenderScanner.IsRisky(item.FilePath)
+                ? $"\"{item.Name}\" là file có thể chạy chương trình hoặc chứa mã trên máy."
+                : $"\"{item.Name}\" chưa được Windows Defender quét kiểm tra.";
+            var extra = unscanned && DefenderScanner.IsRisky(item.FilePath) ? "\nCảnh báo: file này chưa được quét virus!" : "";
             var ok = MessageBox.Show(owner,
-                $"\"{item.Name}\" là file có thể chạy chương trình trên máy.\n\n" +
+                $"{reason}{extra}\n\n" +
                 $"Nguồn: {item.Url}\n\nChỉ mở nếu anh tin nguồn này. Mở file?",
                 "Xác nhận mở file", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
             if (ok != MessageBoxResult.Yes)
@@ -303,10 +329,46 @@ public static class DownloadService
 
     public static void ShowInFolder(DownloadItem item)
     {
-        if (item.FilePath != null && File.Exists(item.FilePath))
-            Process.Start("explorer.exe", $"/select,\"{item.FilePath}\"");
+        var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+        var fp = item.FilePath;
+        if (!string.IsNullOrWhiteSpace(fp) && !fp.Contains('"') && !HasCrLf(fp) && File.Exists(fp))
+            Process.Start(new ProcessStartInfo(explorer, $"/select,\"{Path.GetFullPath(fp)}\"") { UseShellExecute = false });
         else
-            Process.Start("explorer.exe", $"\"{DownloadsFolder}\"");
+            Process.Start(new ProcessStartInfo(explorer, $"\"{DownloadsFolder}\"") { UseShellExecute = false });
+    }
+
+    static bool HasCrLf(string s) => s.IndexOfAny(['\r', '\n', '\0']) >= 0;
+
+    static string StripCrLf(string s) => s.Replace("\r", "").Replace("\n", "").Replace("\0", "");
+
+    static readonly HashSet<string> ReservedNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CON", "PRN", "AUX", "NUL",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    };
+
+    static string SanitizeFileName(string? rawPath)
+    {
+        var name = Path.GetFileName(rawPath ?? "").Trim().TrimEnd('.');
+        var invalid = Path.GetInvalidFileNameChars();
+        name = new string(name.Where(c => !invalid.Contains(c) && !char.IsControl(c) && c != ':').ToArray()).Trim().TrimEnd('.');
+        if (string.IsNullOrWhiteSpace(name) || name is "." or "..")
+            name = "download";
+        var stem = Path.GetFileNameWithoutExtension(name);
+        if (ReservedNames.Contains(stem))
+            name = "_" + name;
+        return name;
+    }
+
+    static string SafeDownloadPath(string folder, string fileName)
+    {
+        var root = Path.GetFullPath(folder);
+        var rootPrefix = root.EndsWith(Path.DirectorySeparatorChar) ? root : root + Path.DirectorySeparatorChar;
+        var candidate = Path.GetFullPath(Path.Combine(root, fileName));
+        if (!candidate.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+            return Path.Combine(root, "download");
+        return candidate;
     }
 
     static string UniquePath(string path)

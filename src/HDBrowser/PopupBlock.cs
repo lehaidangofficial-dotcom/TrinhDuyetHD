@@ -47,6 +47,13 @@ public static class PopupBlock
             if (document.documentElement) hook(); else document.addEventListener('readystatechange', hook, { once: true });
           } catch (x) {}
           const stats = window.__hdPopStats = { blocked: [], allowed: 0 };
+          const postHost = (window.chrome && chrome.webview && typeof chrome.webview.postMessage === 'function')
+            ? chrome.webview.postMessage.bind(chrome.webview)
+            : null;
+          const cleanHttpUrl = u => {
+            if (typeof u !== 'string' || u.length === 0 || u.length > 2048) return '';
+            try { const p = new URL(u, location.href); return (p.protocol === 'http:' || p.protocol === 'https:') ? p.href : ''; } catch (e) { return ''; }
+          };
           let last = null;
           const INTERACTIVE = 'a[href],area[href],button,input,select,textarea,label,summary,option,video,audio,[role=button],[role=link],[role=menuitem],[role=tab],[role=option],[contenteditable=""],[contenteditable=true]';
           const rec = (e, key) => {
@@ -60,9 +67,9 @@ public static class PopupBlock
             last = { t: Date.now(), a, inter };
             // Báo cú bấm thật cho trình duyệt (để xét cả cửa sổ mở bằng đường khác window.open).
             let href = '';
-            if (a) { const raw = (a.getAttribute('href') || '').trim(); href = raw === '' || raw.startsWith('#') || /^javascript:/i.test(raw) ? '' : a.href; }
+            if (a && inter) { const raw = (a.getAttribute('href') || '').trim(); href = raw === '' || raw.startsWith('#') || /^javascript:/i.test(raw) ? '' : cleanHttpUrl(a.href); }
             const msg = { __hdClick: 1, inter, href };
-            try { if (window === window.top && window.chrome && chrome.webview) chrome.webview.postMessage(msg); else window.top.postMessage(msg, '*'); } catch (x) {}
+            try { if (window === window.top && postHost) postHost(msg); else window.top.postMessage(msg, '*'); } catch (x) {}
           };
           addEventListener('pointerdown', e => rec(e, false), true);
           addEventListener('mousedown', e => rec(e, false), true);
@@ -80,15 +87,25 @@ public static class PopupBlock
           const sameSite = u => { const x = abs(u); return !!x && (x.protocol === 'about:' || x.protocol === 'javascript:' ? false : site(x.hostname) === site(location.hostname)); };
 
           const report = (kind, url) => {
-            stats.blocked.push({ kind, url: String(url || '').slice(0, 300) });
-            const msg = { __hdPopupBlocked: 1, kind, url: String(url || '').slice(0, 300) };
-            try { if (window.chrome && chrome.webview) chrome.webview.postMessage(msg); else window.top.postMessage(msg, '*'); } catch (e) {}
+            const safeUrl = String(url || '').replace(/[\x00-\x1f\x7f]/g, '').slice(0, 300);
+            stats.blocked.push({ kind, url: safeUrl });
+            const msg = { __hdPopupBlocked: 1, kind: String(kind || '').slice(0, 40), url: safeUrl };
+            try { if (window === window.top && postHost) postHost(msg); else window.top.postMessage(msg, '*'); } catch (e) {}
           };
           if (window === window.top) {
             addEventListener('message', e => {
+              // Chỉ chuyển tiếp tin từ khung con (iframe), không nhận tin tự giả mạo từ chính trang.
+              if (!postHost || !e.source || e.source === window) return;
               const d = e.data;
-              if (d && (d.__hdPopupBlocked || d.__hdClick) && window.chrome && chrome.webview) {
-                try { chrome.webview.postMessage(d.__hdClick ? { __hdClick: 1, inter: !!d.inter, href: String(d.href || '') } : d); } catch (x) {}
+              if (!d || typeof d !== 'object') return;
+              if (d.__hdClick === 1) {
+                if (navigator.userActivation && !navigator.userActivation.isActive) return;
+                const inter = d.inter === true;
+                const href = inter ? cleanHttpUrl(d.href) : '';
+                try { postHost({ __hdClick: 1, inter, href }); } catch (x) {}
+              } else if (d.__hdPopupBlocked === 1) {
+                const url = String(d.url || '').replace(/[\x00-\x1f\x7f]/g, '').slice(0, 300);
+                try { postHost({ __hdPopupBlocked: 1, url }); } catch (x) {}
               }
             });
           }

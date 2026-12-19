@@ -54,8 +54,7 @@ public partial class SettingsWindow : Window
 
     async void CheckUpdate_Click(object sender, RoutedEventArgs e)
     {
-        App.Settings.UpdateUrl = UpdateUrlBox.Text.Trim();
-        await UpdateChecker.CheckInteractiveAsync(this);
+        await UpdateChecker.CheckInteractiveAsync(this, UpdateUrlBox.Text.Trim());
     }
 
     async void ClearData_Click(object sender, RoutedEventArgs e)
@@ -82,7 +81,14 @@ public partial class SettingsWindow : Window
         s.AdBlockEnabled = AdBlockCheck.IsChecked == true;
         s.ScanDownloads = ScanCheck.IsChecked == true;
         s.UseAbDownloadManager = AbdmCheck.IsChecked == true;
-        s.UpdateUrl = UpdateUrlBox.Text.Trim();
+        var updateUrl = UpdateUrlBox.Text.Trim();
+        if (!string.IsNullOrWhiteSpace(updateUrl) && !UpdateChecker.IsHttpsUrl(updateUrl))
+        {
+            MessageBox.Show(this, "Địa chỉ cập nhật phải để trống hoặc là URL https:// hợp lệ.", "Cài đặt",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        s.UpdateUrl = updateUrl;
         var dark = DarkRadio.IsChecked == true;
         var themeChanged = dark != s.DarkTheme;
         s.DarkTheme = dark;

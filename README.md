@@ -13,14 +13,14 @@ Trình duyệt web nhẹ cho Windows, viết bằng C# .NET 8 WPF và Microsoft 
 
 ## Cài đặt
 
-Tải `HD-Setup-1.0.0.exe` ở mục [Releases](../../releases) và bấm đúp: bộ cài tự cài vào `%LOCALAPPDATA%\Programs\TrinhDuyetHD` (không cần quyền quản trị, không hỏi gì) rồi mở trình duyệt.
+Tải `HD-Setup-1.0.1.exe` ở mục [Releases](../../releases) và bấm đúp: bộ cài tự cài vào `%LOCALAPPDATA%\Programs\TrinhDuyetHD` (không cần quyền quản trị, không hỏi gì) rồi mở trình duyệt.
 
 Cần có:
 - Windows 10/11 64-bit
 - [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0)
 - Microsoft Edge WebView2 Runtime (có sẵn trên Windows 11)
 
-Cài im lặng bằng dòng lệnh: `HD-Setup-1.0.0.exe /VERYSILENT /OPENHD=1`
+Cài im lặng bằng dòng lệnh: `HD-Setup-1.0.1.exe /VERYSILENT /OPENHD=1`
 
 HD không tự đặt mình làm trình duyệt mặc định và không đổi cài đặt Windows.
 
@@ -28,7 +28,11 @@ HD không tự đặt mình làm trình duyệt mặc định và không đổi 
 
 ```powershell
 dotnet publish src\HDBrowser\HDBrowser.csproj -c Release -r win-x64 --self-contained false -o publish
-& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\HD.iss   # tạo dist\HD-Setup-1.0.0.exe
+& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\HD.iss   # tạo dist\HD-Setup-1.0.1.exe
 ```
 
 Tự kiểm tra: `HDBrowser.exe --self-test <thư mục kết quả>`. Đo tốc độ so với Edge/Chrome: `tools/bench`.
+
+## Giấy phép
+
+Phát hành theo giấy phép miễn phí [MIT License](LICENSE).

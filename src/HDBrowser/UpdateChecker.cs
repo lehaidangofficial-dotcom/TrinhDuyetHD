@@ -12,6 +12,20 @@ namespace HDBrowser;
 /// </summary>
 public static class UpdateChecker
 {
+    const int MaxResponseBytes = 1024 * 1024; // 1 MB tối đa cho file JSON cập nhật
+    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
+
+    static UpdateChecker()
+    {
+        Http.DefaultRequestHeaders.UserAgent.ParseAdd($"HDBrowser/{App.VersionText}");
+    }
+
+    public static bool IsHttpsUrl(string? url) =>
+        !string.IsNullOrWhiteSpace(url) &&
+        Uri.TryCreate(url, UriKind.Absolute, out var u) &&
+        u.Scheme == Uri.UriSchemeHttps &&
+        !string.IsNullOrEmpty(u.Host);
+
     public sealed record Result(bool Configured, bool Ok, Version? Latest, string? DownloadUrl, string? Notes, string? Error)
     {
         public bool HasUpdate => Ok && Latest != null && Latest > App.Version;
@@ -21,15 +35,31 @@ public static class UpdateChecker
     {
         if (string.IsNullOrWhiteSpace(url))
             return new(false, false, null, null, null, null);
-        if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-            return new(true, false, null, null, null, "Địa chỉ cập nhật phải bắt đầu bằng https://");
+        if (!IsHttpsUrl(url))
+            return new(true, false, null, null, null, "Địa chỉ cập nhật phải bắt đầu bằng https:// và hợp lệ.");
         try
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd($"HDBrowser/{App.VersionText}");
-            var json = JsonNode.Parse(await http.GetStringAsync(url));
+            using var resp = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+            resp.EnsureSuccessStatusCode();
+            if (resp.Content.Headers.ContentLength > MaxResponseBytes)
+                return new(true, false, null, null, null, "Phản hồi cập nhật quá lớn.");
+            using var stream = await resp.Content.ReadAsStreamAsync();
+            using var ms = new System.IO.MemoryStream();
+            var buf = new byte[8192];
+            int read;
+            while ((read = await stream.ReadAsync(buf)) > 0)
+            {
+                if (ms.Length + read > MaxResponseBytes)
+                    return new(true, false, null, null, null, "Phản hồi cập nhật quá lớn.");
+                ms.Write(buf, 0, read);
+            }
+            var text = System.Text.Encoding.UTF8.GetString(ms.ToArray());
+            var json = JsonNode.Parse(text);
             var v = Version.TryParse(json?["version"]?.GetValue<string>(), out var parsed) ? parsed : null;
-            return new(true, v != null, v, json?["url"]?.GetValue<string>(), json?["notes"]?.GetValue<string>(),
+            var dl = json?["url"]?.GetValue<string>();
+            if (!string.IsNullOrWhiteSpace(dl) && !IsHttpsUrl(dl))
+                dl = null;
+            return new(true, v != null, v, dl, json?["notes"]?.GetValue<string>(),
                 v == null ? "File cập nhật không có số phiên bản." : null);
         }
         catch (Exception ex)
@@ -52,9 +82,9 @@ public static class UpdateChecker
             Offer(owner, r);
     }
 
-    public static async Task CheckInteractiveAsync(Window owner)
+    public static async Task CheckInteractiveAsync(Window owner, string? overrideUrl = null)
     {
-        var r = await CheckAsync(App.Settings.UpdateUrl);
+        var r = await CheckAsync(overrideUrl ?? App.Settings.UpdateUrl);
         if (!r.Configured)
             MessageBox.Show(owner, $"Đang dùng Trình duyệt HD {App.VersionText}.\n\nChưa cấu hình máy chủ cập nhật (Cài đặt › Cập nhật).",
                 "Kiểm tra cập nhật", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -71,7 +101,7 @@ public static class UpdateChecker
         var text = $"Có bản mới {r.Latest} (đang dùng {App.VersionText}).";
         if (!string.IsNullOrWhiteSpace(r.Notes))
             text += "\n\n" + r.Notes;
-        if (string.IsNullOrWhiteSpace(r.DownloadUrl) || !r.DownloadUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(r.DownloadUrl) || !IsHttpsUrl(r.DownloadUrl))
         {
             MessageBox.Show(owner, text, "Cập nhật", MessageBoxButton.OK, MessageBoxImage.Information);
             return;

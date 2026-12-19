@@ -43,7 +43,17 @@ public sealed class AppSettings
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize(File.ReadAllText(FilePath), AppSettingsJson.Default.AppSettings) ?? new();
+            {
+                var loaded = JsonSerializer.Deserialize(File.ReadAllText(FilePath), AppSettingsJson.Default.AppSettings) ?? new();
+                loaded.SleepMinutes = double.IsFinite(loaded.SleepMinutes) ? Math.Clamp(loaded.SleepMinutes, 0, 1440) : 10;
+                loaded.RamLimitMb = Math.Clamp(loaded.RamLimitMb, 0, 131072);
+                loaded.AiPanelWidth = double.IsFinite(loaded.AiPanelWidth) ? Math.Clamp(loaded.AiPanelWidth, 300, 900) : 420;
+                loaded.WindowWidth = double.IsFinite(loaded.WindowWidth) ? Math.Clamp(loaded.WindowWidth, 400, 7680) : 1280;
+                loaded.WindowHeight = double.IsFinite(loaded.WindowHeight) ? Math.Clamp(loaded.WindowHeight, 300, 4320) : 800;
+                if (!string.IsNullOrWhiteSpace(loaded.UpdateUrl) && !UpdateChecker.IsHttpsUrl(loaded.UpdateUrl))
+                    loaded.UpdateUrl = "";
+                return loaded;
+            }
         }
         catch
         {

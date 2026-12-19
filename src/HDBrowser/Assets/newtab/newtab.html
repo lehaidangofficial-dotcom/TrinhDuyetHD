@@ -2,6 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https://www.google.com https://*.gstatic.com data:; frame-src https://hd.local; form-action https://www.google.com; object-src 'none'; base-uri 'none';">
 <title>Tab mới</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -110,8 +111,29 @@
     ['ChatGPT', 'https://chatgpt.com'], ['Wikipedia', 'https://vi.wikipedia.org'],
   ];
   const KEY = 'hd.shortcuts';
+  function sanitizeUrl(raw) {
+    if (typeof raw !== 'string') return null;
+    const t = raw.trim();
+    if (!t) return null;
+    try {
+      const u = new URL(t);
+      return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : null;
+    } catch { return null; }
+  }
+  function sanitizeList(arr) {
+    if (!Array.isArray(arr)) return null;
+    const out = [];
+    for (const item of arr) {
+      if (!Array.isArray(item) || item.length < 2) continue;
+      const name = String(item[0] ?? '').trim().slice(0, 60);
+      const url = sanitizeUrl(String(item[1] ?? ''));
+      if (name && url) out.push([name, url]);
+      if (out.length >= 16) break;
+    }
+    return out;
+  }
   let list;
-  try { list = JSON.parse(localStorage.getItem(KEY)) || defaults; } catch { list = defaults; }
+  try { list = sanitizeList(JSON.parse(localStorage.getItem(KEY))) || defaults; } catch { list = defaults; }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {} };
 
   // Chuyển lối tắt đã lưu ở địa chỉ cũ (hd.local) sang địa chỉ mới, một lần.
@@ -120,7 +142,10 @@
       if (e.origin !== 'https://hd.local' || !e.data || !('hdShortcuts' in e.data)) return;
       try { localStorage.setItem('hd.migrated', '1'); } catch {}
       if (e.data.hdShortcuts && !localStorage.getItem(KEY)) {
-        try { list = JSON.parse(e.data.hdShortcuts) || list; save(); render(); } catch {}
+        try {
+          const clean = sanitizeList(JSON.parse(e.data.hdShortcuts));
+          if (clean && clean.length > 0) { list = clean; save(); render(); }
+        } catch {}
       }
     });
     addEventListener('load', () => setTimeout(() => {
@@ -157,11 +182,13 @@
   document.getElementById('dlg').addEventListener('close', e => {
     const dlg = e.target;
     if (dlg.returnValue !== 'ok') return;
-    const name = document.getElementById('addName').value.trim();
+    const name = document.getElementById('addName').value.trim().slice(0, 60);
     let url = document.getElementById('addUrl').value.trim();
     if (!name || !url) return;
-    if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
-    list.push([name, url]); save(); render();
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url)) url = 'https://' + url;
+    const safe = sanitizeUrl(url);
+    if (!safe) return;
+    list.push([name, safe]); save(); render();
     document.getElementById('addForm').reset();
   });
   render();

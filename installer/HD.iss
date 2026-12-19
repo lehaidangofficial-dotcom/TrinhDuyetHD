@@ -2,7 +2,7 @@
 ; Không đặt làm trình duyệt mặc định, không đăng ký liên kết file hay giao thức.
 
 #define AppName "Trình duyệt HD"
-#define AppVersion "1.0.0"
+#define AppVersion "1.0.1"
 #define AppExe "HDBrowser.exe"
 
 [Setup]
@@ -38,7 +38,11 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 
 
 [Files]
-Source: "..\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\publish\*"; DestDir: "{app}"; Excludes: "*.pdb,*.xml"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[InstallDelete]
+Type: files; Name: "{app}\HDBrowser.pdb"
+Type: files; Name: "{app}\Microsoft.Web.WebView2.*.xml"
 
 [Icons]
 Name: "{userprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\{#AppExe}"

@@ -14,7 +14,8 @@ namespace HDBrowser;
 /// </summary>
 public static class AbdmClient
 {
-    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(3) };
+    // Không tự theo chuyển hướng HTTP để tránh rò rỉ X-Api-Key / Cookie ra máy chủ khác.
+    static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(3) };
 
     static string ConfigDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".abdm", "config");
 
@@ -46,7 +47,8 @@ public static class AbdmClient
             if (File.Exists(path))
             {
                 var j = JsonNode.Parse(File.ReadAllText(path));
-                port = j?["apiPort"]?.GetValue<int>() ?? port;
+                var parsedPort = j?["apiPort"]?.GetValue<int>() ?? port;
+                port = parsedPort is >= 1 and <= 65535 ? parsedPort : 15151;
                 key = j?["apiAuthKey"]?.GetValue<string>();
                 enforced = j?["apiAuthEnabled"]?.GetValue<bool>() ?? false;
                 enabled = j?["apiEnabled"]?.GetValue<bool>() ?? true;
@@ -60,9 +62,11 @@ public static class AbdmClient
 
     static HttpRequestMessage Request(string path, string? body)
     {
+        if (path is not ("ping" or "add"))
+            throw new ArgumentException("Endpoint ABDM không hợp lệ.", nameof(path));
         var (port, key, enforced, _) = ReadSettings();
         var req = new HttpRequestMessage(HttpMethod.Post, $"http://localhost:{port}/{path}");
-        if (enforced && !string.IsNullOrEmpty(key))
+        if (enforced && !string.IsNullOrEmpty(key) && key.IndexOfAny(['\r', '\n', '\0']) < 0)
             req.Headers.Add("X-Api-Key", key);
         req.Content = new StringContent(body ?? "null", Encoding.UTF8, "application/json");
         return req;
@@ -120,6 +124,11 @@ public static class AbdmClient
     public static async Task<bool> AddAsync(string link, string? pageUrl, string? suggestedName,
         IDictionary<string, string> headers, bool silent = false)
     {
+        if (!Uri.TryCreate(link, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
+            return false;
+        var cleanHeaders = headers
+            .Where(kv => kv.Key.IndexOfAny(['\r', '\n', '\0']) < 0 && kv.Value.IndexOfAny(['\r', '\n', '\0']) < 0)
+            .ToDictionary(kv => kv.Key, kv => kv.Value);
         var payload = new JsonObject
         {
             ["requestId"] = Guid.NewGuid().ToString(),
@@ -132,7 +141,7 @@ public static class AbdmClient
                     ["downloadPage"] = pageUrl,
                     ["suggestedName"] = suggestedName,
                     ["description"] = null,
-                    ["headers"] = JsonSerializer.SerializeToNode(headers),
+                    ["headers"] = JsonSerializer.SerializeToNode(cleanHeaders),
                 },
             },
             ["options"] = new JsonObject { ["silentAdd"] = silent, ["silentStart"] = silent },

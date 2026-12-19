@@ -51,6 +51,9 @@ public partial class DownloadsWindow : Window
             DownloadService.Items.Remove(i);
     }
 
-    void OpenFolder_Click(object sender, RoutedEventArgs e) =>
-        Process.Start("explorer.exe", $"\"{DownloadService.DownloadsFolder}\"");
+    void OpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var explorer = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+        Process.Start(new ProcessStartInfo(explorer, $"\"{DownloadService.DownloadsFolder}\"") { UseShellExecute = false });
+    }
 }

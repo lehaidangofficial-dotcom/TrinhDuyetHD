@@ -49,6 +49,8 @@ public sealed class AdBlocker
             _ = Task.Run(() => UpdateAsync());
     }
 
+    const int MaxListBytes = 25 * 1024 * 1024; // 25 MB tối đa cho mỗi danh sách chặn
+
     /// <summary>Tải lại danh sách từ mạng. Trả về số tên miền, hoặc -1 nếu không tải được.</summary>
     public async Task<int> UpdateAsync()
     {
@@ -65,8 +67,26 @@ public sealed class AdBlocker
             {
                 try
                 {
-                    var text = await http.GetStringAsync(url);
-                    ParseList(fetched, text);
+                    using var resp = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+                    resp.EnsureSuccessStatusCode();
+                    if (resp.Content.Headers.ContentLength > MaxListBytes)
+                        continue;
+                    using var stream = await resp.Content.ReadAsStreamAsync();
+                    using var ms = new MemoryStream();
+                    var buf = new byte[16384];
+                    int read;
+                    var tooBig = false;
+                    while ((read = await stream.ReadAsync(buf)) > 0)
+                    {
+                        if (ms.Length + read > MaxListBytes)
+                        {
+                            tooBig = true;
+                            break;
+                        }
+                        ms.Write(buf, 0, read);
+                    }
+                    if (!tooBig)
+                        ParseList(fetched, System.Text.Encoding.UTF8.GetString(ms.ToArray()));
                 }
                 catch
                 {
@@ -94,8 +114,8 @@ public sealed class AdBlocker
         foreach (var raw in lines)
         {
             var l = raw.Trim();
-            if (l.Length > 0 && l[0] != '#')
-                set.Add(l);
+            if (l.Length > 0 && l.Length <= 253 && l[0] != '#' && IsPlainHost(l))
+                set.Add(l.ToLowerInvariant());
         }
     }
 

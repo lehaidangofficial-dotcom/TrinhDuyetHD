@@ -12,7 +12,7 @@ public static class Incognito
 {
     const string Prefix = "HDBrowser-AnDanh-";
 
-    public static string NewFolder() => Path.Combine(Path.GetTempPath(), Prefix + Guid.NewGuid().ToString("N")[..12]);
+    public static string NewFolder() => Path.Combine(Path.GetTempPath(), Prefix + Guid.NewGuid().ToString("N"));
 
     /// <summary>Giữ khoá của hồ sơ trong lúc cửa sổ còn mở, để lần dọn dẹp khác không xoá nhầm.</summary>
     public static FileStream? Lock(string folder)
@@ -36,7 +36,8 @@ public static class Incognito
             try
             {
                 using var p = Process.GetProcessById(pid);
-                await p.WaitForExitAsync(new CancellationTokenSource(TimeSpan.FromSeconds(15)).Token);
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+                await p.WaitForExitAsync(cts.Token);
             }
             catch
             {
@@ -46,6 +47,8 @@ public static class Incognito
         {
             try
             {
+                if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0)
+                    return; // không xoá theo liên kết tượng trưng / junction
                 Directory.Delete(folder, true);
             }
             catch
@@ -66,9 +69,13 @@ public static class Incognito
                 {
                     try
                     {
+                        if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) != 0)
+                            continue; // bỏ qua junction / symlink để tránh xoá nhầm thư mục ngoài
                         var lockFile = Path.Combine(d, "hd.lock");
                         if (File.Exists(lockFile))
                         {
+                            if ((File.GetAttributes(lockFile) & FileAttributes.ReparsePoint) != 0)
+                                continue;
                             // Mở được khoá: không cửa sổ nào còn dùng hồ sơ này.
                             using (new FileStream(lockFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
                         }
