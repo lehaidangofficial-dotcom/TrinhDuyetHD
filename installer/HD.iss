@@ -1,8 +1,8 @@
-﻿; Bộ cài Trình duyệt HD — cài riêng cho người dùng hiện tại, không cần quyền quản trị.
-; Không đặt làm trình duyệt mặc định, không đăng ký liên kết file hay giao thức.
+; B? c�i Tr�nh duy?t HD � c�i ri�ng cho ngu?i d�ng hi?n t?i, kh�ng c?n quy?n qu?n tr?.
+; Kh�ng d?t l�m tr�nh duy?t m?c d?nh, kh�ng dang k� li�n k?t file hay giao th?c.
 
-#define AppName "Trình duyệt HD"
-#define AppVersion "1.0.1"
+#define AppName "Tr�nh duy?t HD"
+#define AppVersion "1.0.10"
 #define AppExe "HDBrowser.exe"
 
 [Setup]
@@ -14,7 +14,7 @@ AppPublisher=HD
 DefaultDirName={localappdata}\Programs\TrinhDuyetHD
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
-; Bấm đúp là cài luôn: không trang hỏi nào, chỉ hiện thanh tiến trình, xong tự mở trình duyệt.
+; B?m d�p l� c�i lu�n: kh�ng trang h?i n�o, ch? hi?n thanh ti?n tr�nh, xong t? m? tr�nh duy?t.
 DisableWelcomePage=yes
 DisableDirPage=yes
 DisableReadyPage=yes
@@ -30,7 +30,7 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-; Tự đóng HD đang chạy (xem PrepareToInstall), không hỏi.
+; T? d�ng HD dang ch?y (xem PrepareToInstall), kh�ng h?i.
 CloseApplications=no
 
 [Languages]
@@ -46,7 +46,7 @@ Type: files; Name: "{app}\Microsoft.Web.WebView2.*.xml"
 
 [Icons]
 Name: "{userprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\{#AppExe}"
-Name: "{userprograms}\{#AppName} (Ẩn danh)"; Filename: "{app}\{#AppExe}"; Parameters: "--incognito"; IconFilename: "{app}\{#AppExe}"
+Name: "{userprograms}\{#AppName} (?n danh)"; Filename: "{app}\{#AppExe}"; Parameters: "--incognito"; IconFilename: "{app}\{#AppExe}"
 Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\{#AppExe}"
 
 [Run]
@@ -65,7 +65,7 @@ begin
   end;
 end;
 
-// Đóng HD đang mở trước khi chép đè (đóng êm để HD kịp lưu các tab, rồi mới buộc đóng).
+// ��ng HD dang m? tru?c khi ch�p d� (d�ng �m d? HD k?p luu c�c tab, r?i m?i bu?c d�ng).
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
@@ -76,14 +76,14 @@ begin
   Result := '';
 end;
 
-// Mở trình duyệt sau khi cài: khi bấm đúp bộ cài, hoặc cài im lặng kèm /OPENHD=1.
+// M? tr�nh duy?t sau khi c�i: khi b?m d�p b? c�i, ho?c c�i im l?ng k�m /OPENHD=1.
 function WantOpen(): Boolean;
 begin
   Result := (not WizardSilent()) or (ExpandConstant('{param:OPENHD|0}') = '1');
 end;
 
-// Bấm đúp bộ cài: Inno luôn hiện trang "Ready to Install" khi không còn trang nào khác,
-// nên tự bấm nút Install hộ (gửi lệnh bấm sau khi trang đã hiện) -> cài thẳng, không cần bấm gì.
+// B?m d�p b? c�i: Inno lu�n hi?n trang "Ready to Install" khi kh�ng c�n trang n�o kh�c,
+// n�n t? b?m n�t Install h? (g?i l?nh b?m sau khi trang d� hi?n) -> c�i th?ng, kh�ng c?n b?m g�.
 procedure CurPageChanged(CurPageID: Integer);
 begin
   if CurPageID = wpReady then
@@ -94,9 +94,9 @@ function InitializeSetup(): Boolean;
 begin
   Result := True;
   if not DesktopRuntimeInstalled() then
-    if MsgBox('Máy chưa có .NET 8 Desktop Runtime (x64). Trình duyệt HD cần nó để chạy.' + #13#10 +
-              'Tải tại: https://dotnet.microsoft.com/download/dotnet/8.0' + #13#10#13#10 +
-              'Vẫn tiếp tục cài?', mbConfirmation, MB_YESNO) = IDNO then
+    if MsgBox('M�y chua c� .NET 8 Desktop Runtime (x64). Tr�nh duy?t HD c?n n� d? ch?y.' + #13#10 +
+              'T?i t?i: https://dotnet.microsoft.com/download/dotnet/8.0' + #13#10#13#10 +
+              'V?n ti?p t?c c�i?', mbConfirmation, MB_YESNO) = IDNO then
       Result := False;
 end;
 

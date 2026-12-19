@@ -10,7 +10,7 @@
     <RootNamespace>HDBrowser</RootNamespace>
     <ApplicationIcon>Assets\hd.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.1</Version>
+    <Version>1.0.10</Version>
     <Product>Trình duyệt HD</Product>
     <Company>HD</Company>
     <Description>Trình duyệt HD – nhẹ, tiết kiệm RAM, chặn quảng cáo</Description>

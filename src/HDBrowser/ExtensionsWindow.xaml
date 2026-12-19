@@ -1,0 +1,53 @@
+<Window x:Class="HDBrowser.ExtensionsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Tiện ích mở rộng (Nhà phát triển) – Trình duyệt HD" Width="620" Height="500" MinWidth="460" MinHeight="320"
+        Icon="pack://application:,,,/Assets/hd.ico" Background="{DynamicResource ToolbarBrush}"
+        FontFamily="{StaticResource UiFont}" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="RefreshButton" Style="{StaticResource TextButton}" Content="Làm mới" Margin="0,0,8,0" Click="Refresh_Click"/>
+                    <Button x:Name="AddButton" Style="{StaticResource AccentButton}" Content="Cài từ thư mục…" Click="Add_Click"/>
+                </StackPanel>
+                <TextBlock Text="Tiện ích mở rộng (Nhà phát triển)" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+            </DockPanel>
+            <CheckBox x:Name="DevModeCheck" Content="Bật chế độ nhà phát triển (cho phép nạp tiện ích Chromium/Edge chưa đóng gói)"
+                      Margin="0,10,0,4" Click="DevMode_Click"/>
+            <TextBlock x:Name="StatusText" FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap"/>
+        </StackPanel>
+
+        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,10,0,0">
+            <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap"
+                       Text="Chọn thư mục chứa tệp manifest.json của tiện ích (Manifest V2/V3). Chỉ cài tiện ích từ nguồn bạn tin tưởng. Cửa sổ ẩn danh không nạp tiện ích mở rộng."/>
+        </Border>
+
+        <Grid>
+            <TextBlock x:Name="EmptyText" Text="Chưa cài tiện ích mở rộng nào." Foreground="{DynamicResource SubTextBrush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="20"/>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="List">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource FieldBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                    CornerRadius="10" Padding="12,10" Margin="0,0,0,8">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                        <Button Style="{StaticResource TextButton}" Content="{Binding ToggleLabel}" Padding="12,4" Margin="0,0,6,0"
+                                                Click="Toggle_Click"/>
+                                        <Button Style="{StaticResource TextButton}" Content="Gỡ" Padding="12,4" Click="Remove_Click"/>
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding StatusLine}" FontSize="12" Foreground="{DynamicResource SubTextBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</Window>

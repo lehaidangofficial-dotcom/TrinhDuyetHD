@@ -60,6 +60,13 @@
                 <CheckBox x:Name="AbdmCheck" Content="Gửi link tải sang AB Download Manager"/>
                 <TextBlock x:Name="AbdmInfo" Style="{StaticResource Note}" Margin="24,0,0,4"/>
 
+                <TextBlock Text="Nhà phát triển / Tiện ích mở rộng" Style="{StaticResource Section}"/>
+                <CheckBox x:Name="DevExtensionsCheck" Content="Cho phép cài tiện ích mở rộng chưa đóng gói (chế độ nhà phát triển)"/>
+                <TextBlock Style="{StaticResource Note}" Margin="24,0,0,4"
+                           Text="Nạp tiện ích Chromium/Edge từ thư mục chứa manifest.json (Manifest V2/V3). Thay đổi bật/tắt mục này có hiệu lực sau khi khởi động lại Trình duyệt HD."/>
+                <Button Style="{StaticResource TextButton}" Content="Quản lý tiện ích mở rộng…" HorizontalAlignment="Left"
+                        Margin="24,2,0,4" Click="ManageExtensions_Click"/>
+
                 <TextBlock Text="Giao diện" Style="{StaticResource Section}"/>
                 <StackPanel Orientation="Horizontal">
                     <RadioButton x:Name="DarkRadio" Content="Tối" GroupName="theme"/>

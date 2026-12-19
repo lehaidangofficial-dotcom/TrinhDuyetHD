@@ -4,6 +4,9 @@
         Title="Tải xuống – Trình duyệt HD" Width="560" Height="460" MinWidth="380" MinHeight="240"
         Icon="pack://application:,,,/Assets/hd.ico" Background="{DynamicResource ToolbarBrush}"
         FontFamily="{StaticResource UiFont}" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+    </Window.Resources>
     <DockPanel Margin="14">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
             <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="Mở thư mục Tải xuống" Click="OpenFolder_Click"/>
@@ -24,6 +27,8 @@
                                     CornerRadius="10" Padding="12,10" Margin="0,0,0,8">
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                        <Button Style="{StaticResource TextButton}" Content="Huỷ" Padding="10,4" Margin="0,0,6,0"
+                                                Visibility="{Binding CanCancel, Converter={StaticResource BoolToVis}}" Click="Cancel_Click"/>
                                         <Button Style="{StaticResource TextButton}" Content="Mở" Padding="12,4" Margin="0,0,6,0"
                                                 IsEnabled="{Binding CanOpen}" Click="Open_Click"/>
                                         <Button Style="{StaticResource IconButton}" Content="&#xE838;" ToolTip="Hiện trong thư mục" Click="Show_Click"/>

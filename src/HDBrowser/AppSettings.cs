@@ -15,10 +15,14 @@ public sealed class AppSettings
     public bool AdBlockEnabled { get; set; } = true;
     public bool UseAbDownloadManager { get; set; } = true;
     public bool ScanDownloads { get; set; } = true;
+    public bool DeveloperExtensionsEnabled { get; set; } = true;
     public bool DarkTheme { get; set; } = true;
     public bool ShowAiPanel { get; set; }
     public string AiService { get; set; } = "chatgpt";
     public double AiPanelWidth { get; set; } = 420;
+    public string AiProjectFolder { get; set; } = "";
+    public string GitHubSyncFolder { get; set; } = "";
+    public bool GitHubAutoSync { get; set; }
 
     /// <summary>Địa chỉ file JSON mô tả bản mới (để trống: chưa có máy chủ cập nhật).</summary>
     public string UpdateUrl { get; set; } = "";

@@ -78,6 +78,7 @@
                         </StackPanel>
                     </Button>
                     <Button x:Name="VolumeButton" Style="{StaticResource IconButton}" Content="&#xE767;" ToolTip="Âm lượng của tab này" Click="Volume_Click"/>
+                    <Button x:Name="VideoButton" Style="{StaticResource IconButton}" Content="&#xE714;" ToolTip="Tải video từ trang này (yt-dlp)" Click="Video_Click"/>
                     <Button x:Name="DownloadsButton" Style="{StaticResource IconButton}" Content="&#xE896;" ToolTip="Tải xuống (Ctrl+J)" Click="Downloads_Click"/>
                     <Button x:Name="AiButton" Style="{StaticResource IconButton}" Width="Auto" Padding="9,0" ToolTip="Thanh AI: ChatGPT, Gemini, Claude" Click="Ai_Click">
                         <StackPanel Orientation="Horizontal">

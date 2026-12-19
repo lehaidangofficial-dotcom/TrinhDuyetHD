@@ -408,7 +408,7 @@ public sealed class SelfTest(MainWindow w, string outDir)
         sw.Close();
         var r = await UpdateChecker.CheckAsync("");
         Check("Kiểm tra cập nhật khi chưa có máy chủ: báo chưa cấu hình", !r.Configured);
-        Check("Phiên bản app", App.VersionText == "1.0.1", App.VersionText);
+        Check("Phiên bản app", App.VersionText == "1.0.6", App.VersionText);
     }
 
     const string YtState = """

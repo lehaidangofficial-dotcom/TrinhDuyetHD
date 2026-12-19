@@ -115,6 +115,7 @@ public sealed class BrowserTab
             IsLoading = true;
             Raise();
         };
+        core.DOMContentLoaded += async (_, _) => await ApplyCosmeticCssAsync(core);
         core.NavigationCompleted += (_, _) =>
         {
             StartupTrace.Mark("tải xong " + core.Source);
@@ -123,6 +124,8 @@ public sealed class BrowserTab
             Raise();
             if (Math.Abs(Volume - 1) > 0.001)
                 _ = ApplyVolumeAsync();
+            if (App.Settings.AdBlockEnabled)
+                _ = ApplyCosmeticCssAsync(core);
         };
         core.HistoryChanged += (_, _) => Raise();
         core.FaviconChanged += async (_, _) => await LoadFaviconAsync(core);
@@ -193,7 +196,16 @@ public sealed class BrowserTab
                     var rawUrl = root.TryGetProperty("url", out var u) && u.ValueKind == System.Text.Json.JsonValueKind.String
                         ? u.GetString() ?? ""
                         : "";
-                    CountPopupBlocked("cửa sổ quảng cáo", SanitizeLogText(rawUrl, 300));
+                    var rawKind = root.TryGetProperty("kind", out var k) && k.ValueKind == System.Text.Json.JsonValueKind.String
+                        ? k.GetString() ?? ""
+                        : "";
+                    var label = rawKind switch
+                    {
+                        "floating-ad" => "quảng cáo nổi",
+                        "overlay-ad" => "lớp phủ quảng cáo",
+                        _ => "cửa sổ quảng cáo",
+                    };
+                    CountPopupBlocked(label, SanitizeLogText(rawUrl, 300));
                 }
             }
             catch { }
@@ -239,7 +251,7 @@ public sealed class BrowserTab
             if (isDoc && uri == _pendingTopUrl)
                 return; // trang người dùng tự mở
             var page = _pendingTopUrl ?? core.Source;
-            if (YouTubeAdBlock.ShouldBlock(uri) || AdBlocker.Shared.ShouldBlock(uri, page))
+            if (YouTubeAdBlock.ShouldBlock(uri) || AdBlocker.Shared.ShouldBlock(uri, page, isDoc))
             {
                 e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
                 BlockedCount++;
@@ -333,6 +345,24 @@ public sealed class BrowserTab
 
     string? _ytScriptId;
     string? _popupScriptId;
+
+    async Task ApplyCosmeticCssAsync(CoreWebView2 core)
+    {
+        if (!App.Settings.AdBlockEnabled)
+            return;
+        try
+        {
+            var src = core.Source;
+            if (!Uri.TryCreate(src, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
+                return;
+            var css = AdBlocker.Shared.GetCosmeticCss(src);
+            if (string.IsNullOrEmpty(css))
+                return;
+            var cssLiteral = System.Text.Json.JsonSerializer.Serialize(css);
+            await core.ExecuteScriptAsync($"(()=>{{let s=document.getElementById('hd-cosmetic');if(!s){{s=document.createElement('style');s.id='hd-cosmetic';(document.head||document.documentElement).appendChild(s);}}s.textContent={cssLiteral};}})()");
+        }
+        catch { }
+    }
 
     /// <summary>Nạp lại mã chặn quảng cáo YouTube theo cài đặt hiện tại (áp dụng từ lần tải trang sau).</summary>
     public async Task ApplyYouTubeScriptAsync()

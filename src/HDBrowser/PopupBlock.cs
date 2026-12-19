@@ -56,6 +56,34 @@ public static class PopupBlock
           };
           let last = null;
           const INTERACTIVE = 'a[href],area[href],button,input,select,textarea,label,summary,option,video,audio,[role=button],[role=link],[role=menuitem],[role=tab],[role=option],[contenteditable=""],[contenteditable=true]';
+          const site = h => {
+            const p = (h || '').toLowerCase().split('.');
+            if (p.length <= 2) return p.join('.');
+            const take = p[p.length - 2].length <= 3 && p[p.length - 1].length === 2 ? 3 : 2;
+            return p.slice(-take).join('.');
+          };
+          const abs = u => { try { return new URL(u, location.href); } catch (e) { return null; } };
+          const sameSite = u => { const x = abs(u); return !!x && (x.protocol === 'about:' || x.protocol === 'javascript:' ? false : site(x.hostname) === site(location.hostname)); };
+
+          const isClickTrap = el => {
+            try {
+              if (!el || el === document.body || el === document.documentElement) return false;
+              const cs = getComputedStyle(el);
+              if (cs.position !== 'fixed' && cs.position !== 'absolute') return false;
+              const z = parseInt(cs.zIndex, 10);
+              if (!isFinite(z) || z < 999) return false;
+              const r = el.getBoundingClientRect();
+              if (r.width * r.height < innerWidth * innerHeight * 0.5) return false;
+              if (el.getAttribute('role') === 'dialog' || el.getAttribute('aria-modal') === 'true') return false;
+              const txt = (el.textContent || '').trim();
+              if (txt.length >= 20) return false;
+              if (el.querySelector('input,select,textarea,button,video,audio')) return false;
+              const bg = cs.backgroundColor || '';
+              const transparent = parseFloat(cs.opacity) <= 0.05 || bg === 'transparent' || /rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(\.0+)?\s*\)/.test(bg);
+              return transparent;
+            } catch (x) { return false; }
+          };
+
           const rec = (e, key) => {
             if (!e.isTrusted) return;
             let el = key ? document.activeElement : e.target;
@@ -63,8 +91,12 @@ public static class PopupBlock
             const path = e.composedPath ? e.composedPath() : [];
             const deep = path.find(n => n && n.nodeType === 1) || el;
             const a = (deep && deep.closest && deep.closest('a[href],area[href]')) || (el && el.closest && el.closest('a[href],area[href]'));
-            const inter = !!a || path.some(n => n && n.nodeType === 1 && n.matches && n.matches(INTERACTIVE));
-            last = { t: Date.now(), a, inter };
+            let inter = !!a || path.some(n => n && n.nodeType === 1 && n.matches && n.matches(INTERACTIVE));
+            // Lớp phủ bẫy click trong suốt phủ kín màn hình: không coi là cú bấm thật vào link quảng cáo.
+            if (a && !sameSite(a.href) && (isClickTrap(a) || isClickTrap(a.parentElement))) {
+              inter = false;
+            }
+            last = { t: Date.now(), a: inter ? a : null, inter };
             // Báo cú bấm thật cho trình duyệt (để xét cả cửa sổ mở bằng đường khác window.open).
             let href = '';
             if (a && inter) { const raw = (a.getAttribute('href') || '').trim(); href = raw === '' || raw.startsWith('#') || /^javascript:/i.test(raw) ? '' : cleanHttpUrl(a.href); }
@@ -76,15 +108,6 @@ public static class PopupBlock
           addEventListener('click', e => rec(e, false), true);
           addEventListener('auxclick', e => rec(e, false), true);
           addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') rec(e, true); }, true);
-
-          const site = h => {
-            const p = (h || '').toLowerCase().split('.');
-            if (p.length <= 2) return p.join('.');
-            const take = p[p.length - 2].length <= 3 && p[p.length - 1].length === 2 ? 3 : 2;
-            return p.slice(-take).join('.');
-          };
-          const abs = u => { try { return new URL(u, location.href); } catch (e) { return null; } };
-          const sameSite = u => { const x = abs(u); return !!x && (x.protocol === 'about:' || x.protocol === 'javascript:' ? false : site(x.hostname) === site(location.hostname)); };
 
           const report = (kind, url) => {
             const safeUrl = String(url || '').replace(/[\x00-\x1f\x7f]/g, '').slice(0, 300);
@@ -166,6 +189,62 @@ public static class PopupBlock
             const a = e.target && e.target.closest && e.target.closest('a[href]');
             if (a && suspicious(a)) { e.preventDefault(); e.stopImmediatePropagation(); report('click', a.href); }
           }, true);
+          // Dọn lớp phủ / quảng cáo nổi (floating/sticky/catfish/click-trap) trên trang ngoài.
+          if (window === window.top && !/(^|\.)youtube(-nocookie)?\.com$/.test(location.hostname)) try {
+            const FLOAT_AD_RE = /(^|[-_\s])(catfish|floating[-_]?ads?|float[-_]?ads?|sticky[-_]?ads?|ads?[-_]?sticky|balloon[-_]?ads?|popup[-_]?ads?|qc[-_]?(float|popup|sticky|bottom|banner)|banner[-_]?float|ad[-_]?overlay|ads?[-_]?overlay|interstitial[-_]?ad|ads?[-_]?bottom|ad[-_]?bottom|ad[-_]?fixed|fixed[-_]?ad)([-_\s]|$)/i;
+            const hideEl = (el, kind, url) => {
+              el.style.setProperty('display', 'none', 'important');
+              el.style.setProperty('pointer-events', 'none', 'important');
+              if (el.dataset) el.dataset.hdSwept = '1';
+              report(kind, url);
+            };
+            const sweep = () => {
+              // 1) Phần tử có id/class quảng cáo nổi (quét toàn trang, không bị giới hạn 600 phần tử đầu).
+              const candidates = document.querySelectorAll(
+                '[class*="catfish"],[id*="catfish"],[class*="floating"],[id*="floating"],[class*="float-ad"],[class*="float_ad"],' +
+                '[class*="sticky-ad"],[id*="sticky-ad"],[class*="ad-sticky"],[class*="balloon"],[id*="balloon"],[class*="popup-ad"],[id*="popup-ad"],' +
+                '[class*="qc-"],[id*="qc-"],[class*="qc_"],[id*="qc_"],[class*="interstitial"],[id*="interstitial"],' +
+                '[class*="ad-overlay"],[class*="ads-overlay"],[class*="ad-bottom"],[class*="ads-bottom"],[class*="ad-fixed"],[class*="fixed-ad"],' +
+                'ins.adsbygoogle,iframe[src*="ads"],iframe[src*="doubleclick"],iframe[src*="admicro"],iframe[src*="eclick"]'
+              );
+              for (let i = 0; i < candidates.length && i < 400; i++) {
+                const el = candidates[i];
+                if (el.dataset && el.dataset.hdSwept) continue;
+                const idc = (el.id || '') + ' ' + (typeof el.className === 'string' ? el.className : '');
+                if (!FLOAT_AD_RE.test(idc)) continue;
+                const cs = getComputedStyle(el);
+                if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
+                if (el.getAttribute('role') === 'dialog' || el.getAttribute('aria-modal') === 'true') continue;
+                hideEl(el, 'floating-ad', location.href);
+              }
+              // 2) Lớp phủ trong suốt bẫy click gắn thẳng dưới <body> (thường nằm cuối DOM).
+              const bodyKids = document.body ? document.body.children : [];
+              for (let i = bodyKids.length - 1; i >= 0 && i >= bodyKids.length - 80; i--) {
+                const el = bodyKids[i];
+                if (el.dataset && el.dataset.hdSwept) continue;
+                const tag = el.tagName;
+                if (tag !== 'A' && tag !== 'DIV' && tag !== 'SECTION' && tag !== 'ASIDE') continue;
+                const cs = getComputedStyle(el);
+                if (cs.position !== 'fixed' && cs.position !== 'absolute') continue;
+                if (!isClickTrap(el)) continue;
+                const link = tag === 'A' ? el : (el.children.length === 1 && el.children[0].tagName === 'A' ? el.children[0] : null);
+                if (link && link.href && !sameSite(link.href)) {
+                  hideEl(el, 'overlay-ad', link.href);
+                }
+              }
+            };
+            let sweepTimer = null;
+            const sched = () => { if (sweepTimer) return; sweepTimer = setTimeout(() => { sweepTimer = null; sweep(); }, 600); };
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sched, { once: true });
+            else sched();
+            addEventListener('load', sched, { once: true });
+            const mo2 = new MutationObserver(sched);
+            const startMo = () => {
+              if (document.body) mo2.observe(document.body, { childList: true, subtree: false });
+              else setTimeout(startMo, 200);
+            };
+            if (document.body) startMo(); else document.addEventListener('DOMContentLoaded', startMo, { once: true });
+          } catch (x) {}
         })();
         """;
 }

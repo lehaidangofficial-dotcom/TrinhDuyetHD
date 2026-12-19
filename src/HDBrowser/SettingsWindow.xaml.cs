@@ -14,6 +14,7 @@ public partial class SettingsWindow : Window
         AdBlockCheck.IsChecked = s.AdBlockEnabled;
         ScanCheck.IsChecked = s.ScanDownloads;
         AbdmCheck.IsChecked = s.UseAbDownloadManager;
+        DevExtensionsCheck.IsChecked = s.DeveloperExtensionsEnabled;
         DarkRadio.IsChecked = s.DarkTheme;
         LightRadio.IsChecked = !s.DarkTheme;
         UpdateUrlBox.Text = s.UpdateUrl;
@@ -81,6 +82,8 @@ public partial class SettingsWindow : Window
         s.AdBlockEnabled = AdBlockCheck.IsChecked == true;
         s.ScanDownloads = ScanCheck.IsChecked == true;
         s.UseAbDownloadManager = AbdmCheck.IsChecked == true;
+        var devExtChanged = s.DeveloperExtensionsEnabled != (DevExtensionsCheck.IsChecked == true);
+        s.DeveloperExtensionsEnabled = DevExtensionsCheck.IsChecked == true;
         var updateUrl = UpdateUrlBox.Text.Trim();
         if (!string.IsNullOrWhiteSpace(updateUrl) && !UpdateChecker.IsHttpsUrl(updateUrl))
         {
@@ -100,7 +103,16 @@ public partial class SettingsWindow : Window
         foreach (Window w in Application.Current.Windows)
             if (w is MainWindow m)
                 m.UpdateMemoryText();
+        if (devExtChanged)
+            MessageBox.Show(this, "Thay đổi chế độ tiện ích mở rộng sẽ có hiệu lực sau khi khởi động lại Trình duyệt HD.",
+                "Cài đặt", MessageBoxButton.OK, MessageBoxImage.Information);
         DialogResult = true;
+    }
+
+    void ManageExtensions_Click(object sender, RoutedEventArgs e)
+    {
+        if (Owner is MainWindow m)
+            ExtensionsWindow.ShowFor(m);
     }
 
     void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;

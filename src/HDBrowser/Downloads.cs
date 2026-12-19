@@ -13,12 +13,14 @@ public sealed class DownloadItem : INotifyPropertyChanged
     string _status = "";
     double _progress;
     bool _canOpen;
+    bool _canCancel;
 
     public required string Name { get; init; }
     public string? FilePath { get; set; }
     public required string Url { get; init; }
     public bool ViaAbdm { get; init; }
     public CoreWebView2DownloadOperation? Operation { get; set; }
+    public Action? CancelAction { get; set; }
     /// <summary>Đã có kết luận cuối (vd. huỷ vì virus): bỏ qua các đổi trạng thái sau đó.</summary>
     public bool Finalized { get; set; }
 
@@ -26,6 +28,8 @@ public sealed class DownloadItem : INotifyPropertyChanged
     public double Progress { get => _progress; set { _progress = value; OnChanged(); } }
     /// <summary>File đã tải xong, đã quét và còn trên máy.</summary>
     public bool CanOpen { get => _canOpen; set { _canOpen = value; OnChanged(); } }
+    /// <summary>Có thể huỷ tác vụ đang chạy (vd. tải video qua yt-dlp).</summary>
+    public bool CanCancel { get => _canCancel; set { _canCancel = value; OnChanged(); } }
 
     public event PropertyChangedEventHandler? PropertyChanged;
     void OnChanged([CallerMemberName] string? p = null) => PropertyChanged?.Invoke(this, new(p));
@@ -41,6 +45,13 @@ public static class DownloadService
 
     /// <summary>Có lượt tải mới (giao diện hiện nút / danh sách tải xuống).</summary>
     public static event Action<DownloadItem>? Added;
+
+    /// <summary>Thêm một lượt tải do bộ tải video (yt-dlp) quản lý.</summary>
+    public static void AddExternalItem(DownloadItem item)
+    {
+        Items.Insert(0, item);
+        Added?.Invoke(item);
+    }
 
     /// <summary>Ghi chú chẩn đoán (chỉ dùng khi tự kiểm tra).</summary>
     public static Action<string>? DebugLog { get; set; }

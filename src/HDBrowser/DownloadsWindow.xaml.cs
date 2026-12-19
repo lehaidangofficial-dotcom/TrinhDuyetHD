@@ -12,12 +12,16 @@ public partial class DownloadsWindow : Window
     {
         InitializeComponent();
         List.ItemsSource = DownloadService.Items;
-        DownloadService.Items.CollectionChanged += (_, _) => UpdateEmpty();
+        DownloadService.Items.CollectionChanged += OnItemsChanged;
+        Closed += (_, _) => DownloadService.Items.CollectionChanged -= OnItemsChanged;
         UpdateEmpty();
-        ModeText.Text = App.Settings.UseAbDownloadManager && AbdmClient.IsInstalled
+        var videoTool = VideoDownloader.FindYtDlp() != null ? " Nút Tải video trên thanh công cụ đã sẵn sàng (yt-dlp)." : "";
+        ModeText.Text = (App.Settings.UseAbDownloadManager && AbdmClient.IsInstalled
             ? "Link tải được chuyển sang AB Download Manager. Cửa sổ ẩn danh và link không chuyển được thì tải tại đây, rồi quét bằng Windows Defender."
-            : "File tải về được quét bằng Windows Defender trước khi cho mở.";
+            : "File tải về được quét bằng Windows Defender trước khi cho mở.") + videoTool;
     }
+
+    void OnItemsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => UpdateEmpty();
 
     void UpdateEmpty() => EmptyText.Visibility = DownloadService.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -31,6 +35,12 @@ public partial class DownloadsWindow : Window
         }
         else
             _instance.Activate();
+    }
+
+    void Cancel_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is DownloadItem item)
+            item.CancelAction?.Invoke();
     }
 
     void Open_Click(object sender, RoutedEventArgs e)

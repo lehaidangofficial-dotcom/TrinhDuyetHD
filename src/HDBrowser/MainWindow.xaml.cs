@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     public DispatcherTimer SleepTimer { get; } = new() { Interval = TimeSpan.FromSeconds(30) };
 
     readonly Dictionary<BrowserTab, Border> _headers = [];
+    readonly List<string> _closedTabUrls = [];
     readonly DispatcherTimer _memoryTimer = new() { Interval = TimeSpan.FromSeconds(4) };
     readonly string? _startUrl;
     FileStream? _incognitoLock;
@@ -51,7 +52,7 @@ public partial class MainWindow : Window
         {
             IncognitoFolder = Incognito.NewFolder();
             _incognitoLock = Incognito.Lock(IncognitoFolder);
-            Environment = App.CreateEnvironment(IncognitoFolder);
+            Environment = App.CreateEnvironment(IncognitoFolder, enableExtensions: false);
             IncognitoBadge.Visibility = Visibility.Visible;
             Title = "Trình duyệt HD – Ẩn danh";
         }
@@ -287,6 +288,12 @@ public partial class MainWindow : Window
         Tabs.RemoveAt(i);
         if (_headers.Remove(tab, out var h))
             TabStrip.Children.Remove(h);
+        if (!string.IsNullOrWhiteSpace(tab.Url) && tab.Url != "about:blank")
+        {
+            _closedTabUrls.Add(tab.Url);
+            if (_closedTabUrls.Count > 20)
+                _closedTabUrls.RemoveAt(0);
+        }
         tab.Close();
         if (Active == tab)
         {
@@ -295,6 +302,45 @@ public partial class MainWindow : Window
             _ = ActivateAsync(next);
         }
         LayoutTabs();
+    }
+
+    public void ReopenClosedTab()
+    {
+        if (_closedTabUrls.Count == 0)
+            return;
+        var url = _closedTabUrls[^1];
+        _closedTabUrls.RemoveAt(_closedTabUrls.Count - 1);
+        _ = NewTabAsync(url, activate: true);
+    }
+
+    public async Task TogglePictureInPictureAsync()
+    {
+        if (Active?.Core == null)
+            return;
+        try
+        {
+            await Active.Core.ExecuteScriptAsync(
+                "(async()=>{const v=[...document.querySelectorAll('video')].find(x=>!x.paused&&x.readyState>=2)||document.querySelector('video');if(!v)return;if(document.pictureInPictureElement)await document.exitPictureInPicture();else await v.requestPictureInPicture();})()");
+        }
+        catch { }
+    }
+
+    public async Task SummarizePageAsync()
+    {
+        if (Active?.Core == null)
+            return;
+        try
+        {
+            var json = await Active.Core.ExecuteScriptAsync("(document.body?.innerText||'').trim().slice(0,6000)");
+            var text = System.Text.Json.JsonSerializer.Deserialize<string>(json) ?? "";
+            if (string.IsNullOrWhiteSpace(text))
+                return;
+            var prompt = $"Hãy tóm tắt ngắn gọn, rõ ràng bằng tiếng Việt nội dung trang web sau:\nTiêu đề: {Active.Title}\nURL: {Active.Url}\n\nNội dung:\n{text}";
+            Clipboard.SetText(prompt);
+            ShowAiPanel(true);
+            StatusText.Text = "Đã sao chép nội dung trang — bấm Ctrl+V vào thanh AI bên phải để tóm tắt.";
+        }
+        catch { }
     }
 
     public void OnNewWindowRequested(BrowserTab from, CoreWebView2NewWindowRequestedEventArgs e)
@@ -517,6 +563,7 @@ public partial class MainWindow : Window
         AddressIcon.ToolTip = secure ? "Kết nối bảo mật (HTTPS)" : t.IsNewTabPage ? null : "Kết nối không mã hoá";
         ShieldCount.Text = t.BlockedCount.ToString();
         ShieldIcon.SetResourceReference(TextBlock.ForegroundProperty, App.Settings.AdBlockEnabled ? "GoodBrush" : "SubTextBrush");
+        VideoButton.IsEnabled = !t.IsNewTabPage && (t.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || t.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
         VolumeButton.Content = t.IsMuted ? "" : t.Volume < 0.01 ? "" : "";
         StatusText.Text = !string.IsNullOrEmpty(t.StatusText) ? t.StatusText : t.IsLoading ? "Đang tải…" : "";
         var title = t.IsNewTabPage ? "Tab mới" : t.Title;
@@ -613,7 +660,7 @@ public partial class MainWindow : Window
         m.Items.Add(new MenuItem { Header = $"Đã chặn {count} quảng cáo / theo dõi trên trang này", IsEnabled = false, Icon = new TextBlock { Text = "" } });
         m.Items.Add(new MenuItem
         {
-            Header = $"Danh sách chặn: {AdBlocker.Shared.Count:N0} tên miền" +
+            Header = $"Danh sách chặn: {AdBlocker.Shared.Count:N0} tên miền · {AdBlocker.Shared.CosmeticCount:N0} CSS ẩn QC" +
                      (AdBlocker.Shared.ListDate > DateTime.MinValue ? $" (cập nhật {AdBlocker.Shared.ListDate:dd/MM/yyyy})" : ""),
             IsEnabled = false, Icon = new TextBlock { Text = "" },
         });
@@ -628,10 +675,28 @@ public partial class MainWindow : Window
         }));
         m.Items.Add(Item("Cập nhật danh sách chặn ngay", "", async () =>
         {
-            StatusText.Text = "Đang tải EasyList và danh sách hosts…";
+            StatusText.Text = "Đang tải ABPVN, EasyList, EasyPrivacy và danh sách hosts…";
             var n = await AdBlocker.Shared.UpdateAsync();
-            StatusText.Text = n > 0 ? $"Đã cập nhật danh sách chặn: {n:N0} tên miền." : "Không tải được danh sách chặn (kiểm tra mạng).";
+            StatusText.Text = n > 0 ? $"Đã cập nhật danh sách chặn: {n:N0} tên miền, {AdBlocker.Shared.CosmeticCount:N0} quy tắc ẩn QC." : "Không tải được danh sách chặn (kiểm tra mạng).";
         }));
+        m.IsOpen = true;
+    }
+
+    void Video_Click(object s, RoutedEventArgs e)
+    {
+        var tab = Active;
+        if (tab == null || tab.IsNewTabPage)
+            return;
+        var m = new ContextMenu { PlacementTarget = VideoButton, Placement = PlacementMode.Bottom };
+        m.Items.Add(new MenuItem { Header = "Tải video từ trang này", IsEnabled = false, Icon = new TextBlock { Text = "" } });
+        m.Items.Add(new MenuItem { Header = VideoDownloader.ToolStatusText(), IsEnabled = false, Icon = new TextBlock { Text = "" } });
+        m.Items.Add(new Separator());
+        var pageUrl = !string.IsNullOrWhiteSpace(tab.Core?.Source) ? tab.Core.Source : tab.Url;
+        m.Items.Add(Item("Tải video MP4 (tối đa 1080p)", "", () => VideoDownloader.Start(pageUrl, tab.Title, VideoDownloadMode.Mp4_1080, this)));
+        m.Items.Add(Item("Tải video MP4 (chất lượng cao nhất)", "", () => VideoDownloader.Start(pageUrl, tab.Title, VideoDownloadMode.Mp4_Best, this)));
+        m.Items.Add(Item("Tải chỉ âm thanh (MP3)", "", () => VideoDownloader.Start(pageUrl, tab.Title, VideoDownloadMode.Audio_Mp3, this)));
+        m.Items.Add(new Separator());
+        m.Items.Add(new MenuItem { Header = "Chỉ tải video bạn sở hữu hoặc được phép tải.", IsEnabled = false });
         m.IsOpen = true;
     }
 
@@ -653,8 +718,15 @@ public partial class MainWindow : Window
         m.Items.Add(Item("Cửa sổ mới", "", () => new MainWindow(false).Show(), "Ctrl+N"));
         m.Items.Add(Item("Cửa sổ ẩn danh mới", "", () => new MainWindow(true).Show(), "Ctrl+Shift+N"));
         m.Items.Add(new Separator());
+        m.Items.Add(Item("Mở lại tab vừa đóng", "", ReopenClosedTab, "Ctrl+Shift+T"));
+        m.Items.Add(Item("Hình trong hình (PiP)", "", () => _ = TogglePictureInPictureAsync(), "Ctrl+Shift+P"));
         m.Items.Add(Item("Tải xuống", "", () => DownloadsWindow.ShowFor(this), "Ctrl+J"));
+        m.Items.Add(Item("Tiện ích mở rộng (Nhà phát triển)", "", () => ExtensionsWindow.ShowFor(this)));
         m.Items.Add(Item(AiColumn.Width.Value > 0 ? "Ẩn thanh AI" : "Hiện thanh AI", "", () => ShowAiPanel(AiColumn.Width.Value <= 0), "Ctrl+Shift+A"));
+        m.Items.Add(Item("Tóm tắt trang bằng AI", "", () => _ = SummarizePageAsync(), "Ctrl+Shift+S"));
+        m.Items.Add(Item("Chọn thư mục dự án AI", "", PickAiProjectFolder));
+        m.Items.Add(Item("Chọn thư mục GitHub (Tự động up)", "", PickGitHubSyncFolder));
+        m.Items.Add(Item("Đẩy lên GitHub ngay", "", () => _ = PushGitHubNowAsync(), "Ctrl+Shift+G"));
         m.Items.Add(Item("Cho mọi tab nền ngủ ngay", "", async () =>
         {
             foreach (var t in Tabs.Where(t => !t.IsActive).ToList())
@@ -745,6 +817,9 @@ public partial class MainWindow : Window
         core.Settings.IsStatusBarEnabled = false;
         core.Settings.IsReputationCheckingRequired = true;
         core.Settings.AreHostObjectsAllowed = false;
+        core.Settings.IsWebMessageEnabled = true;
+        core.WebMessageReceived += OnAiWebMessageReceived;
+        await core.AddScriptToExecuteOnDocumentCreatedAsync(AiBridgeScript);
         core.NewWindowRequested += (_, e) =>
         {
             if (!e.IsUserInitiated || !Uri.TryCreate(e.Uri, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
@@ -763,6 +838,187 @@ public partial class MainWindow : Window
         core.NavigationCompleted += (_, _) => AiHint.Visibility = Visibility.Collapsed;
         DownloadService.Attach(core, IsIncognito);
         SelectAiService(_aiService);
+    }
+
+    const string AiBridgeScript = """
+        (() => {
+          if (window.__hdAiBridge) return;
+          window.__hdAiBridge = true;
+          const addButtons = () => {
+            document.querySelectorAll('pre').forEach(pre => {
+              if (pre.dataset.hdBridge) return;
+              const codeEl = pre.querySelector('code') || pre;
+              const text = (codeEl.innerText || '').trim();
+              if (!text) return;
+              pre.dataset.hdBridge = '1';
+              if (getComputedStyle(pre).position === 'static') pre.style.position = 'relative';
+              const bar = document.createElement('div');
+              bar.style.cssText = 'position:absolute;top:6px;right:8px;z-index:9999;display:flex;gap:4px;opacity:0.92;';
+              const mk = (label, type) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.textContent = label;
+                b.style.cssText = 'font:600 11px/1.2 Segoe UI,sans-serif;padding:4px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.2);background:#1e293b;color:#f8fafc;cursor:pointer;';
+                b.onclick = (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const cls = (codeEl.className || '').match(/language-([a-z0-9_+-]+)/i);
+                  window.chrome?.webview?.postMessage(JSON.stringify({ type, code: codeEl.innerText || '', lang: cls ? cls[1] : '' }));
+                };
+                return b;
+              };
+              bar.append(mk('Lưu file', 'save'), mk('Chạy lệnh', 'run'));
+              pre.appendChild(bar);
+            });
+          };
+          const obs = new MutationObserver(() => addButtons());
+          window.addEventListener('DOMContentLoaded', () => {
+            addButtons();
+            if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+          });
+        })();
+        """;
+
+    async void OnAiWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(e.TryGetWebMessageAsString());
+            var root = doc.RootElement;
+            var type = root.GetProperty("type").GetString();
+            var code = root.GetProperty("code").GetString() ?? "";
+            var lang = root.TryGetProperty("lang", out var l) ? (l.GetString() ?? "") : "";
+            if (string.IsNullOrWhiteSpace(code))
+                return;
+
+            if (type == "save")
+            {
+                var ext = lang.ToLowerInvariant() switch
+                {
+                    "python" or "py" => ".py",
+                    "csharp" or "cs" => ".cs",
+                    "javascript" or "js" => ".js",
+                    "typescript" or "ts" => ".ts",
+                    "html" => ".html",
+                    "css" => ".css",
+                    "json" => ".json",
+                    "powershell" or "ps1" => ".ps1",
+                    "bash" or "sh" => ".sh",
+                    _ => ".txt"
+                };
+                var dlg = new Microsoft.Win32.SaveFileDialog
+                {
+                    FileName = "code" + ext,
+                    Filter = $"Tệp (*{ext})|*{ext}|Tất cả tệp (*.*)|*.*"
+                };
+                if (!string.IsNullOrWhiteSpace(App.Settings.AiProjectFolder) && System.IO.Directory.Exists(App.Settings.AiProjectFolder))
+                    dlg.InitialDirectory = App.Settings.AiProjectFolder;
+                if (dlg.ShowDialog(this) == true)
+                {
+                    System.IO.File.WriteAllText(dlg.FileName, code, System.Text.Encoding.UTF8);
+                    StatusText.Text = $"Đã lưu file từ AI: {System.IO.Path.GetFileName(dlg.FileName)}";
+                }
+            }
+            else if (type == "run")
+            {
+                var preview = code.Length > 600 ? code[..600] + "\n..." : code;
+                var ok = MessageBox.Show(this,
+                    $"Bạn có chắc muốn chạy lệnh PowerShell sau trên máy?\n\n{preview}",
+                    "Xác nhận chạy lệnh từ AI",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning);
+                if (ok != MessageBoxResult.Yes)
+                    return;
+
+                StatusText.Text = "Đang chạy lệnh từ AI...";
+                var result = await Task.Run(() =>
+                {
+                    var psi = new System.Diagnostics.ProcessStartInfo("powershell.exe")
+                    {
+                        UseShellExecute = false,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        CreateNoWindow = true
+                    };
+                    psi.ArgumentList.Add("-NoProfile");
+                    psi.ArgumentList.Add("-Command");
+                    psi.ArgumentList.Add(code);
+                    using var p = System.Diagnostics.Process.Start(psi)!;
+                    var stdout = p.StandardOutput.ReadToEnd();
+                    var stderr = p.StandardError.ReadToEnd();
+                    p.WaitForExit();
+                    return (p.ExitCode, stdout, stderr);
+                });
+                var output = string.IsNullOrWhiteSpace(result.stderr) ? result.stdout : $"{result.stdout}\n[Lỗi]:\n{result.stderr}";
+                if (output.Length > 1500) output = output[..1500] + "\n...";
+                StatusText.Text = $"Lệnh AI chạy xong (mã {result.ExitCode}).";
+                MessageBox.Show(this,
+                    string.IsNullOrWhiteSpace(output) ? $"(Không có đầu ra, mã thoát {result.ExitCode})" : output,
+                    $"Kết quả lệnh (mã {result.ExitCode})",
+                    MessageBoxButton.OK,
+                    result.ExitCode == 0 ? MessageBoxImage.Information : MessageBoxImage.Error);
+            }
+        }
+        catch { }
+    }
+
+    void PickAiProjectFolder()
+    {
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Chọn thư mục dự án cho AI" };
+        if (dlg.ShowDialog(this) == true)
+        {
+            App.Settings.AiProjectFolder = dlg.FolderName;
+            App.Settings.Save();
+            StatusText.Text = $"Đã chọn thư mục dự án AI: {dlg.FolderName}";
+        }
+    }
+
+    async void PickGitHubSyncFolder()
+    {
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Chọn thư mục GitHub để tự động đẩy file" };
+        if (dlg.ShowDialog(this) != true)
+            return;
+
+        var folder = dlg.FolderName;
+        if (!System.IO.Directory.Exists(System.IO.Path.Combine(folder, ".git")))
+        {
+            var defaultName = System.IO.Path.GetFileName(folder.TrimEnd('\\', '/'));
+            var ask = MessageBox.Show(this,
+                $"Thư mục '{defaultName}' chưa có Git (.git).\nBạn có muốn tự tạo repo mới trên GitHub (Public) và đẩy toàn bộ file lên ngay không?",
+                "Tạo repo GitHub mới",
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Question);
+            if (ask == MessageBoxResult.Cancel)
+                return;
+            if (ask == MessageBoxResult.Yes)
+            {
+                StatusText.Text = $"Đang tạo repo '{defaultName}' và đẩy lên GitHub...";
+                var res = await GitHubSync.InitAndCreateRepoAsync(folder, defaultName, isPrivate: false);
+                StatusText.Text = res;
+                if (!System.IO.Directory.Exists(System.IO.Path.Combine(folder, ".git")))
+                {
+                    MessageBox.Show(this, res, "Tạo repo GitHub", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+            }
+        }
+
+        App.Settings.GitHubSyncFolder = folder;
+        App.Settings.GitHubAutoSync = true;
+        App.Settings.Save();
+        GitHubSync.StartWatching(folder, true, msg => Dispatcher.Invoke(() => StatusText.Text = msg));
+        StatusText.Text = $"Đang theo dõi & tự động đẩy lên GitHub: {folder}";
+    }
+
+    async Task PushGitHubNowAsync()
+    {
+        if (string.IsNullOrWhiteSpace(App.Settings.GitHubSyncFolder))
+            PickGitHubSyncFolder();
+        if (string.IsNullOrWhiteSpace(App.Settings.GitHubSyncFolder))
+            return;
+        StatusText.Text = "Đang đẩy thay đổi lên GitHub...";
+        var msg = await GitHubSync.SyncFolderAsync(App.Settings.GitHubSyncFolder);
+        StatusText.Text = msg;
     }
 
     public void SelectAiService(string key)
@@ -859,6 +1115,10 @@ public partial class MainWindow : Window
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var handled = true;
         if (ctrl && shift && key == Key.N) new MainWindow(true).Show();
+        else if (ctrl && shift && key == Key.T) ReopenClosedTab();
+        else if (ctrl && shift && key == Key.P) _ = TogglePictureInPictureAsync();
+        else if (ctrl && shift && key == Key.S) _ = SummarizePageAsync();
+        else if (ctrl && shift && key == Key.G) _ = PushGitHubNowAsync();
         else if (ctrl && shift && key == Key.A) ShowAiPanel(AiColumn.Width.Value <= 0);
         else if (ctrl && key == Key.T) _ = NewTabAndFocusAsync();
         else if (ctrl && key == Key.N) new MainWindow(false).Show();

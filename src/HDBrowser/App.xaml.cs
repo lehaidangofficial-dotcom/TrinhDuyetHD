@@ -36,16 +36,25 @@ public partial class App : Application
     public const string OldNewTabHost = "hd.local";
     public const string NewTabUrl = "https://hd.example/newtab.html";
 
-    public static Task<CoreWebView2Environment> SharedEnvironment =>
-        _env ??= CreateEnvironment(ProfileDir);
+    public static bool ExtensionsRuntimeActive { get; private set; }
 
-    public static Task<CoreWebView2Environment> CreateEnvironment(string userDataFolder)
+    public static Task<CoreWebView2Environment> SharedEnvironment =>
+        _env ??= CreateSharedEnvironment();
+
+    static Task<CoreWebView2Environment> CreateSharedEnvironment()
+    {
+        ExtensionsRuntimeActive = Settings.DeveloperExtensionsEnabled;
+        return CreateEnvironment(ProfileDir, ExtensionsRuntimeActive);
+    }
+
+    public static Task<CoreWebView2Environment> CreateEnvironment(string userDataFolder, bool enableExtensions = false)
     {
         Directory.CreateDirectory(userDataFolder);
         var options = new CoreWebView2EnvironmentOptions
         {
             Language = "vi",
-            AreBrowserExtensionsEnabled = false,
+            AreBrowserExtensionsEnabled = enableExtensions,
+            AdditionalBrowserArguments = "--enable-quic --enable-gpu-rasterization --enable-zero-copy --ignore-gpu-blocklist",
         };
         return CoreWebView2Environment.CreateAsync(null, userDataFolder, options);
     }
@@ -66,11 +75,11 @@ public partial class App : Application
     {
         base.OnStartup(e);
         StartupTrace.Mark("OnStartup");
-        // Khởi động WebView2 ngay từ đầu, song song với việc dựng cửa sổ.
-        if (!e.Args.Contains("--incognito"))
-            _ = SharedEnvironment;
         Settings = AppSettings.Load();
         StartupTrace.Mark("đọc cài đặt xong");
+        // Khởi động WebView2 ngay từ đầu, song song với việc dựng cửa sổ (sau khi đọc cài đặt).
+        if (!e.Args.Contains("--incognito"))
+            _ = SharedEnvironment;
         if (!Settings.DarkTheme)
             ApplyTheme(false);
         AdBlocker.Shared.StartInBackground();
