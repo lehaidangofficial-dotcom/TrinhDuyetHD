@@ -1,10 +1,10 @@
 {
-  "enabled": false,
+  "enabled": true,
   "items": [
     {
-      "title": "Nhà tài trợ mẫu",
-      "desc": "Mô tả ngắn gọn về sản phẩm hoặc dịch vụ tài trợ",
-      "url": "https://example.com",
+      "title": "Shopee - Deal hot hôm nay",
+      "desc": "Mua sắm giá tốt trên Shopee",
+      "url": "https://s.shopee.vn/5frEHklZgz",
       "badge": "Tài trợ"
     }
   ]
