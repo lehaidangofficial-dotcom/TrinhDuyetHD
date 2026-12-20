@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://raw.githubusercontent.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https://www.google.com https://*.gstatic.com data:; frame-src https://hd.local; form-action https://www.google.com; object-src 'none'; base-uri 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://raw.githubusercontent.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; frame-src https://hd.local; form-action https://www.google.com; object-src 'none'; base-uri 'none';">
 <title>Tab mới</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -218,8 +218,11 @@
         const desc = (it.desc || '').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
         const badge = (it.badge || 'Tài trợ').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
         const url = typeof it.url === 'string' && it.url.startsWith('https://') ? it.url : '#';
+        const img = typeof it.image === 'string' && it.image.startsWith('https://')
+          ? `<img src="${it.image.replace(/"/g, '&quot;')}" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0;">`
+          : '';
         return `<a href="${url}" style="display:flex;align-items:center;justify-content:space-between;gap:12px;text-decoration:none;color:inherit;padding:4px 0;">
-          <div><strong>${title}</strong>${desc ? `<div style="opacity:.75;font-size:12px;margin-top:2px;">${desc}</div>` : ''}</div>
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">${img}<div><strong>${title}</strong>${desc ? `<div style="opacity:.75;font-size:12px;margin-top:2px;">${desc}</div>` : ''}</div></div>
           <span style="font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(128,128,128,0.2);white-space:nowrap;">${badge}</span>
         </a>`;
       }).join('');
