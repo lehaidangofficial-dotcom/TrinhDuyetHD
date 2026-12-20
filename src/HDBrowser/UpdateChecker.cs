@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Net.Http;
 using System.Text.Json.Nodes;
 using System.Windows;
@@ -68,7 +69,9 @@ public static class UpdateChecker
         }
     }
 
-    /// <summary>Lúc mở app: mỗi ngày kiểm tra một lần nếu đã có máy chủ cập nhật.</summary>
+    static int _updating;
+
+    /// <summary>Lúc mở app: mỗi ngày kiểm tra một lần; có bản mới thì tải và cập nhật im lặng luôn 1 lần.</summary>
     public static async Task AutoCheckAsync(Window owner)
     {
         var s = App.Settings;
@@ -78,8 +81,8 @@ public static class UpdateChecker
         var r = await CheckAsync(s.UpdateUrl);
         s.LastUpdateCheck = DateTime.Now;
         s.Save();
-        if (r.HasUpdate)
-            Offer(owner, r);
+        if (r.HasUpdate && IsHttpsUrl(r.DownloadUrl))
+            await DownloadAndSilentUpdateAsync(r, silent: true, owner: owner);
     }
 
     public static async Task CheckInteractiveAsync(Window owner, string? overrideUrl = null)
@@ -91,12 +94,12 @@ public static class UpdateChecker
         else if (!r.Ok)
             MessageBox.Show(owner, "Không kiểm tra được bản mới: " + r.Error, "Kiểm tra cập nhật", MessageBoxButton.OK, MessageBoxImage.Warning);
         else if (r.HasUpdate)
-            Offer(owner, r);
+            await OfferAsync(owner, r);
         else
             MessageBox.Show(owner, $"Anh đang dùng bản mới nhất ({App.VersionText}).", "Kiểm tra cập nhật", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
-    static void Offer(Window owner, Result r)
+    static async Task OfferAsync(Window owner, Result r)
     {
         var text = $"Có bản mới {r.Latest} (đang dùng {App.VersionText}).";
         if (!string.IsNullOrWhiteSpace(r.Notes))
@@ -106,13 +109,45 @@ public static class UpdateChecker
             MessageBox.Show(owner, text, "Cập nhật", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        text += "\n\nMở trang tải bản mới?";
+        text += "\n\nTải và cập nhật ngay?";
         if (MessageBox.Show(owner, text, "Cập nhật", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+            await DownloadAndSilentUpdateAsync(r, silent: false, owner: owner);
+    }
+
+    /// <summary>Tải bản cài đặt về thư mục tạm và chạy cập nhật im lặng (chỉ chạy 1 lần).</summary>
+    public static async Task DownloadAndSilentUpdateAsync(Result r, bool silent, Window? owner = null)
+    {
+        if (!IsHttpsUrl(r.DownloadUrl) || Interlocked.CompareExchange(ref _updating, 1, 0) != 0)
+            return;
+        try
         {
-            if (owner is MainWindow m)
-                _ = m.NewTabAsync(r.DownloadUrl);
-            else
-                Process.Start(new ProcessStartInfo(r.DownloadUrl) { UseShellExecute = true });
+            var ext = Path.GetExtension(new Uri(r.DownloadUrl!).AbsolutePath);
+            if (string.IsNullOrWhiteSpace(ext)) ext = ".exe";
+            var tempFile = Path.Combine(Path.GetTempPath(), $"HDBrowser-Update-{r.Latest}{ext}");
+
+            using var dlHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+            dlHttp.DefaultRequestHeaders.UserAgent.ParseAdd($"HDBrowser/{App.VersionText}");
+            using (var resp = await dlHttp.GetAsync(r.DownloadUrl, HttpCompletionOption.ResponseHeadersRead))
+            {
+                resp.EnsureSuccessStatusCode();
+                await using var src = await resp.Content.ReadAsStreamAsync();
+                await using var dst = new FileStream(tempFile, FileMode.Create, FileAccess.Write, FileShare.None);
+                await src.CopyToAsync(dst);
+            }
+
+            Process.Start(new ProcessStartInfo(tempFile)
+            {
+                Arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-",
+                UseShellExecute = true
+            });
+
+            await Application.Current.Dispatcher.InvokeAsync(() => Application.Current.Shutdown());
+        }
+        catch (Exception ex)
+        {
+            Interlocked.Exchange(ref _updating, 0);
+            if (!silent && owner != null)
+                MessageBox.Show(owner, "Không tải hoặc cập nhật được: " + ex.Message, "Cập nhật", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 }
