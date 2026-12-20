@@ -78,6 +78,14 @@
                                        Margin="5,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}"/>
                         </StackPanel>
                     </Button>
+                    <Button x:Name="TongButton" Style="{StaticResource IconButton}" Width="Auto" Padding="9,0" Visibility="Collapsed"
+                            ToolTip="Tông bài hát: đọc tiêu đề, tra kho tông, hoặc nghe video để dò" Click="Tong_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xEC4F;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TongButtonText" Text="Tông" FontFamily="{StaticResource UiFont}" FontWeight="SemiBold" FontSize="12"
+                                       Margin="5,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
                     <Button x:Name="VolumeButton" Style="{StaticResource IconButton}" Content="&#xE767;" ToolTip="Âm lượng của tab này" Click="Volume_Click"/>
                     <Button x:Name="VideoButton" Style="{StaticResource IconButton}" Content="&#xE714;" ToolTip="Tải video từ trang này (yt-dlp)" Click="Video_Click"/>
                     <Button x:Name="DownloadsButton" Style="{StaticResource IconButton}" Content="&#xE896;" ToolTip="Tải xuống (Ctrl+J)" Click="Downloads_Click"/>
@@ -89,6 +97,23 @@
                     </Button>
                     <Button x:Name="MenuButton" Style="{StaticResource IconButton}" Content="&#xE712;" ToolTip="Menu" Click="Menu_Click"/>
                 </StackPanel>
+
+                <!-- Tông bài hát (YouTube) -->
+                <Popup x:Name="TongPopup" PlacementTarget="{Binding ElementName=TongButton}" Placement="Bottom"
+                       StaysOpen="False" AllowsTransparency="True" HorizontalOffset="-140">
+                    <Border Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            CornerRadius="10" Padding="14,10" Width="300" Margin="0,4,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Tông bài hát" Foreground="{DynamicResource SubTextBrush}" FontSize="12"/>
+                            <TextBlock x:Name="TongKeyText" Text="…" Foreground="{DynamicResource TextBrush}" FontSize="30" FontWeight="SemiBold" Margin="0,2,0,0"/>
+                            <TextBlock x:Name="TongHeadText" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="TongDetailText" Foreground="{DynamicResource SubTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            <ProgressBar x:Name="TongProgressBar" Height="4" Minimum="0" Maximum="100" Margin="0,8,0,0" Visibility="Collapsed"/>
+                            <Button x:Name="TongActionButton" Style="{StaticResource TextButton}" Content="Nghe để dò" HorizontalAlignment="Left"
+                                    Margin="0,8,0,0" Visibility="Collapsed" Click="TongAction_Click"/>
+                        </StackPanel>
+                    </Border>
+                </Popup>
 
                 <!-- Âm lượng tab -->
                 <Popup x:Name="VolumePopup" PlacementTarget="{Binding ElementName=VolumeButton}" Placement="Bottom"

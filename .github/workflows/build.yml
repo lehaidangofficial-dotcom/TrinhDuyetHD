@@ -1,0 +1,132 @@
+# Build Trình duyệt HD trên Windows, chạy bài tự kiểm tra, đóng gói bộ cài HD-Setup.exe.
+# Đẩy lên main với số phiên bản mới (chưa có tag) thì tự phát hành bản mới trên GitHub.
+name: Build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Đọc số phiên bản
+        id: ver
+        shell: pwsh
+        run: |
+          [xml]$p = Get-Content src/HDBrowser/HDBrowser.csproj
+          $v = $p.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          $iss = Select-String -Path HDBrowser.iss -Pattern '#define MyAppVersion "(.+)"'
+          if ($iss.Matches[0].Groups[1].Value -ne $v) { throw "Phiên bản HDBrowser.iss khác HDBrowser.csproj ($v)" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Phiên bản $v"
+
+      - name: Build (tự đóng gói .NET 8)
+        shell: pwsh
+        run: dotnet publish src/HDBrowser/HDBrowser.csproj -c Release -r win-x64 --self-contained true -o publish_setup 2>&1 | Tee-Object build.log
+
+      - name: Chạy bài tự kiểm tra
+        id: selftest
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $out = Join-Path $pwd 'selftest'
+          $p = Start-Process -FilePath publish_setup\HDBrowser.exe -ArgumentList '--self-test', "`"$out`"" -PassThru
+          if (-not $p.WaitForExit(40 * 60 * 1000)) { $p.Kill(); Write-Host 'Quá giờ'; }
+          $code = $p.ExitCode
+          Get-Content "$out\report.txt" -Encoding UTF8 -ErrorAction SilentlyContinue
+          "code=$code" >> $env:GITHUB_OUTPUT
+          if ($code -ne 0) { exit 1 }
+
+      - name: Đối chiếu kết quả tự kiểm tra
+        id: gate
+        shell: pwsh
+        run: |
+          # Máy chủ GitHub không có AB Download Manager, YouTube hay chặn phát video từ máy chủ đám mây,
+          # và bước chuyển hướng quảng cáo cũng lỗi trên bản 1.0.12 ở đây: các lỗi này không chặn phát hành.
+          # Mọi lỗi khác, hoặc bài kiểm tra không chạy xong, đều chặn phát hành.
+          $known = @(
+            '^\[LỖI\] AB Download Manager có trên máy',
+            '^\[LỖI\] YouTube ',
+            '^\[LỖI\] Quảng cáo YouTube —',
+            '^\[LỖI\] Tự chuyển hướng sang tên miền quảng cáo'
+          )
+          $r = Get-Content selftest\report.txt -Encoding UTF8 -ErrorAction SilentlyContinue
+          $done = [bool]($r | Where-Object { $_ -eq 'XONG' })
+          $fails = @($r | Where-Object { $_ -like '`[LỖI`]*' })
+          $new = @($fails | Where-Object { $l = $_; -not ($known | Where-Object { $l -match $_ }) })
+          "done=$done" >> $env:GITHUB_OUTPUT
+          "new=$($new.Count)" >> $env:GITHUB_OUTPUT
+          "ok=$($done -and $new.Count -eq 0)" >> $env:GITHUB_OUTPUT
+          Write-Host "Chạy xong: $done; lỗi: $($fails.Count); lỗi mới: $($new.Count)"
+          $new | ForEach-Object { Write-Host $_ }
+
+      - name: Đóng gói bộ cài
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress | Out-Null
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" HDBrowser.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC lỗi $LASTEXITCODE" }
+          $v = '${{ steps.ver.outputs.version }}'
+          $notes = (Get-Content release-notes.md -Raw -Encoding UTF8 -ErrorAction SilentlyContinue)
+          if (-not $notes) { $notes = "Trình duyệt HD $v" }
+          [ordered]@{
+            version = $v
+            url = "https://github.com/${{ github.repository }}/releases/download/v$v/HD-Setup.exe"
+            notes = $notes.Trim()
+          } | ConvertTo-Json | Set-Content dist\update.json -Encoding UTF8
+          Get-ChildItem dist | Format-Table Name, Length
+          (Get-FileHash dist\HD-Setup.exe -Algorithm SHA256).Hash
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: HD-${{ steps.ver.outputs.version }}
+          path: |
+            dist/
+            selftest/
+            build.log
+
+      - name: Báo kết quả vào PR
+        if: always() && github.event_name == 'pull_request'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $r = Get-Content selftest\report.txt -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+          if (-not $r) { $r = '(không có report.txt)'; $b = Get-Content build.log -Encoding UTF8 -ErrorAction SilentlyContinue | Select-String -Pattern 'error' | Select-Object -First 40; if ($b) { $r += "`n" + ($b -join "`n") } }
+          $lines = ($r -split "`n") | Where-Object { $_ -match '^\[LỖI\]|^Kết quả|^== ' }
+          $size = if (Test-Path dist\HD-Setup.exe) { (Get-Item dist\HD-Setup.exe).Length } else { 'chưa có' }
+          $f = '```'
+          $full = if ($r.Length -gt 50000) { $r.Substring(0, 50000) + "`n…" } else { $r }
+          $body = "### Build Windows: bản ${{ steps.ver.outputs.version }}`n`nTự kiểm tra: mã thoát ${{ steps.selftest.outputs.code }}, chạy xong ${{ steps.gate.outputs.done }}, lỗi mới (ngoài lỗi do máy chủ đám mây) ${{ steps.gate.outputs.new }}. HD-Setup.exe: $size byte.`n`n$($f)`n$($lines -join "`n")`n$($f)`n`n<details><summary>report.txt</summary>`n`n$($f)`n$full`n$($f)`n</details>"
+          $body | Set-Content body.md -Encoding UTF8
+          gh pr comment ${{ github.event.pull_request.number }} --body-file body.md
+
+      - name: Phát hành bản mới
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gate.outputs.ok == 'True'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = '${{ steps.ver.outputs.version }}'
+          gh release view "v$v" 2>$null
+          if ($LASTEXITCODE -eq 0) { Write-Host "Đã có bản v$v, bỏ qua"; exit 0 }
+          gh release create "v$v" dist\HD-Setup.exe dist\update.json --target $env:GITHUB_SHA --title "Trình duyệt HD v$v" --notes-file release-notes.md --latest

@@ -11,26 +11,28 @@ Trình duyệt web nhẹ cho Windows, viết bằng C# .NET 8 WPF và Microsoft 
 - Quét file tải về bằng Microsoft Defender; có thể tải qua AB Download Manager.
 - Nút **Tải video** (MP4 1080p / gốc / MP3) tích hợp `yt-dlp` + `ffmpeg` đã cài trên máy (dành cho video bạn sở hữu hoặc được phép tải).
 - Cửa sổ ẩn danh, thanh AI (ChatGPT, Claude, Gemini), giao diện sáng/tối.
+- Nút **Tông** trên trang xem video YouTube: đọc tông trên tiêu đề, tra kho tông hongdangstudio.com, hoặc nghe tiếng video đang phát để dò tông (không tải gì từ YouTube).
+- Tự cập nhật: tự hỏi bản mới tại mục Releases của kho này.
 
 ## Cài đặt
 
-Tải `HD-Setup-1.0.12.exe` ở mục [Releases](../../releases) và bấm đúp: bộ cài tự cài vào `%LOCALAPPDATA%\Programs\TrinhDuyetHD` (không cần quyền quản trị, không hỏi gì) rồi mở trình duyệt.
+Link tải cố định, luôn ra bản mới nhất:
+https://github.com/lehaidangofficial-dotcom/TrinhDuyetHD/releases/latest/download/HD-Setup.exe
 
-Cần có:
-- Windows 10/11 64-bit
-- [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0)
-- Microsoft Edge WebView2 Runtime (có sẵn trên Windows 11)
+Bấm đúp `HD-Setup.exe` để cài (bộ cài đã gồm .NET 8). Cần Windows 10/11 64-bit và Microsoft Edge WebView2 Runtime (có sẵn trên Windows 11).
 
-Cài im lặng bằng dòng lệnh: `HD-Setup-1.0.12.exe /VERYSILENT /OPENHD=1`
+Cài im lặng bằng dòng lệnh: `HD-Setup.exe /VERYSILENT`
 
 HD không tự đặt mình làm trình duyệt mặc định và không đổi cài đặt Windows.
 
 ## Tự build
 
 ```powershell
-dotnet publish src\HDBrowser\HDBrowser.csproj -c Release -r win-x64 --self-contained false -o publish
-& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\HD.iss   # tạo dist\HD-Setup-1.0.12.exe
+dotnet publish src\HDBrowser\HDBrowser.csproj -c Release -r win-x64 --self-contained true -o publish_setup
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" HDBrowser.iss   # tạo dist\HD-Setup.exe
 ```
+
+Mỗi lần đẩy lên `main` với số phiên bản mới (`HDBrowser.csproj` và `HDBrowser.iss`), GitHub tự build, chạy bài tự kiểm tra và phát hành bản mới kèm `HD-Setup.exe` và `update.json` (file trình duyệt đọc để tự cập nhật).
 
 Tự kiểm tra: `HDBrowser.exe --self-test <thư mục kết quả>`. Đo tốc độ so với Edge/Chrome: `tools/bench`.
 
