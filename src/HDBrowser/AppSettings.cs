@@ -31,8 +31,11 @@ public sealed class AppSettings
     public bool VerticalTabs { get; set; }
     public List<string> SavedSessionUrls { get; set; } = [];
 
-    /// <summary>Địa chỉ file JSON mô tả bản mới (để trống: chưa có máy chủ cập nhật).</summary>
-    public string UpdateUrl { get; set; } = "";
+    /// <summary>Nơi app hỏi bản mới: file update.json đi kèm bản phát hành mới nhất trên GitHub.</summary>
+    public const string DefaultUpdateUrl = "https://github.com/lehaidangofficial-dotcom/TrinhDuyetHD/releases/latest/download/update.json";
+
+    /// <summary>Địa chỉ file JSON mô tả bản mới. Để trống thì dùng <see cref="DefaultUpdateUrl"/>.</summary>
+    public string UpdateUrl { get; set; } = DefaultUpdateUrl;
     public DateTime LastUpdateCheck { get; set; }
 
     public double WindowLeft { get; set; } = double.NaN;
@@ -61,8 +64,8 @@ public sealed class AppSettings
                 loaded.AiPanelWidth = double.IsFinite(loaded.AiPanelWidth) ? Math.Clamp(loaded.AiPanelWidth, 300, 900) : 420;
                 loaded.WindowWidth = double.IsFinite(loaded.WindowWidth) ? Math.Clamp(loaded.WindowWidth, 400, 7680) : 1280;
                 loaded.WindowHeight = double.IsFinite(loaded.WindowHeight) ? Math.Clamp(loaded.WindowHeight, 300, 4320) : 800;
-                if (!string.IsNullOrWhiteSpace(loaded.UpdateUrl) && !UpdateChecker.IsHttpsUrl(loaded.UpdateUrl))
-                    loaded.UpdateUrl = "";
+                if (!UpdateChecker.IsHttpsUrl(loaded.UpdateUrl))
+                    loaded.UpdateUrl = DefaultUpdateUrl; // bản cũ để trống: tự hỏi bản mới trên GitHub
                 return loaded;
             }
         }

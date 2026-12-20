@@ -165,6 +165,7 @@ public partial class MainWindow : Window
     void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         SaveSession();
+        StopTongListening();
         DownloadService.Added -= OnDownloadAdded;
         SleepTimer.Stop();
         _memoryTimer.Stop();
@@ -567,6 +568,7 @@ public partial class MainWindow : Window
         ShieldCount.Text = t.BlockedCount.ToString();
         ShieldIcon.SetResourceReference(TextBlock.ForegroundProperty, App.Settings.AdBlockEnabled ? "GoodBrush" : "SubTextBrush");
         VideoButton.IsEnabled = !t.IsNewTabPage && (t.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || t.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+        UpdateTongButton(t);
         VolumeButton.Content = t.IsMuted ? "" : t.Volume < 0.01 ? "" : "";
         StatusText.Text = !string.IsNullOrEmpty(t.StatusText) ? t.StatusText : t.IsLoading ? "Đang tải…" : "";
         var title = t.IsNewTabPage ? "Tab mới" : t.Title;

@@ -1,5 +1,5 @@
 #define MyAppName "Trinh duyet HD"
-#define MyAppVersion "1.0.12"
+#define MyAppVersion "1.0.13"
 #define MyAppPublisher "HD"
 #define MyAppExeName "HDBrowser.exe"
 
@@ -12,7 +12,7 @@ DefaultDirName={autopf}\HDBrowser
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 OutputDir=dist
-OutputBaseFilename=HD-Setup-{#MyAppVersion}
+OutputBaseFilename=HD-Setup
 Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern

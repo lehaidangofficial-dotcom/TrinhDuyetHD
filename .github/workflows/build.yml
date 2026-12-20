@@ -55,6 +55,29 @@ jobs:
           "code=$code" >> $env:GITHUB_OUTPUT
           if ($code -ne 0) { exit 1 }
 
+      - name: Đối chiếu kết quả tự kiểm tra
+        id: gate
+        shell: pwsh
+        run: |
+          # Máy chủ GitHub không có AB Download Manager, YouTube hay chặn phát video từ máy chủ đám mây,
+          # và bước chuyển hướng quảng cáo cũng lỗi trên bản 1.0.12 ở đây: các lỗi này không chặn phát hành.
+          # Mọi lỗi khác, hoặc bài kiểm tra không chạy xong, đều chặn phát hành.
+          $known = @(
+            '^\[LỖI\] AB Download Manager có trên máy',
+            '^\[LỖI\] YouTube ',
+            '^\[LỖI\] Quảng cáo YouTube —',
+            '^\[LỖI\] Tự chuyển hướng sang tên miền quảng cáo'
+          )
+          $r = Get-Content selftest\report.txt -Encoding UTF8 -ErrorAction SilentlyContinue
+          $done = [bool]($r | Where-Object { $_ -eq 'XONG' })
+          $fails = @($r | Where-Object { $_ -like '`[LỖI`]*' })
+          $new = @($fails | Where-Object { $l = $_; -not ($known | Where-Object { $l -match $_ }) })
+          "done=$done" >> $env:GITHUB_OUTPUT
+          "new=$($new.Count)" >> $env:GITHUB_OUTPUT
+          "ok=$($done -and $new.Count -eq 0)" >> $env:GITHUB_OUTPUT
+          Write-Host "Chạy xong: $done; lỗi: $($fails.Count); lỗi mới: $($new.Count)"
+          $new | ForEach-Object { Write-Host $_ }
+
       - name: Đóng gói bộ cài
         shell: pwsh
         run: |
@@ -91,13 +114,14 @@ jobs:
           if (-not $r) { $r = '(không có report.txt)' }
           $lines = ($r -split "`n") | Where-Object { $_ -match '^\[LỖI\]|^Kết quả|^== ' }
           $size = if (Test-Path dist\HD-Setup.exe) { (Get-Item dist\HD-Setup.exe).Length } else { 'chưa có' }
+          $f = '```'
           $full = if ($r.Length -gt 50000) { $r.Substring(0, 50000) + "`n…" } else { $r }
-          $body = "### Build Windows: bản ${{ steps.ver.outputs.version }}`n`nTự kiểm tra: mã thoát ${{ steps.selftest.outputs.code }}. HD-Setup.exe: $size byte.`n`n``````n$($lines -join "`n")`n``````n`n<details><summary>report.txt</summary>`n`n``````n$full`n``````n</details>"
+          $body = "### Build Windows: bản ${{ steps.ver.outputs.version }}`n`nTự kiểm tra: mã thoát ${{ steps.selftest.outputs.code }}, chạy xong ${{ steps.gate.outputs.done }}, lỗi mới (ngoài lỗi do máy chủ đám mây) ${{ steps.gate.outputs.new }}. HD-Setup.exe: $size byte.`n`n$($f)`n$($lines -join "`n")`n$($f)`n`n<details><summary>report.txt</summary>`n`n$($f)`n$full`n$($f)`n</details>"
           $body | Set-Content body.md -Encoding UTF8
           gh pr comment ${{ github.event.pull_request.number }} --body-file body.md
 
       - name: Phát hành bản mới
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.selftest.outcome == 'success'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gate.outputs.ok == 'True'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

@@ -69,6 +69,7 @@ public sealed class SelfTest(MainWindow w, string outDir)
             await Step("Cửa sổ ẩn danh", TestIncognito);
             await Step("Thanh AI", TestAi);
             await Step("Giao diện sáng / tối", TestTheme);
+            await Step("Nút Tông (YouTube)", TestTong);
             await Step("Cài đặt, cập nhật", TestSettings);
         }
         catch (Exception ex)
@@ -399,6 +400,97 @@ public sealed class SelfTest(MainWindow w, string outDir)
         Check("Đổi giao diện sáng / tối", true);
     }
 
+    /// <summary>Hợp âm tổng hợp để thử dò tông: vòng I-vi-IV-V (trưởng) hoặc i-iv-V-i (thứ), có bass và trống.</summary>
+    static float[] SynthSong(int tonic, bool minor, int sr, double seconds, double bpm)
+    {
+        var y = new float[(int)(seconds * sr)];
+        int[][] maj = [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]];
+        int[][] mnr = [[0, 3, 7], [5, 8, 12], [7, 11, 14], [0, 3, 7]];
+        var prog = minor ? mnr : maj;
+        double beat = 60.0 / bpm, bar = 4 * beat;
+        void Note(double midi, double start, double dur, double vol)
+        {
+            double f0 = 440.0 * Math.Pow(2.0, (midi - 69.0) / 12.0);
+            int a = (int)(start * sr), len = (int)(dur * sr);
+            for (int i = 0; i < len && a + i < y.Length; i++)
+            {
+                double t = (double)i / sr, env = Math.Min(1.0, t * 50.0) * Math.Exp(-2.0 * t), v = 0;
+                for (int h = 1; h <= 8 && f0 * h < sr / 2.0; h++) v += Math.Sin(2 * Math.PI * f0 * h * t) / h;
+                y[a + i] += (float)(vol * env * v);
+            }
+        }
+        int ci = 0;
+        for (double t = 0; t < seconds; t += bar, ci = (ci + 1) % prog.Length)
+        {
+            foreach (var n in prog[ci]) Note(48 + tonic + n, t, bar, 0.12);
+            Note(36 + tonic + prog[ci][0] % 12, t, bar, 0.2);
+            for (int b = 0; b < 4; b++)
+            {
+                Note(60 + tonic + prog[ci][b % 3] % 12, t + b * beat, beat, 0.1);
+                int k0 = (int)((t + b * beat) * sr);
+                for (int i = 0; i < (int)(0.15 * sr) && k0 + i < y.Length; i++)
+                {
+                    double tt = (double)i / sr;
+                    y[k0 + i] += (float)(0.6 * Math.Exp(-tt * 30) * Math.Sin(2 * Math.PI * (50 + 100 * Math.Exp(-tt * 40)) * tt));
+                }
+            }
+        }
+        return y;
+    }
+
+    async Task TestTong()
+    {
+        // 1) Đọc tông, tên bài trên tiêu đề video.
+        var k1 = YouTubeTitle.ExtractKeys("Karaoke Đắp Mộ Cuộc Tình Tone Nữ (Am) | Nhạc Sống Hay Nhất");
+        var n1 = YouTubeTitle.ExtractSong("Karaoke Đắp Mộ Cuộc Tình Tone Nữ (Am) | Nhạc Sống Hay Nhất");
+        Check("Tiêu đề \"Tone Nữ (Am)\": tông nữ Am, tên bài đúng", k1.KeyFemale == "Am" && n1.Title == "Đắp Mộ Cuộc Tình", $"{k1.KeyFemale} / {n1.Title}");
+        var k2 = YouTubeTitle.ExtractKeys("Đêm Lạnh Karaoke Tông Nam La Thứ");
+        Check("Tiêu đề \"Tông Nam La Thứ\": tông nam Am", k2.KeyMale == "Am", k2.KeyMale);
+        var n3 = YouTubeTitle.ExtractSong(YouTubeTitle.FromPageTitle("(3) Lạc Trôi - Sơn Tùng M-TP | Official MV - YouTube"));
+        Check("Tách tên bài và ca sĩ", n3.Title == "Lạc Trôi" && n3.Artist == "Sơn Tùng M-TP", $"{n3.Title} / {n3.Artist}");
+        Check("Không có tông trên tiêu đề thì để trống", YouTubeTitle.ExtractKeys("Lạc Trôi - Sơn Tùng M-TP").Empty);
+
+        // 2) Dò tông từ âm thanh (đúng thuật toán C++ của Hồng Đăng Studio).
+        var am = await Task.Run(() => KeyDetector.Detect(SynthSong(9, true, 48000, 30, 96), 48000));
+        Check("Dò tông bản nhạc La thứ → Am", am.Ok && am.Key == "Am", $"{am.Key} tin cậy {am.Confidence:0.00}, {am.Bpm} BPM");
+        var c = await Task.Run(() => KeyDetector.Detect(SynthSong(2, false, 44100, 30, 120), 44100));
+        Check("Dò tông bản nhạc Rê trưởng → D, BPM ~120", c.Ok && c.Key == "D" && Math.Abs(c.Bpm - 120) < 3, $"{c.Key} tin cậy {c.Confidence:0.00}, {c.Bpm} BPM");
+        var quiet = KeyDetector.Detect(new float[48000 * 5], 48000);
+        Check("Im lặng thì không đoán bừa", !quiet.Ok, quiet.Message);
+        var dec = TongDecision.Decide(am, YouTubeTitle.ExtractKeys("Beat Am"), null);
+        Check("Máy dò khớp tiêu đề → tin cậy cao", dec.Ok && dec.Key == "Am" && dec.Confidence >= 0.95, $"{dec.Key} {dec.Confidence}");
+
+        // 3) Tra kho tông thật trên hongdangstudio.com (chỉ đọc, không gửi gì).
+        var web = await TongApi.LookupAsync("Shape of You", "Ed Sheeran", "", "");
+        Check("Tra kho tông hongdangstudio.com", web.Ok && web.Error.Length == 0, $"có={web.Found} tông={web.Key} {web.Bpm} BPM {web.Message}{web.Error}");
+
+        // 4) Nút Tông hiện trên trang YouTube, và nghe được tiếng video trong tab (không tải gì từ YouTube).
+        var tab = w.Active!;
+        Check("Nút Tông ẩn trên trang không phải YouTube", w.TongButton.Visibility != Visibility.Visible);
+        await NavigateAndWait(tab, "https://www.youtube.com/watch?v=dQw4w9WgXcQ", 40);
+        await Task.Delay(4000);
+        Check("Nút Tông hiện trên trang xem video YouTube", w.TongButton.Visibility == Visibility.Visible, tab.Url);
+        await Eval(tab.Core!, "(() => { const v = document.querySelector('.html5-video-player video'); if (v) { v.muted = true; if (v.paused) v.play().catch(()=>{}); } return !!v; })()");
+        await WaitUntil(() => false, 3);
+        var tap = new TabAudioTap(tab.Core!);
+        var err = await tap.StartAsync();
+        Check("Bắt đầu nghe tiếng video trong tab", err.Length == 0, err.Length > 0 ? err : $"{tap.SampleRate} Hz");
+        if (err.Length == 0)
+        {
+            var got = new List<float>();
+            for (int i = 0; i < 12 && got.Count < tap.SampleRate * 4; i++)
+            {
+                await Task.Delay(1000);
+                got.AddRange(await tap.TakeAsync());
+            }
+            await tap.StopAsync();
+            double rms = got.Count > 0 ? Math.Sqrt(got.Sum(v => (double)v * v) / got.Count) : 0;
+            var secs = got.Count / (double)tap.SampleRate;
+            Check("Nghe được tiếng video (kể cả khi video tắt tiếng)", secs >= 2 && rms > 1e-4, $"{secs:0.0} giây, mức {rms:0.0000}");
+        }
+        await Shot("11-nut-tong");
+    }
+
     async Task TestSettings()
     {
         var sw = new SettingsWindow { Owner = w };
@@ -408,7 +500,10 @@ public sealed class SelfTest(MainWindow w, string outDir)
         sw.Close();
         var r = await UpdateChecker.CheckAsync("");
         Check("Kiểm tra cập nhật khi chưa có máy chủ: báo chưa cấu hình", !r.Configured);
-        Check("Phiên bản app", App.VersionText == "1.0.6", App.VersionText);
+        Check("Phiên bản app", App.VersionText == "1.0.13", App.VersionText);
+        Check("Tự cập nhật mặc định hỏi bản mới trên GitHub", App.Settings.UpdateUrl == AppSettings.DefaultUpdateUrl, App.Settings.UpdateUrl);
+        var gh = await UpdateChecker.CheckAsync(AppSettings.DefaultUpdateUrl);
+        Log($"  (cập nhật từ GitHub) đọc được: {gh.Ok}, bản mới nhất {gh.Latest}, tải: {gh.DownloadUrl} {gh.Error}");
     }
 
     const string YtState = """
