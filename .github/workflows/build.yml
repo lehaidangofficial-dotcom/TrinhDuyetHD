@@ -111,7 +111,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $r = Get-Content selftest\report.txt -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
-          if (-not $r) { $r = '(không có report.txt)' }
+          if (-not $r) { $r = '(không có report.txt)'; $b = Get-Content build.log -Encoding UTF8 -ErrorAction SilentlyContinue | Select-String -Pattern 'error' | Select-Object -First 40; if ($b) { $r += "`n" + ($b -join "`n") } }
           $lines = ($r -split "`n") | Where-Object { $_ -match '^\[LỖI\]|^Kết quả|^== ' }
           $size = if (Test-Path dist\HD-Setup.exe) { (Get-Item dist\HD-Setup.exe).Length } else { 'chưa có' }
           $f = '```'
