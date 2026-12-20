@@ -219,7 +219,11 @@
         const badge = (it.badge || 'Tài trợ').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
         const url = typeof it.url === 'string' && it.url.startsWith('https://') ? it.url : '#';
         const img = typeof it.image === 'string' && it.image.startsWith('https://')
-          ? `<img src="${it.image.replace(/"/g, '&quot;')}" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0;">`
+          ? (() => {
+              const separator = it.image.includes('?') ? '&' : '?';
+              const src = it.image.replace(/"/g, '&quot;') + separator + 't=' + Date.now();
+              return `<img src="${src}" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0;">`;
+            })()
           : '';
         return `<a href="${url}" style="display:flex;align-items:center;justify-content:space-between;gap:12px;text-decoration:none;color:inherit;padding:4px 0;">
           <div style="display:flex;align-items:center;gap:10px;min-width:0;">${img}<div><strong>${title}</strong>${desc ? `<div style="opacity:.75;font-size:12px;margin-top:2px;">${desc}</div>` : ''}</div></div>
