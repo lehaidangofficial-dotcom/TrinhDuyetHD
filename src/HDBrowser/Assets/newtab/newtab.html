@@ -203,5 +203,29 @@
     }
   });
 </script>
+<div id="hd-sponsor-box" style="display:none;max-width:640px;margin:20px auto 0;padding:10px 14px;border-radius:12px;background:rgba(128,128,128,0.12);font-family:system-ui,-apple-system,sans-serif;font-size:13px;"></div>
+<script>
+  (async function () {
+    try {
+      const r = await fetch('https://raw.githubusercontent.com/lehaidangofficial-dotcom/TrinhDuyetHD/main/sponsors.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return;
+      const data = await r.json();
+      if (!data || !data.enabled || !Array.isArray(data.items) || data.items.length === 0) return;
+      const box = document.getElementById('hd-sponsor-box');
+      if (!box) return;
+      box.innerHTML = data.items.map(it => {
+        const title = (it.title || '').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+        const desc = (it.desc || '').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+        const badge = (it.badge || 'Tài trợ').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+        const url = typeof it.url === 'string' && it.url.startsWith('https://') ? it.url : '#';
+        return `<a href="${url}" style="display:flex;align-items:center;justify-content:space-between;gap:12px;text-decoration:none;color:inherit;padding:4px 0;">
+          <div><strong>${title}</strong>${desc ? `<div style="opacity:.75;font-size:12px;margin-top:2px;">${desc}</div>` : ''}</div>
+          <span style="font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(128,128,128,0.2);white-space:nowrap;">${badge}</span>
+        </a>`;
+      }).join('');
+      box.style.display = 'block';
+    } catch (_) {}
+  })();
+</script>
 </body>
 </html>

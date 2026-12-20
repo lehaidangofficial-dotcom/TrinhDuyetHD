@@ -1,0 +1,11 @@
+{
+  "enabled": false,
+  "items": [
+    {
+      "title": "Nhà tài trợ mẫu",
+      "desc": "Mô tả ngắn gọn về sản phẩm hoặc dịch vụ tài trợ",
+      "url": "https://example.com",
+      "badge": "Tài trợ"
+    }
+  ]
+}
