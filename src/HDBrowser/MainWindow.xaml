@@ -3,9 +3,14 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Trình duyệt HD" Width="1280" Height="800" MinWidth="520" MinHeight="360"
         Icon="pack://application:,,,/Assets/hd.ico"
+        WindowStyle="None" ResizeMode="CanResize"
         Background="{DynamicResource ChromeBrush}"
         FontFamily="{StaticResource UiFont}"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="0"
+                      CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition x:Name="TabsRow" Height="Auto"/>
@@ -15,35 +20,47 @@
             <RowDefinition x:Name="StatusRow" Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Dải tab -->
-        <Grid Grid.Row="0" Margin="6,6,6,0">
+        <!-- Dải tab + thanh tiêu đề gộp làm một (như Chrome) -->
+        <Grid x:Name="TitleBar" Grid.Row="0" Height="38" Background="{DynamicResource ChromeBrush}"
+              MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <Border x:Name="IncognitoBadge" Visibility="Collapsed" CornerRadius="8" Padding="10,0" Margin="0,0,6,4"
+            <Border x:Name="IncognitoBadge" Visibility="Collapsed" CornerRadius="7" Padding="9,0" Margin="8,4,4,4"
                     Background="#FF4B2C83" VerticalAlignment="Stretch">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="&#xE727;" FontFamily="{StaticResource IconFont}" Foreground="White" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <TextBlock Text="Ẩn danh" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </StackPanel>
             </Border>
-            <DockPanel Grid.Column="1" LastChildFill="False">
+            <DockPanel Grid.Column="1" LastChildFill="False" Margin="4,0,0,0">
                 <ScrollViewer x:Name="TabScroll" DockPanel.Dock="Left" HorizontalScrollBarVisibility="Hidden"
                               VerticalScrollBarVisibility="Disabled" PreviewMouseWheel="TabScroll_Wheel">
-                    <StackPanel Orientation="Horizontal">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
                         <StackPanel x:Name="TabStrip" Orientation="Horizontal"/>
                         <!-- Nút tab mới nằm ngay sau tab cuối (như Chrome), cách xa nút × đóng tab. -->
                         <Button x:Name="NewTabButton" Style="{StaticResource IconButton}" Content="&#xE710;"
-                                ToolTip="Tab mới (Ctrl+T)" Click="NewTab_Click" Margin="10,0,0,4" VerticalAlignment="Center"/>
+                                ToolTip="Tab mới (Ctrl+T)" Click="NewTab_Click" Width="30" Height="30"
+                                Margin="6,0,0,4" VerticalAlignment="Bottom"/>
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
+            <!-- Nút điều khiển cửa sổ kiểu Chrome -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
+                <Button x:Name="MinButton" Style="{StaticResource WindowButton}" Content="&#xE921;"
+                        ToolTip="Thu nhỏ" Click="Min_Click"/>
+                <Button x:Name="MaxButton" Style="{StaticResource WindowButton}" Content="&#xE922;"
+                        ToolTip="Phóng to" Click="Max_Click"/>
+                <Button x:Name="CloseWindowButton" Style="{StaticResource CloseWindowButton}" Content="&#xE8BB;"
+                        ToolTip="Đóng" Click="Close_Click"/>
+            </StackPanel>
         </Grid>
 
         <!-- Thanh công cụ -->
         <Border Grid.Row="1" Background="{DynamicResource ToolbarBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="0,0,0,1" Padding="6,5">
+                BorderThickness="0,0,0,1" Padding="6,3">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -58,14 +75,14 @@
                 </StackPanel>
 
                 <Grid Grid.Column="1" Margin="6,0">
-                    <TextBox x:Name="AddressBox" Style="{StaticResource FieldBox}" Height="34" FontSize="14"
+                    <TextBox x:Name="AddressBox" Style="{StaticResource FieldBox}" Height="30" FontSize="13.5"
                              Padding="15,2,6,2" KeyDown="Address_KeyDown" TextChanged="Address_TextChanged" GotKeyboardFocus="Address_GotFocus"
                              PreviewMouseLeftButtonDown="Address_PreviewMouseDown"/>
                     <TextBlock x:Name="AddressIcon" Text="&#xE72E;" FontFamily="{StaticResource IconFont}" FontSize="13"
                                Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" Margin="13,0,0,0"
                                HorizontalAlignment="Left" IsHitTestVisible="False"/>
                     <TextBlock x:Name="AddressHint" Text="Tìm trên Google hoặc nhập địa chỉ web" IsHitTestVisible="False"
-                               Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" Margin="35,0,0,0" FontSize="14"/>
+                               Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" Margin="35,0,0,0" FontSize="13.5"/>
                 </Grid>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal">

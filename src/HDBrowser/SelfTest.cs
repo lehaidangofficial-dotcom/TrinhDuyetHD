@@ -448,6 +448,11 @@ public sealed class SelfTest(MainWindow w, string outDir)
         Check("Tiêu đề \"Tông Nam La Thứ\": tông nam Am", k2.KeyMale == "Am", k2.KeyMale);
         var n3 = YouTubeTitle.ExtractSong(YouTubeTitle.FromPageTitle("(3) Lạc Trôi - Sơn Tùng M-TP | Official MV - YouTube"));
         Check("Tách tên bài và ca sĩ", n3.Title == "Lạc Trôi" && n3.Artist == "Sơn Tùng M-TP", $"{n3.Title} / {n3.Artist}");
+        var s4 = YouTubeTitle.ExtractSongs("MỸ TÂM - HẸN ƯỚC TỪ HƯ VÔ (LIVE) | MY SOUL 1981");
+        Check("Tiêu đề \"Ca sĩ - Bài (Live)\": thử được tên bài", s4.Any(x => x.Title == "HẸN ƯỚC TỪ HƯ VÔ" && x.Artist == "MỸ TÂM"),
+            string.Join(" | ", s4.Select(x => x.Title + " / " + x.Artist)));
+        Check("Không nhận bài khác tên khi kho khớp mờ",
+            !TongApi.TitleMatches("Bạc Phận", "Bạc Phan - Muou - Hát Nối") && TongApi.TitleMatches("Hẹn Ước Từ Hư Vô", "Hẹn Ước Từ Hư Vô (Live)"));
         Check("Không có tông trên tiêu đề thì để trống", YouTubeTitle.ExtractKeys("Lạc Trôi - Sơn Tùng M-TP").Empty);
 
         // 2) Dò tông từ âm thanh (đúng thuật toán C++ của Hồng Đăng Studio).
@@ -500,7 +505,7 @@ public sealed class SelfTest(MainWindow w, string outDir)
         sw.Close();
         var r = await UpdateChecker.CheckAsync("");
         Check("Kiểm tra cập nhật khi chưa có máy chủ: báo chưa cấu hình", !r.Configured);
-        Check("Phiên bản app", App.VersionText == "1.0.13", App.VersionText);
+        Check("Phiên bản app", App.VersionText == "1.0.15", App.VersionText);
         Check("Tự cập nhật mặc định hỏi bản mới trên GitHub", App.Settings.UpdateUrl == AppSettings.DefaultUpdateUrl, App.Settings.UpdateUrl);
         var gh = await UpdateChecker.CheckAsync(AppSettings.DefaultUpdateUrl);
         Log($"  (cập nhật từ GitHub) đọc được: {gh.Ok}, bản mới nhất {gh.Latest}, tải: {gh.DownloadUrl} {gh.Error}");

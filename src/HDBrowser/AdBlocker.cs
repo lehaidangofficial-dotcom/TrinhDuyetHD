@@ -22,8 +22,8 @@ public sealed class AdBlocker
 
     static readonly TimeSpan RefreshEvery = TimeSpan.FromDays(7);
     const int MaxListBytes = 25 * 1024 * 1024; // 25 MB tối đa cho mỗi danh sách chặn
-    const int MaxGlobalCosmetic = 1800;
-    const int MaxSiteCosmeticPerPage = 400;
+    const int MaxGlobalCosmetic = 900;
+    const int MaxSiteCosmeticPerPage = 300;
     const int MaxSelectorLen = 220;
 
     /// <summary>Các selector quảng cáo / banner nổi / catfish phổ biến (kể cả khi chưa kịp tải danh sách).</summary>

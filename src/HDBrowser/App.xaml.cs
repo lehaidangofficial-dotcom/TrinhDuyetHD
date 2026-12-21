@@ -54,7 +54,13 @@ public partial class App : Application
         {
             Language = "vi",
             AreBrowserExtensionsEnabled = enableExtensions,
-            AdditionalBrowserArguments = "--enable-quic --enable-gpu-rasterization --enable-zero-copy --ignore-gpu-blocklist --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-background-networking",
+            AdditionalBrowserArguments =
+                "--enable-quic --enable-gpu-rasterization --enable-zero-copy --ignore-gpu-blocklist " +
+                // Cho phép video tự phát khi mở tab mới (kể cả khi đã lọc quảng cáo, không còn quảng cáo mở màn).
+                "--autoplay-policy=no-user-gesture-required " +
+                // Đừng giữ trang cũ trong bộ nhớ đệm tiến/lùi; giới hạn heap JS và cache đĩa để đỡ RAM.
+                "--disable-features=BackForwardCache --js-flags=--max-old-space-size=384 --disk-cache-size=134217728 " +
+                "--force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-background-networking",
         };
         return CoreWebView2Environment.CreateAsync(null, userDataFolder, options);
     }

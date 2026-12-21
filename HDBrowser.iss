@@ -1,5 +1,5 @@
 #define MyAppName "Trinh duyet HD"
-#define MyAppVersion "1.0.13"
+#define MyAppVersion "1.0.15"
 #define MyAppPublisher "HD"
 #define MyAppExeName "HDBrowser.exe"
 
@@ -34,4 +34,5 @@ Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+; Luôn mở lại HD sau khi cài, kể cả cài im lặng khi tự cập nhật.
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait

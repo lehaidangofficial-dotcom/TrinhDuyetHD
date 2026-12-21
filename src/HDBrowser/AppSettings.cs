@@ -31,6 +31,9 @@ public sealed class AppSettings
     public bool VerticalTabs { get; set; }
     public List<string> SavedSessionUrls { get; set; } = [];
 
+    /// <summary>Âm lượng mặc định (0..1) cho tab mới và các lần mở lại; nhớ sau khi tắt trình duyệt.</summary>
+    public double DefaultVolume { get; set; } = 1.0;
+
     /// <summary>Nơi app hỏi bản mới: file update.json đi kèm bản phát hành mới nhất trên GitHub.</summary>
     public const string DefaultUpdateUrl = "https://github.com/lehaidangofficial-dotcom/TrinhDuyetHD/releases/latest/download/update.json";
 
@@ -64,6 +67,7 @@ public sealed class AppSettings
                 loaded.AiPanelWidth = double.IsFinite(loaded.AiPanelWidth) ? Math.Clamp(loaded.AiPanelWidth, 300, 900) : 420;
                 loaded.WindowWidth = double.IsFinite(loaded.WindowWidth) ? Math.Clamp(loaded.WindowWidth, 400, 7680) : 1280;
                 loaded.WindowHeight = double.IsFinite(loaded.WindowHeight) ? Math.Clamp(loaded.WindowHeight, 300, 4320) : 800;
+                loaded.DefaultVolume = double.IsFinite(loaded.DefaultVolume) ? Math.Clamp(loaded.DefaultVolume, 0, 1) : 1;
                 if (!UpdateChecker.IsHttpsUrl(loaded.UpdateUrl))
                     loaded.UpdateUrl = DefaultUpdateUrl; // bản cũ để trống: tự hỏi bản mới trên GitHub
                 return loaded;

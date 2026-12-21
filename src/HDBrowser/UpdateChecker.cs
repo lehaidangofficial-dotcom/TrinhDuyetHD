@@ -71,18 +71,47 @@ public static class UpdateChecker
 
     static int _updating;
 
-    /// <summary>Lúc mở app: mỗi ngày kiểm tra một lần; có bản mới thì tải và cập nhật im lặng luôn 1 lần.</summary>
+    /// <summary>
+    /// Tự kiểm tra bản mới khi mở app (6 giờ/lần); có bản mới thì tải và cài im lặng rồi tự mở lại.
+    /// Kiểm tra lỗi (mất mạng...) thì thử lại sau 30 phút, không bỏ qua cả ngày.
+    /// </summary>
     public static async Task AutoCheckAsync(Window owner)
     {
         var s = App.Settings;
-        if (string.IsNullOrWhiteSpace(s.UpdateUrl) || DateTime.Now - s.LastUpdateCheck < TimeSpan.FromDays(1))
+        if (string.IsNullOrWhiteSpace(s.UpdateUrl))
             return;
-        await Task.Delay(TimeSpan.FromSeconds(20));
-        var r = await CheckAsync(s.UpdateUrl);
-        s.LastUpdateCheck = DateTime.Now;
-        s.Save();
-        if (r.HasUpdate && IsHttpsUrl(r.DownloadUrl))
-            await DownloadAndSilentUpdateAsync(r, silent: true, owner: owner);
+        await Task.Delay(TimeSpan.FromSeconds(8));
+        while (true)
+        {
+            var since = s.LastUpdateCheck == default ? TimeSpan.MaxValue : DateTime.Now - s.LastUpdateCheck;
+            if (since >= TimeSpan.FromHours(6))
+            {
+                var r = await CheckAsync(s.UpdateUrl);
+                if (r.Ok)
+                {
+                    s.LastUpdateCheck = DateTime.Now;
+                    s.Save();
+                    if (r.HasUpdate && IsHttpsUrl(r.DownloadUrl))
+                    {
+                        await DownloadAndSilentUpdateAsync(r, silent: true, owner: owner);
+                        if (Volatile.Read(ref _updating) == 0)
+                        {
+                            await Task.Delay(TimeSpan.FromMinutes(30));
+                            continue;
+                        }
+                        return; // đang khởi chạy bộ cài và thoát app
+                    }
+                    await Task.Delay(TimeSpan.FromHours(6));
+                    continue;
+                }
+                await Task.Delay(TimeSpan.FromMinutes(30));
+                continue;
+            }
+            var wait = TimeSpan.FromHours(6) - since;
+            if (wait < TimeSpan.FromMinutes(1))
+                wait = TimeSpan.FromMinutes(1);
+            await Task.Delay(wait);
+        }
     }
 
     public static async Task CheckInteractiveAsync(Window owner, string? overrideUrl = null)
@@ -127,17 +156,27 @@ public static class UpdateChecker
 
             using var dlHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
             dlHttp.DefaultRequestHeaders.UserAgent.ParseAdd($"HDBrowser/{App.VersionText}");
+            long total = 0;
             using (var resp = await dlHttp.GetAsync(r.DownloadUrl, HttpCompletionOption.ResponseHeadersRead))
             {
                 resp.EnsureSuccessStatusCode();
                 await using var src = await resp.Content.ReadAsStreamAsync();
                 await using var dst = new FileStream(tempFile, FileMode.Create, FileAccess.Write, FileShare.None);
-                await src.CopyToAsync(dst);
+                var buf = new byte[81920];
+                int read;
+                while ((read = await src.ReadAsync(buf)) > 0)
+                {
+                    await dst.WriteAsync(buf.AsMemory(0, read));
+                    total += read;
+                }
             }
+            if (total < 1024 * 1024)
+                throw new InvalidDataException("File cập nhật tải về quá nhỏ hoặc chưa tải xong.");
 
+            // Bộ cài tự đóng HD đang chạy, cài im lặng rồi mở lại HD (mục [Run] trong HDBrowser.iss).
             Process.Start(new ProcessStartInfo(tempFile)
             {
-                Arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-",
+                Arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS",
                 UseShellExecute = true
             });
 

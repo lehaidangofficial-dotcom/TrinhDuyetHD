@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://raw.githubusercontent.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; frame-src https://hd.local; form-action https://www.google.com; object-src 'none'; base-uri 'none';">
+<title>Tab mới</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg1: #0e1220; --bg2: #151a2e; --text: #e9ecf4; --sub: #9aa1b5; --field: #1d2235;
+    --field-border: #2e3450; --tile: #1a1f31; --tile-hover: #242a42; --accent: #3fa9ff;
+  }
+  body.light {
+    --bg1: #eef1f8; --bg2: #ffffff; --text: #1b1e27; --sub: #5e6576; --field: #ffffff;
+    --field-border: #d3d8e3; --tile: #ffffff; --tile-hover: #eef2fb; --accent: #1a73e8;
+  }
+  body.incognito { --bg1: #1b1430; --bg2: #2a1f45; --field: #2a2242; --tile: #261d3d; --tile-hover: #33284f; --accent: #a98bff; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    color: var(--text);
+    background: radial-gradient(1200px 700px at 50% -10%, var(--bg2), var(--bg1));
+    display: flex; flex-direction: column; align-items: center;
+  }
+  main { width: min(760px, 92vw); margin-top: 13vh; display: flex; flex-direction: column; align-items: center; }
+  .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
+  .brand img { width: 64px; height: 64px; filter: drop-shadow(0 6px 18px rgba(63,169,255,.35)); }
+  .brand h1 { font-size: 30px; font-weight: 600; margin: 0; letter-spacing: .2px; }
+  .brand p { margin: 2px 0 0; color: var(--sub); font-size: 14px; }
+  form { width: 100%; position: relative; }
+  input[type=search] {
+    width: 100%; height: 54px; border-radius: 27px; border: 1px solid var(--field-border);
+    background: var(--field); color: var(--text); font-size: 17px; padding: 0 22px 0 54px; outline: none;
+    box-shadow: 0 8px 30px rgba(0,0,0,.18); font-family: inherit;
+  }
+  input[type=search]:focus { border-color: var(--accent); }
+  form svg { position: absolute; left: 20px; top: 17px; width: 20px; height: 20px; fill: var(--sub); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; width: 100%; margin-top: 34px; }
+  .tile {
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 8px 12px;
+    border-radius: 14px; background: var(--tile); color: var(--text); text-decoration: none; font-size: 13px;
+    border: 1px solid transparent; transition: background .15s, transform .15s;
+  }
+  .tile:hover { background: var(--tile-hover); transform: translateY(-2px); }
+  .tile .ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: rgba(127,127,127,.12); }
+  .tile .ic img { width: 26px; height: 26px; }
+  .tile span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile .x {
+    position: absolute; top: 4px; right: 6px; border: 0; background: none; color: var(--sub); cursor: pointer;
+    font-size: 15px; display: none; line-height: 1;
+  }
+  .tile:hover .x { display: block; }
+  .tile.add { cursor: pointer; color: var(--sub); border: 1px dashed var(--field-border); background: transparent; }
+  dialog { border: 1px solid var(--field-border); border-radius: 14px; background: var(--bg2); color: var(--text); padding: 20px; width: 340px; }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog input { width: 100%; height: 36px; margin: 6px 0 12px; border-radius: 8px; border: 1px solid var(--field-border); background: var(--field); color: var(--text); padding: 0 10px; font-family: inherit; }
+  dialog .row { display: flex; gap: 8px; justify-content: flex-end; }
+  dialog button { border-radius: 8px; border: 1px solid var(--field-border); background: var(--field); color: var(--text); padding: 7px 16px; cursor: pointer; font-family: inherit; }
+  dialog button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .note { margin-top: 26px; color: var(--sub); font-size: 13px; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">
+    <img src="logo.png" alt="">
+    <div>
+      <h1 id="greet">Chào anh</h1>
+      <p id="sub">Trình duyệt HD</p>
+    </div>
+  </div>
+  <form id="f" action="https://www.google.com/search" method="get" target="_top">
+    <svg viewBox="0 0 24 24"><path d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.42 1.4-5.39-5.38A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>
+    <input id="q" type="search" name="q" placeholder="Tìm trên Google hoặc nhập địa chỉ" autocomplete="off" autofocus>
+  </form>
+  <div class="tiles" id="tiles"></div>
+  <div class="note" id="note"></div>
+</main>
+<dialog id="dlg">
+  <form method="dialog" id="addForm">
+    <div><b>Thêm lối tắt</b></div>
+    <label>Tên<input id="addName" required></label>
+    <label>Địa chỉ<input id="addUrl" required placeholder="vd: vnexpress.net"></label>
+    <div class="row"><button value="cancel" formnovalidate>Huỷ</button><button class="primary" value="ok">Thêm</button></div>
+  </form>
+</dialog>
+<script>
+  const params = new URLSearchParams(location.search);
+  if (params.get('theme') === 'light') document.body.classList.add('light');
+  const incognito = params.get('incognito') === '1';
+  if (incognito) {
+    document.body.classList.add('incognito');
+    document.getElementById('greet').textContent = 'Cửa sổ ẩn danh';
+    document.getElementById('note').textContent =
+      'Lịch sử, cookie và dữ liệu trang của cửa sổ này bị xoá khi anh đóng nó. File đã tải về vẫn được giữ.';
+  } else {
+    const h = new Date().getHours();
+    document.getElementById('greet').textContent =
+      h < 11 ? 'Chào buổi sáng' : h < 14 ? 'Chào buổi trưa' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
+  }
+  const d = new Date();
+  document.getElementById('sub').textContent =
+    ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'][d.getDay()] +
+    `, ${d.getDate()} tháng ${d.getMonth() + 1}`;
+
+  const defaults = [
+    ['Google', 'https://www.google.com'], ['YouTube', 'https://www.youtube.com'],
+    ['Facebook', 'https://www.facebook.com'], ['Gmail', 'https://mail.google.com'],
+    ['VnExpress', 'https://vnexpress.net'], ['Zalo', 'https://chat.zalo.me'],
+    ['ChatGPT', 'https://chatgpt.com'], ['Wikipedia', 'https://vi.wikipedia.org'],
+  ];
+  const KEY = 'hd.shortcuts';
+  function sanitizeUrl(raw) {
+    if (typeof raw !== 'string') return null;
+    const t = raw.trim();
+    if (!t) return null;
+    try {
+      const u = new URL(t);
+      return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : null;
+    } catch { return null; }
+  }
+  function sanitizeList(arr) {
+    if (!Array.isArray(arr)) return null;
+    const out = [];
+    for (const item of arr) {
+      if (!Array.isArray(item) || item.length < 2) continue;
+      const name = String(item[0] ?? '').trim().slice(0, 60);
+      const url = sanitizeUrl(String(item[1] ?? ''));
+      if (name && url) out.push([name, url]);
+      if (out.length >= 16) break;
+    }
+    return out;
+  }
+  let list;
+  try { list = sanitizeList(JSON.parse(localStorage.getItem(KEY))) || defaults; } catch { list = defaults; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {} };
+
+  // Chuyển lối tắt đã lưu ở địa chỉ cũ (hd.local) sang địa chỉ mới, một lần.
+  if (location.hostname !== 'hd.local' && !localStorage.getItem('hd.migrated')) {
+    addEventListener('message', e => {
+      if (e.origin !== 'https://hd.local' || !e.data || !('hdShortcuts' in e.data)) return;
+      try { localStorage.setItem('hd.migrated', '1'); } catch {}
+      if (e.data.hdShortcuts && !localStorage.getItem(KEY)) {
+        try {
+          const clean = sanitizeList(JSON.parse(e.data.hdShortcuts));
+          if (clean && clean.length > 0) { list = clean; save(); render(); }
+        } catch {}
+      }
+    });
+    addEventListener('load', () => setTimeout(() => {
+      const f = document.createElement('iframe');
+      f.src = 'https://hd.local/migrate.html'; f.style.display = 'none';
+      document.body.appendChild(f);
+    }, 500), { once: true });
+  }
+
+  function render() {
+    const box = document.getElementById('tiles');
+    box.innerHTML = '';
+    list.forEach(([name, url], i) => {
+      const a = document.createElement('a');
+      a.className = 'tile'; a.href = url; a.target = '_top';
+      let host = url; try { host = new URL(url).hostname; } catch {}
+      a.innerHTML = `<div class="ic"><img alt=""></div><span></span><button class="x" title="Xoá">×</button>`;
+      // Biểu tượng tải sau khi trang đã xong, để tab mới hiện ngay không chờ mạng.
+      const icon = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`;
+      const img = a.querySelector('img');
+      if (document.readyState === 'complete') img.src = icon; else addEventListener('load', () => { img.src = icon; }, { once: true });
+      a.querySelector('span').textContent = name;
+      a.querySelector('.x').onclick = e => { e.preventDefault(); e.stopPropagation(); list.splice(i, 1); save(); render(); };
+      box.appendChild(a);
+    });
+    if (list.length < 16) {
+      const add = document.createElement('div');
+      add.className = 'tile add';
+      add.innerHTML = '<div class="ic" style="font-size:24px">+</div><span>Thêm lối tắt</span>';
+      add.onclick = () => document.getElementById('dlg').showModal();
+      box.appendChild(add);
+    }
+  }
+  document.getElementById('dlg').addEventListener('close', e => {
+    const dlg = e.target;
+    if (dlg.returnValue !== 'ok') return;
+    const name = document.getElementById('addName').value.trim().slice(0, 60);
+    let url = document.getElementById('addUrl').value.trim();
+    if (!name || !url) return;
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url)) url = 'https://' + url;
+    const safe = sanitizeUrl(url);
+    if (!safe) return;
+    list.push([name, safe]); save(); render();
+    document.getElementById('addForm').reset();
+  });
+  render();
+
+  // Ô tìm kiếm: gõ địa chỉ thì mở thẳng trang, còn lại tìm trên Google.
+  document.getElementById('f').addEventListener('submit', e => {
+    const v = document.getElementById('q').value.trim();
+    if (!v) { e.preventDefault(); return; }
+    if (!/\s/.test(v) && /^[\w-]+(\.[\w-]+)+(:\d+)?(\/.*)?$/.test(v)) {
+      e.preventDefault();
+      top.location.href = 'https://' + v;
+    }
+  });
+</script>
+<div id="hd-sponsor-box" style="display:none;max-width:640px;margin:20px auto 0;padding:10px 14px;border-radius:12px;background:rgba(128,128,128,0.12);font-family:system-ui,-apple-system,sans-serif;font-size:13px;"></div>
+<script>
+  (async function () {
+    try {
+      const r = await fetch('https://raw.githubusercontent.com/lehaidangofficial-dotcom/TrinhDuyetHD/main/sponsors.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return;
+      const data = await r.json();
+      if (!data || !data.enabled || !Array.isArray(data.items) || data.items.length === 0) return;
+      const box = document.getElementById('hd-sponsor-box');
+      if (!box) return;
+      box.innerHTML = data.items.map(it => {
+        const title = (it.title || '').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+        const desc = (it.desc || '').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+        const badge = (it.badge || 'Tài trợ').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+        const url = typeof it.url === 'string' && it.url.startsWith('https://') ? it.url : '#';
+        const img = typeof it.image === 'string' && it.image.startsWith('https://')
+          ? (() => {
+              const separator = it.image.includes('?') ? '&' : '?';
+              const src = it.image.replace(/"/g, '&quot;') + separator + 't=' + Date.now();
+              return `<img src="${src}" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0;">`;
+            })()
+          : '';
+        return `<a href="${url}" style="display:flex;align-items:center;justify-content:space-between;gap:12px;text-decoration:none;color:inherit;padding:4px 0;">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">${img}<div><strong>${title}</strong>${desc ? `<div style="opacity:.75;font-size:12px;margin-top:2px;">${desc}</div>` : ''}</div></div>
+          <span style="font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(128,128,128,0.2);white-space:nowrap;">${badge}</span>
+        </a>`;
+      }).join('');
+      box.style.display = 'block';
+    } catch (_) {}
+  })();
+</script>
+</body>
+</html>

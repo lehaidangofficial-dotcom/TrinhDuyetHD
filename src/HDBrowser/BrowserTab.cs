@@ -34,7 +34,7 @@ public sealed class BrowserTab
     public bool PlayingAudio { get; private set; }
     public bool IsMuted { get; private set; }
     /// <summary>Âm lượng riêng của tab (0..1), áp cho mọi thẻ video/audio của trang.</summary>
-    public double Volume { get; private set; } = 1.0;
+    public double Volume { get; private set; } = Math.Clamp(App.Settings.DefaultVolume, 0, 1);
     /// <summary>Số MB ước tính tiết kiệm được khi tab ngủ.</summary>
     public double SavedMb { get; private set; }
     public int BlockedCount { get; private set; }
@@ -46,12 +46,28 @@ public sealed class BrowserTab
     public BrowserTab(MainWindow owner) => _owner = owner;
 
     /// <summary>Tab mở lại từ phiên trước: chỉ giữ địa chỉ và tiêu đề, bấm vào mới tải.</summary>
-    public void InitLazy(string url, string title)
+    public void InitLazy(string url, string title, double volume = -1, bool muted = false)
     {
         Url = url;
         Title = !string.IsNullOrWhiteSpace(title) ? title : url == "" ? "Tab mới" : url;
+        Volume = double.IsFinite(volume) && volume >= 0 ? Math.Clamp(volume, 0, 1) : Math.Clamp(App.Settings.DefaultVolume, 0, 1);
+        IsMuted = muted;
         IsDiscarded = true;
         IsSleeping = true;
+    }
+
+    /// <summary>Khôi phục âm lượng/tắt tiếng của tab từ phiên trước (không ghi đè cài đặt).</summary>
+    public async Task RestoreVolumeAsync(double volume, bool muted)
+    {
+        Volume = double.IsFinite(volume) && volume >= 0 ? Math.Clamp(volume, 0, 1) : Math.Clamp(App.Settings.DefaultVolume, 0, 1);
+        IsMuted = muted;
+        if (Core != null)
+        {
+            try { Core.IsMuted = muted; } catch { }
+        }
+        if (Volume < 0.999)
+            await ApplyVolumeAsync();
+        Raise();
     }
 
     public bool IsNewTabPage => Url.StartsWith(App.NewTabUrl, StringComparison.OrdinalIgnoreCase);
@@ -71,6 +87,11 @@ public sealed class BrowserTab
         var core = wv.CoreWebView2;
         Configure(core);
         StartupTrace.Mark("cấu hình tab xong");
+        // Gắn xong toàn bộ mã chạy đầu trang rồi mới điều hướng, tránh tải trang khi mã chưa kịp gắn.
+        await InstallScriptsAsync(core);
+        StartupTrace.Mark("gắn mã trang xong");
+        if (!IsActive)
+            SetMemoryLow(true);
         if (opener != null)
         {
             // Trang mở cửa sổ mới (đăng nhập, window.open): giữ liên kết với trang mở nó.
@@ -79,6 +100,18 @@ public sealed class BrowserTab
         }
         else
             Navigate(string.IsNullOrWhiteSpace(url) ? "" : url!);
+    }
+
+    async Task InstallScriptsAsync(CoreWebView2 core)
+    {
+        try { await core.AddScriptToExecuteOnDocumentCreatedAsync(VolumeScript); } catch { }
+        await ApplyYouTubeScriptToCoreAsync(core);
+        if (App.Settings.AntiFingerprintEnabled)
+        {
+            try { await core.AddScriptToExecuteOnDocumentCreatedAsync(SecurityShield.AntiFingerprintScript); } catch { }
+        }
+        try { await core.AddScriptToExecuteOnDocumentCreatedAsync(SecurityShield.MouseGesturesScript); } catch { }
+        DownloadService.Attach(core, _owner.IsIncognito);
     }
 
     void Configure(CoreWebView2 core)
@@ -121,14 +154,24 @@ public sealed class BrowserTab
             IsLoading = true;
             Raise();
         };
-        core.DOMContentLoaded += async (_, _) => await ApplyCosmeticCssAsync(core);
+        core.DOMContentLoaded += async (_, _) =>
+        {
+            if (App.Settings.AdBlockEnabled)
+                await ApplyCosmeticCssAsync(core);
+            if (Volume < 0.999)
+                await ApplyVolumeAsync();
+        };
         core.NavigationCompleted += (_, _) =>
         {
             StartupTrace.Mark("tải xong " + core.Source);
             _pendingTopUrl = null;
             IsLoading = false;
             Raise();
-            if (Math.Abs(Volume - 1) > 0.001)
+            if (IsMuted && !core.IsMuted)
+            {
+                try { core.IsMuted = true; } catch { }
+            }
+            if (Volume < 0.999)
                 _ = ApplyVolumeAsync();
             if (App.Settings.AdBlockEnabled)
                 _ = ApplyCosmeticCssAsync(core);
@@ -184,6 +227,12 @@ public sealed class BrowserTab
                 var root = doc.RootElement;
                 if (root.ValueKind != System.Text.Json.JsonValueKind.Object)
                     return;
+                if (root.TryGetProperty("__hdVolume", out var hdVol) && hdVol.ValueKind == System.Text.Json.JsonValueKind.Number)
+                {
+                    if (hdVol.TryGetDouble(out var pageVol))
+                        OnPageVolumeChanged(pageVol);
+                    return;
+                }
                 if (root.TryGetProperty("__hdClick", out System.Text.Json.JsonElement _))
                 {
                     var inter = root.TryGetProperty("inter", out var it) && it.ValueKind == System.Text.Json.JsonValueKind.True;
@@ -265,10 +314,12 @@ public sealed class BrowserTab
             }
         };
 
-        // Âm lượng riêng từng tab: áp cho mọi thẻ video/audio, kể cả thẻ tạo sau.
-        _ = core.AddScriptToExecuteOnDocumentCreatedAsync(VolumeScript);
-        _ = ApplyYouTubeScriptAsync();
-        DownloadService.Attach(core, _owner.IsIncognito);
+        // Âm lượng riêng từng tab: áp cho mọi thẻ video/audio, kể cả thẻ tạo sau;
+        // đổi âm lượng trên trang (vd. nút âm lượng YouTube) cũng được đồng bộ ngược về tab.
+        if (IsMuted)
+        {
+            try { core.IsMuted = true; } catch { }
+        }
     }
 
     DateTime _lastPopupAt = DateTime.MinValue;
@@ -321,7 +372,8 @@ public sealed class BrowserTab
             return false;
         var crossSite = !Uri.TryCreate(current, UriKind.Absolute, out var cur) || !AdBlocker.SameSite(cur.IdnHost, target.IdnHost);
         // Chuyển hướng (do script hoặc máy chủ) tới tên miền quảng cáo đã biết.
-        if ((!e.IsUserInitiated || e.IsRedirected) && crossSite && AdBlocker.Shared.IsAdUrl(e.Uri))
+        // WebView2 có thể báo IsUserInitiated=true cho cả location.href sau một cú bấm gần đó, nên chặn theo tên miền.
+        if (crossSite && AdBlocker.Shared.IsAdUrl(e.Uri))
             return true;
         // Tab-under: vừa bật tab mới xong thì trang cũ tự nhảy sang trang khác.
         if (crossSite && !e.IsRedirected && (DateTime.UtcNow - _lastPopupAt).TotalSeconds < 2 && !e.Uri.StartsWith("about:"))
@@ -371,11 +423,14 @@ public sealed class BrowserTab
     }
 
     /// <summary>Nạp lại mã chặn quảng cáo YouTube theo cài đặt hiện tại (áp dụng từ lần tải trang sau).</summary>
-    public async Task ApplyYouTubeScriptAsync()
+    public Task ApplyYouTubeScriptAsync()
     {
         var core = Core;
-        if (core == null)
-            return;
+        return core == null ? Task.CompletedTask : ApplyYouTubeScriptToCoreAsync(core);
+    }
+
+    async Task ApplyYouTubeScriptToCoreAsync(CoreWebView2 core)
+    {
         try
         {
             if (_ytScriptId != null)
@@ -384,9 +439,6 @@ public sealed class BrowserTab
                 core.RemoveScriptToExecuteOnDocumentCreated(_popupScriptId);
             _ytScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(YouTubeAdBlock.Script(App.Settings.AdBlockEnabled));
             _popupScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(PopupBlock.Script(App.Settings.AdBlockEnabled));
-            if (App.Settings.AntiFingerprintEnabled)
-                await core.AddScriptToExecuteOnDocumentCreatedAsync(SecurityShield.AntiFingerprintScript);
-            await core.AddScriptToExecuteOnDocumentCreatedAsync(SecurityShield.MouseGesturesScript);
         }
         catch { }
     }
@@ -403,13 +455,68 @@ public sealed class BrowserTab
     const string VolumeScript = """
         (() => {
           if (window.__hdVolInit) return; window.__hdVolInit = 1;
-          if (typeof window.__hdVol !== 'number') window.__hdVol = 1;
-          const apply = m => { try { m.volume = window.__hdVol; } catch (e) {} };
+          // null = chưa đặt: để trang tự dùng âm lượng riêng của nó (vd. YouTube nhớ mức nhỏ).
+          window.__hdVol = null;
+          let ignoreUntil = 0;
+          const post = v => { try { window.chrome?.webview?.postMessage(JSON.stringify({ __hdVolume: v })); } catch (e) {} };
+          const apply = m => {
+            if (!(m instanceof HTMLMediaElement) || typeof window.__hdVol !== 'number') return;
+            try {
+              if (Math.abs(m.volume - window.__hdVol) > 0.005) {
+                ignoreUntil = Date.now() + 300;
+                m.volume = window.__hdVol;
+              }
+            } catch (e) {}
+          };
+          const hook = m => {
+            if (!(m instanceof HTMLMediaElement) || m.__hdHooked) return;
+            m.__hdHooked = 1;
+            apply(m);
+            m.addEventListener('play', () => {
+              ignoreUntil = Date.now() + 1200;
+              if (typeof window.__hdVol === 'number') apply(m);
+              else setTimeout(() => {
+                if (typeof window.__hdVol !== 'number' && !m.paused) post(Math.max(0, Math.min(1, m.volume)));
+              }, 1400);
+            });
+            m.addEventListener('loadedmetadata', () => apply(m));
+          };
           for (const ev of ['play', 'loadedmetadata'])
-            document.addEventListener(ev, e => { if (e.target instanceof HTMLMediaElement) apply(e.target); }, true);
-          window.__hdSetVol = v => { window.__hdVol = v; document.querySelectorAll('video,audio').forEach(apply); return v; };
+            document.addEventListener(ev, e => { if (e.target instanceof HTMLMediaElement) { hook(e.target); apply(e.target); } }, true);
+          // Người dùng kéo âm lượng trên trang (YouTube, trình phát khác): đồng bộ về tab.
+          document.addEventListener('volumechange', e => {
+            const m = e.target;
+            if (!(m instanceof HTMLMediaElement)) return;
+            if (Date.now() < ignoreUntil || m.paused) return;
+            const v = Math.max(0, Math.min(1, m.volume));
+            if (typeof window.__hdVol === 'number' && Math.abs(v - window.__hdVol) < 0.005) return;
+            window.__hdVol = v;
+            post(v);
+          }, true);
+          const scan = () => { if (document.body) document.querySelectorAll('video,audio').forEach(hook); };
+          window.addEventListener('DOMContentLoaded', scan);
+          window.__hdSetVol = v => {
+            window.__hdVol = v;
+            ignoreUntil = Date.now() + 300;
+            document.querySelectorAll('video,audio').forEach(m => { hook(m); apply(m); });
+            return v;
+          };
         })();
         """;
+
+    void OnPageVolumeChanged(double v)
+    {
+        v = Math.Clamp(double.IsFinite(v) ? v : 1, 0, 1);
+        if (Math.Abs(v - Volume) < 0.005)
+            return;
+        Volume = v;
+        if (!_owner.IsIncognito)
+        {
+            App.Settings.DefaultVolume = v;
+            App.Settings.Save();
+        }
+        Raise();
+    }
 
     async Task LoadFaviconAsync(CoreWebView2 core)
     {
@@ -504,6 +611,11 @@ public sealed class BrowserTab
     public async Task SetVolumeAsync(double v)
     {
         Volume = Math.Clamp(v, 0, 1);
+        if (!_owner.IsIncognito)
+        {
+            App.Settings.DefaultVolume = Volume;
+            App.Settings.Save();
+        }
         await ApplyVolumeAsync();
         Raise();
     }
@@ -569,6 +681,20 @@ public sealed class BrowserTab
         SavedMb = Math.Max(SavedMb, before - _owner.Memory.TotalMb());
         Raise();
         return true;
+    }
+
+    /// <summary>Tab nền: báo WebView2 dùng chế độ tiết kiệm RAM; tab đang xem thì trả lại bình thường.</summary>
+    public void SetMemoryLow(bool low)
+    {
+        if (Core == null || IsDiscarded)
+            return;
+        try
+        {
+            Core.MemoryUsageTargetLevel = low ? CoreWebView2MemoryUsageTargetLevel.Low : CoreWebView2MemoryUsageTargetLevel.Normal;
+        }
+        catch
+        {
+        }
     }
 
     /// <summary>Tab được chọn lại: đánh thức (hoặc mở lại nếu đã ngủ sâu).</summary>
@@ -661,4 +787,23 @@ public sealed class MemoryMonitor
     [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
     [DllImport("kernel32.dll")] static extern bool K32GetProcessMemoryInfo(IntPtr h, ref PROCESS_MEMORY_COUNTERS c, uint cb);
+}
+
+/// <summary>Trả bộ nhớ làm việc thừa của tiến trình chính về hệ thống khi cửa sổ thu nhỏ / không dùng.</summary>
+public static class WorkingSetTrim
+{
+    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool SetProcessWorkingSetSize(IntPtr hProcess, IntPtr min, IntPtr max);
+
+    public static void Trim()
+    {
+        try
+        {
+            GC.Collect(2, GCCollectionMode.Optimized, blocking: false, compacting: false);
+            SetProcessWorkingSetSize(GetCurrentProcess(), new IntPtr(-1), new IntPtr(-1));
+        }
+        catch
+        {
+        }
+    }
 }

@@ -54,6 +54,28 @@ public static class TongApi
         try { return o?[k] is JsonValue v && v.TryGetValue<double>(out var d) ? d : 0; } catch { return 0; }
     }
 
+    static string FoldTitle(string s)
+    {
+        var sb = new StringBuilder(s.Length);
+        foreach (var c in YouTubeTitle.Fold(s.Normalize(NormalizationForm.FormC)))
+            if (char.IsAsciiLetterOrDigit(c))
+                sb.Append(c);
+        return sb.ToString();
+    }
+
+    /// <summary>Tiêu đề kho trả về có đúng là bài đang hỏi không (tránh kho khớp mờ sang bài khác).</summary>
+    public static bool TitleMatches(string asked, string got)
+    {
+        var a = FoldTitle(asked);
+        var b = FoldTitle(got);
+        if (a.Length == 0 || b.Length == 0)
+            return true;
+        if (a == b)
+            return true;
+        var (sh, lo) = a.Length <= b.Length ? (a, b) : (b, a);
+        return lo.Contains(sh, StringComparison.Ordinal) && sh.Length >= (int)(lo.Length * 0.65);
+    }
+
     public static async Task<Lookup> LookupAsync(string title, string artist, string youtubeUrl, string voice, CancellationToken ct = default)
     {
         var r = new Lookup();
@@ -78,6 +100,17 @@ public static class TongApi
             r.SourceName = Str(o, "sourceName");
             r.Verified = Bool(o, "verified");
             r.Message = Str(o, "message");
+            if (r.Found && title.Length > 0 && !TitleMatches(title, r.Title))
+            {
+                r.Found = false;
+                r.Message = "Kho chỉ có bài gần giống, không phải bài này.";
+            }
+            // Kho có bài chỉ ghi một tông (tông nam hoặc tông nữ) mà không có trường "key" chung.
+            if (r.Found && r.Key.Length == 0)
+                r.Key = voice == "nu" && r.KeyFemale.Length > 0 ? r.KeyFemale
+                    : voice == "nam" && r.KeyMale.Length > 0 ? r.KeyMale
+                    : r.KeyFemale.Length > 0 ? r.KeyFemale
+                    : r.KeyMale;
             if (r.Found && r.Key.Length == 0) r.Found = false;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }

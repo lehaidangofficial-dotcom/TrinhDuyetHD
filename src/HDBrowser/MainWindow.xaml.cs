@@ -24,7 +24,8 @@ public partial class MainWindow : Window
 
     readonly Dictionary<BrowserTab, Border> _headers = [];
     readonly List<string> _closedTabUrls = [];
-    readonly DispatcherTimer _memoryTimer = new() { Interval = TimeSpan.FromSeconds(4) };
+    readonly DispatcherTimer _memoryTimer = new() { Interval = TimeSpan.FromSeconds(10) };
+    int _trimTicks;
     readonly string? _startUrl;
     FileStream? _incognitoLock;
     WebView2? _aiView;
@@ -82,8 +83,21 @@ public partial class MainWindow : Window
         SourceInitialized += (s, _) => OnLoaded(s, new RoutedEventArgs());
         Closing += OnClosing;
         PreviewKeyDown += OnPreviewKeyDown;
-        SourceInitialized += (_, _) => ApplyTitleBarTheme();
-        SleepTimer.Tick += async (_, _) => { SaveSession(); await SleepIdleTabsAsync(); };
+        StateChanged += (_, _) => { UpdateMaxButton(); if (WindowState == WindowState.Minimized) WorkingSetTrim.Trim(); };
+        SourceInitialized += (_, _) => { ApplyTitleBarTheme(); HookWindowMessages(); };
+        UpdateMaxButton();
+        SleepTimer.Tick += async (_, _) =>
+        {
+            SaveSession();
+            await SleepIdleTabsAsync();
+            // Cứ ~5 phút, khi cửa sổ không phải đang dùng: dọn bộ nhớ làm việc thừa của tiến trình chính.
+            if (++_trimTicks >= 10)
+            {
+                _trimTicks = 0;
+                if (!IsActive || WindowState == WindowState.Minimized)
+                    WorkingSetTrim.Trim();
+            }
+        };
         _memoryTimer.Tick += (_, _) => UpdateMemoryText();
         DownloadService.Added += OnDownloadAdded;
     }
@@ -133,12 +147,13 @@ public partial class MainWindow : Window
         var active = Math.Clamp(session.Active, 0, session.Tabs.Count - 1);
         // Tab đang xem tải trước tiên, các tab khác chỉ tạo tiêu đề.
         var first = await NewTabAsync(session.Tabs[active].Url);
+        await first.RestoreVolumeAsync(session.Tabs[active].Volume, session.Tabs[active].Muted);
         for (var i = 0; i < session.Tabs.Count; i++)
         {
             if (i == active)
                 continue;
             var tab = new BrowserTab(this);
-            tab.InitLazy(session.Tabs[i].Url, session.Tabs[i].Title);
+            tab.InitLazy(session.Tabs[i].Url, session.Tabs[i].Title, session.Tabs[i].Volume, session.Tabs[i].Muted);
             var index = i < active ? Tabs.IndexOf(first) : Tabs.Count;
             Tabs.Insert(index, tab);
             tab.Changed += OnTabChanged;
@@ -158,7 +173,13 @@ public partial class MainWindow : Window
             return;
         var s = new Session { Active = Math.Max(0, Active != null ? Tabs.IndexOf(Active) : 0) };
         foreach (var t in Tabs)
-            s.Tabs.Add(new SessionTab { Url = t.IsNewTabPage ? "" : t.Url, Title = t.IsNewTabPage ? "" : t.Title });
+            s.Tabs.Add(new SessionTab
+            {
+                Url = t.IsNewTabPage ? "" : t.Url,
+                Title = t.IsNewTabPage ? "" : t.Title,
+                Volume = t.Volume,
+                Muted = t.IsMuted,
+            });
         s.Save();
     }
 
@@ -231,6 +252,8 @@ public partial class MainWindow : Window
         await tab.InitializeAsync(env, url, opener);
         if (activate)
             await ActivateAsync(tab);
+        else
+            tab.SetMemoryLow(true);
         UpdateHeader(tab);
         LayoutTabs();
         return tab;
@@ -252,6 +275,7 @@ public partial class MainWindow : Window
     {
         tab.IsActive = false;
         tab.LastActive = DateTime.Now;
+        tab.SetMemoryLow(true);
         if (tab.WebView != null)
             tab.WebView.Visibility = Visibility.Hidden;
         UpdateHeader(tab);
@@ -266,6 +290,7 @@ public partial class MainWindow : Window
         tab.LastActive = DateTime.Now;
         if (tab.IsDiscarded || tab.IsSleeping)
             await tab.WakeAsync(await Environment);
+        tab.SetMemoryLow(false);
         if (tab.WebView != null)
         {
             tab.WebView.Visibility = Visibility.Visible;
@@ -363,11 +388,28 @@ public partial class MainWindow : Window
         });
     }
 
+    bool _syncingVolumePopup;
+
     void OnTabChanged(BrowserTab tab)
     {
         UpdateHeader(tab);
-        if (tab == Active)
-            UpdateToolbar();
+        if (tab != Active)
+            return;
+        UpdateToolbar();
+        if (VolumePopup.IsOpen)
+        {
+            _syncingVolumePopup = true;
+            try
+            {
+                VolumeSlider.Value = tab.Volume * 100;
+                MuteCheck.IsChecked = tab.IsMuted;
+                VolumeValue.Text = $"{tab.Volume * 100:0}%";
+            }
+            finally
+            {
+                _syncingVolumePopup = false;
+            }
+        }
     }
 
     public void OnBlockedChanged(BrowserTab tab)
@@ -420,8 +462,9 @@ public partial class MainWindow : Window
 
         var border = new Border
         {
-            Child = grid, CornerRadius = new CornerRadius(9, 9, 0, 0), Padding = new Thickness(12, 0, 6, 0),
-            Height = 36, Width = 220, Margin = new Thickness(0, 0, 2, 0), Cursor = Cursors.Hand, Tag = tab,
+            Child = grid, CornerRadius = new CornerRadius(8, 8, 0, 0), Padding = new Thickness(10, 0, 4, 0),
+            Height = 34, Width = 220, Margin = new Thickness(0, 0, 2, 0), VerticalAlignment = VerticalAlignment.Bottom,
+            Cursor = Cursors.Hand, Tag = tab,
         };
         border.MouseLeftButtonDown += async (_, e) => { if (e.OriginalSource is not Button) await ActivateAsync(tab); };
         border.MouseUp += (_, e) => { if (e.ChangedButton == MouseButton.Middle) CloseTab(tab); };
@@ -641,19 +684,30 @@ public partial class MainWindow : Window
     {
         if (Active == null)
             return;
-        VolumeSlider.Value = Active.Volume * 100;
-        MuteCheck.IsChecked = Active.IsMuted;
-        VolumeValue.Text = $"{Active.Volume * 100:0}%";
+        _syncingVolumePopup = true;
+        try
+        {
+            VolumeSlider.Value = Active.Volume * 100;
+            MuteCheck.IsChecked = Active.IsMuted;
+            VolumeValue.Text = $"{Active.Volume * 100:0}%";
+        }
+        finally
+        {
+            _syncingVolumePopup = false;
+        }
         VolumePopup.IsOpen = true;
     }
 
     async void VolumeSlider_Changed(object s, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (VolumeValue == null)
+        if (VolumeValue == null || _syncingVolumePopup)
             return;
         VolumeValue.Text = $"{e.NewValue:0}%";
         if (Active != null && VolumePopup.IsOpen)
+        {
             await Active.SetVolumeAsync(e.NewValue / 100);
+            SaveSession();
+        }
     }
 
     void MuteCheck_Click(object s, RoutedEventArgs e) => Active?.SetMuted(MuteCheck.IsChecked == true);
@@ -1144,6 +1198,14 @@ public partial class MainWindow : Window
                 if (!t.IsActive && !t.IsSleeping && (DateTime.Now - t.LastActive).TotalMinutes >= s.SleepMinutes)
                     await t.SleepAsync();
             }
+            // Tab ngủ đã lâu (tối thiểu 30 phút): đóng hẳn WebView2 để trả RAM, bấm vào thì mở lại đúng trang.
+            var deepAfter = Math.Max(30, s.SleepMinutes * 3);
+            foreach (var t in Tabs.ToList())
+            {
+                if (!t.IsActive && t.IsSleeping && !t.IsDiscarded && !t.PlayingAudio &&
+                    (DateTime.Now - t.LastActive).TotalMinutes >= deepAfter)
+                    await t.DiscardAsync();
+            }
         }
         if (s.RamLimitMb > 0 && Memory.TotalMb() > s.RamLimitMb)
         {
@@ -1166,6 +1228,8 @@ public partial class MainWindow : Window
 
     public void UpdateMemoryText()
     {
+        if (WindowState == WindowState.Minimized && MemoryText.Text.Length > 0)
+            return;
         var total = Memory.TotalMb();
         var sleeping = Tabs.Count(t => t.IsSleeping);
         var saved = Tabs.Sum(t => t.SavedMb);
@@ -1227,6 +1291,7 @@ public partial class MainWindow : Window
             TabsRow.Height = new GridLength(0);
             ToolbarRow.Height = new GridLength(0);
             StatusRow.Height = new GridLength(0);
+            TitleBar.Visibility = Visibility.Collapsed;
             WindowStyle = WindowStyle.None;
             if (WindowState == WindowState.Maximized)
                 WindowState = WindowState.Normal;
@@ -1237,6 +1302,7 @@ public partial class MainWindow : Window
             TabsRow.Height = GridLength.Auto;
             ToolbarRow.Height = GridLength.Auto;
             StatusRow.Height = GridLength.Auto;
+            TitleBar.Visibility = Visibility.Visible;
             WindowStyle = _styleBeforeFullScreen;
             WindowState = _stateBeforeFullScreen;
         }
@@ -1277,7 +1343,117 @@ public partial class MainWindow : Window
             DwmSetWindowAttribute(hwnd, 36, ref text, sizeof(int));
         }
         if (IsIncognito)
-            Background = new SolidColorBrush(Color.FromRgb(0x2A, 0x1F, 0x45));
+        {
+            var incognitoBg = new SolidColorBrush(Color.FromRgb(0x2A, 0x1F, 0x45));
+            Background = incognitoBg;
+            TitleBar.Background = incognitoBg;
+        }
+        else
+        {
+            TitleBar.SetResourceReference(BackgroundProperty, "ChromeBrush");
+        }
+    }
+
+    // ---------------------------------------------------------------- Thanh tiêu đề / cửa sổ (kiểu Chrome)
+
+    void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left || IsInteractiveSource(e.OriginalSource as DependencyObject))
+            return;
+        if (e.ClickCount == 2)
+        {
+            ToggleMaximize();
+            return;
+        }
+        try { DragMove(); } catch { }
+    }
+
+    static bool IsInteractiveSource(DependencyObject? d)
+    {
+        while (d != null)
+        {
+            if (d is ButtonBase)
+                return true;
+            if (d is FrameworkElement fe && fe.Tag is BrowserTab)
+                return true;
+            d = VisualTreeHelper.GetParent(d);
+        }
+        return false;
+    }
+
+    void ToggleMaximize() =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    void UpdateMaxButton()
+    {
+        if (MaxButton == null)
+            return;
+        var max = WindowState == WindowState.Maximized;
+        MaxButton.Content = max ? "\uE923" : "\uE922";
+        MaxButton.ToolTip = max ? "Khôi phục" : "Phóng to";
+    }
+
+    void Min_Click(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    void Max_Click(object s, RoutedEventArgs e) => ToggleMaximize();
+    void Close_Click(object s, RoutedEventArgs e) => Close();
+
+    const int WM_GETMINMAXINFO = 0x0024;
+    const uint MONITOR_DEFAULTTONEAREST = 2;
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct POINT { public int X, Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct MINMAXINFO
+    {
+        public POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize, ptMaxTrackSize;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct RECT { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct MONITORINFO
+    {
+        public int cbSize;
+        public RECT rcMonitor, rcWork;
+        public int dwFlags;
+    }
+
+    [DllImport("user32.dll")]
+    static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+    [DllImport("user32.dll")]
+    static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+
+    void HookWindowMessages()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        HwndSource.FromHwnd(hwnd)?.AddHook(WndProc);
+    }
+
+    IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == WM_GETMINMAXINFO && lParam != IntPtr.Zero)
+        {
+            var mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);
+            var monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+            if (monitor != IntPtr.Zero)
+            {
+                var mi = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+                if (GetMonitorInfo(monitor, ref mi))
+                {
+                    // Cửa sổ không viền: khi phóng to chỉ chiếm vùng làm việc, không đè lên taskbar.
+                    mmi.ptMaxPosition.X = mi.rcWork.Left - mi.rcMonitor.Left;
+                    mmi.ptMaxPosition.Y = mi.rcWork.Top - mi.rcMonitor.Top;
+                    mmi.ptMaxSize.X = mi.rcWork.Right - mi.rcWork.Left;
+                    mmi.ptMaxSize.Y = mi.rcWork.Bottom - mi.rcWork.Top;
+                    Marshal.StructureToPtr(mmi, lParam, true);
+                    handled = true;
+                }
+            }
+        }
+        return IntPtr.Zero;
     }
 
     async Task ToggleReaderModeAsync()

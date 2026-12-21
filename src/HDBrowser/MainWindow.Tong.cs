@@ -124,6 +124,19 @@ public partial class MainWindow
 
     static YouTubeTitle.TitleKeys TitleKeysFor(string title) => YouTubeTitle.ExtractKeys(title);
 
+    static string YouTubeUrlOf(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps)
+            return url;
+        if (u.AbsolutePath == "/watch")
+        {
+            var v = System.Web.HttpUtility.ParseQueryString(u.Query)["v"];
+            if (!string.IsNullOrEmpty(v))
+                return "https://www.youtube.com/watch?v=" + Uri.EscapeDataString(v);
+        }
+        return u.GetLeftPart(UriPartial.Path);
+    }
+
     async Task RunTongLookupAsync(BrowserTab tab, TongState st)
     {
         st.Headline = "Đang đọc tiêu đề video…";
@@ -144,44 +157,54 @@ public partial class MainWindow
             return;
         }
 
-        // 2. Tra kho hongdangstudio.com.
-        var song = YouTubeTitle.ExtractSong(title);
+        // 2. Tra kho hongdangstudio.com. Thử các cách tách tên bài / ca sĩ (kể cả tiêu đề "Ca sĩ - Bài").
+        var songs = YouTubeTitle.ExtractSongs(title);
+        var song = songs.Count > 0 ? songs[0] : new YouTubeTitle.SongName("", "");
         st.Headline = "Đang tra kho tông…";
         ShowTong(st);
         TongApi.Lookup? web = null;
-        if (song.Title.Length >= 2)
+        var ytUrl = YouTubeUrlOf(tab.Url);
+        foreach (var cand in songs)
         {
-            web = await TongApi.LookupAsync(song.Title, song.Artist, tab.Core?.Source ?? tab.Url, "");
-            if (web.Found)
+            if (cand.Title.Length < 2)
+                continue;
+            var r = await TongApi.LookupAsync(cand.Title, cand.Artist, ytUrl, "");
+            if (r.Found)
             {
-                st.Key = web.Key;
-                st.Headline = KeyDetector.ParseKey(web.Key, out var r, out var m) ? KeyDetector.KeyNameVi(r, m) : web.Key;
-                var parts = new List<string> { "Theo kho tông Hồng Đăng Studio" + (web.SourceName.Length > 0 ? $" ({web.SourceName})" : "") + "." };
-                if (web.KeyMale.Length > 0 || web.KeyFemale.Length > 0)
-                    parts.Add($"Tông nam {Or(web.KeyMale)}, tông nữ {Or(web.KeyFemale)}.");
-                if (web.Bpm > 0)
-                    parts.Add($"{web.Bpm} BPM.");
-                if (!web.Verified)
-                    parts.Add("Kho chưa duyệt tông này.");
-                st.Detail = string.Join(" ", parts);
-                st.CanListen = true;
-                ShowTong(st);
-                return;
+                web = r;
+                song = cand;
+                break;
             }
+        }
+        if (web != null)
+        {
+            st.Key = web.Key;
+            st.Headline = KeyDetector.ParseKey(web.Key, out var r, out var m) ? KeyDetector.KeyNameVi(r, m) : web.Key;
+            var parts = new List<string> { "Theo kho tông Hồng Đăng Studio" + (web.SourceName.Length > 0 ? $" ({web.SourceName})" : "") + "." };
+            if (web.KeyMale.Length > 0 || web.KeyFemale.Length > 0)
+                parts.Add($"Tông nam {Or(web.KeyMale)}, tông nữ {Or(web.KeyFemale)}.");
+            if (web.Bpm > 0)
+                parts.Add($"{web.Bpm} BPM.");
+            if (!web.Verified)
+                parts.Add("Kho chưa duyệt tông này.");
+            st.Detail = string.Join(" ", parts);
+            st.CanListen = true;
+            ShowTong(st);
+            return;
         }
 
         // 3. Nghe tiếng video để dò.
-        await ListenTongAsync(tab, st, td, web, title);
+        await ListenTongAsync(tab, st, td, null, title, song);
     }
 
     static string Or(string s) => s.Length > 0 ? s : "chưa có";
 
-    async Task ListenTongAsync(BrowserTab tab, TongState st, YouTubeTitle.TitleKeys td, TongApi.Lookup? web, string title)
+    async Task ListenTongAsync(BrowserTab tab, TongState st, YouTubeTitle.TitleKeys td, TongApi.Lookup? web, string title, YouTubeTitle.SongName? song = null)
     {
         var core = tab.Core;
         if (core == null)
             return;
-        var song = YouTubeTitle.ExtractSong(title);
+        song ??= YouTubeTitle.ExtractSong(title);
         var tap = new TabAudioTap(core);
         var err = await tap.StartAsync();
         if (err.Length > 0)

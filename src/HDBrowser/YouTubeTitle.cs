@@ -186,9 +186,14 @@ public static class YouTubeTitle
         "instrumental", "music", "st",
     ];
 
-    public static SongName ExtractSong(string? title)
+    /// <summary>
+    /// Các cách tách tên bài / ca sĩ từ tiêu đề: cách thường ("Bài - Ca sĩ") trước, rồi đến
+    /// cách ngược ("Ca sĩ - Bài (Live)") để còn tra kho khi tiêu đề đặt tên ca sĩ trước.
+    /// </summary>
+    public static List<SongName> ExtractSongs(string? title)
     {
-        if (string.IsNullOrWhiteSpace(title)) return new("", "");
+        var result = new List<SongName>();
+        if (string.IsNullOrWhiteSpace(title)) return result;
         var s = title.Normalize(NormalizationForm.FormC);
         var f = Fold(s);
         var keep = Enumerable.Repeat(true, s.Length).ToArray();
@@ -253,19 +258,37 @@ public static class YouTubeTitle
             return t[b..e];
         }
 
-        for (int i = 0; i < parts.Count; i++)
+        var cleaned = new List<(string Text, bool Removed, bool AfterDash)>(parts.Count);
+        foreach (var p in parts)
+            cleaned.Add((Clean(p, out bool removed), removed, p.afterDash));
+
+        int first = cleaned.FindIndex(c => c.Text.Length >= 2);
+        if (first < 0)
+            return result;
+        var head = cleaned[first];
+        var artist = "";
+        if (first + 1 < cleaned.Count)
         {
-            var t = Clean(parts[i], out _);
-            if (t.Length < 2) continue;
-            var artist = "";
-            if (i + 1 < parts.Count && parts[i + 1].afterDash)
-            {
-                var c = Clean(parts[i + 1], out bool removedAfter);
-                if (!removedAfter && c.Length >= 2 && c.Length <= 40) artist = c;
-            }
-            return new(t, artist);
+            var next = cleaned[first + 1];
+            if (next.AfterDash && !next.Removed && next.Text.Length >= 2 && next.Text.Length <= 40)
+                artist = next.Text;
         }
-        return new("", "");
+        result.Add(new SongName(head.Text, artist));
+        // Tiêu đề kiểu "Ca sĩ - Bài (Live)": thử thêm tên bài ở vế sau, ca sĩ là vế trước.
+        if (first + 1 < cleaned.Count && cleaned[first + 1].AfterDash)
+        {
+            var second = cleaned[first + 1];
+            if (second.Text.Length >= 2 && second.Text.Length <= 80 &&
+                !string.Equals(second.Text, head.Text, StringComparison.OrdinalIgnoreCase))
+                result.Add(new SongName(second.Text, head.Text.Length <= 40 ? head.Text : ""));
+        }
+        return result;
+    }
+
+    public static SongName ExtractSong(string? title)
+    {
+        var all = ExtractSongs(title);
+        return all.Count > 0 ? all[0] : new("", "");
     }
 
     /// <summary>Bỏ số thông báo "(3) " ở đầu và đuôi " - YouTube" của tiêu đề trang.</summary>

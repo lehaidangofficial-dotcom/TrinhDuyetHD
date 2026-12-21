@@ -48,6 +48,8 @@ public sealed class SessionTab
 {
     public string Url { get; set; } = "";
     public string Title { get; set; } = "";
+    public double Volume { get; set; } = -1; // -1: phiên bản cũ chưa lưu, dùng âm lượng mặc định
+    public bool Muted { get; set; }
 }
 
 [JsonSerializable(typeof(Session))]

@@ -56,6 +56,18 @@ public static class YouTubeAdBlock
           const BLOCK = __BLOCK__;
           const KEYS = ['adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams', 'adBreakParams'];
           const stats = window.__hdYtStats = { mode: BLOCK ? 'block' : 'observe', pruned: 0, placements: [], adShows: 0, skipped: 0, dialogs: 0 };
+          // Tự phát lại khi video vừa mở ở tab mới mà bị dừng (chính sách tự phát / hộp thoại chặn QC).
+          // Người dùng bấm vào trình phát thì thôi, không tự phát nữa.
+          let armUntil = Date.now() + 12000;
+          const arm = ms => { armUntil = Date.now() + ms; };
+          const isWatch = () => /^\/(watch|shorts|live)(\/|$)/.test(location.pathname);
+          try {
+            window.addEventListener('yt-navigate-finish', () => arm(12000));
+            window.addEventListener('visibilitychange', () => { if (!document.hidden) arm(6000); });
+            addEventListener('pointerdown', e => {
+              if (e.isTrusted && e.target && e.target.closest && e.target.closest('.html5-video-player')) armUntil = 0;
+            }, true);
+          } catch (e) {}
 
           // Ghi lại vị trí quảng cáo (trước video: 0, giữa video: > 0 ms) rồi bỏ khỏi dữ liệu.
           const record = o => {
@@ -105,7 +117,7 @@ public static class YouTubeAdBlock
               const ad = !!p && (p.classList.contains('ad-showing') || p.classList.contains('ad-interrupting'));
               if (ad && !stats.__ad) stats.adShows++;
               stats.__ad = ad;
-            }, 250);
+            }, 400);
             return;
           }
 
@@ -166,11 +178,15 @@ public static class YouTubeAdBlock
               const dlg = enf.closest('tp-yt-paper-dialog');
               if (dlg) dlg.remove(); else enf.remove();
               document.querySelectorAll('tp-yt-iron-overlay-backdrop').forEach(b => b.remove());
+              arm(8000);
               if (v && v.paused) v.play().catch(() => {});
             }
+            // Video vừa mở nhưng bị dừng ở đầu bài: tự phát như khi bấm nút Phát.
+            if (!ad && v && v.paused && !v.ended && v.readyState >= 1 && v.currentTime < 2 && Date.now() < armUntil && isWatch()) {
+              try { v.play().catch(() => {}); } catch (e) {}
+            }
           };
-          setInterval(tick, 200);
-          document.addEventListener('timeupdate', tick, true);
+          setInterval(tick, 400);
         })();
         """;
 }
