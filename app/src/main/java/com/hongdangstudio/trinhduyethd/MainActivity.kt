@@ -459,6 +459,7 @@ class MainActivity : AppCompatActivity() {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             try {
                 WebViewCompat.addDocumentStartJavaScript(w, Scripts.popup(), setOf("*"))
+                WebViewCompat.addDocumentStartJavaScript(w, Scripts.DOWNLOAD_NAME, setOf("*"))
                 WebViewCompat.addDocumentStartJavaScript(w, Scripts.youtube(), setOf("https://www.youtube.com", "https://m.youtube.com", "https://music.youtube.com", "https://youtube.com"))
                 t.cssVersion = AdBlock.version
                 t.cssScript = WebViewCompat.addDocumentStartJavaScript(w, Scripts.cosmetic(AdBlock.filter.globalCss()), setOf("*"))
@@ -830,12 +831,19 @@ class MainActivity : AppCompatActivity() {
     /** Xem trang có file video tải trực tiếp được không, để hiện nút tải video. */
     private fun scanVideos(t: BrowserTab) {
         val w = t.web ?: return
-        if (!VideoLinks.pageAllowed(t.url)) { t.videos = emptyList(); if (t === active) refreshUi(); return }
         w.evaluateJavascript(Downloads.FIND_VIDEOS) { r ->
-            val list = try { (MiniJson.parse(MiniJson.parse(r) as? String ?: "[]") as? List<*>)?.mapNotNull { it as? String } ?: emptyList() } catch (_: Exception) { emptyList() }
-            t.videos = VideoLinks.filter(t.url, list)
+            t.videos = parseVideos(r)
             if (t === active) refreshUi()
         }
+    }
+
+    /** Kết quả tìm video trong trang: lọc theo địa chỉ thật của trang (bỏ YouTube, Facebook, TikTok, luồng blob). */
+    private fun parseVideos(r: String?): List<String> = try {
+        val o = MiniJson.parse(MiniJson.parse(r ?: "null") as? String ?: "{}") as? Map<*, *>
+        val page = o?.get("page") as? String
+        VideoLinks.filter(page, (o?.get("v") as? List<*>)?.mapNotNull { it as? String } ?: emptyList())
+    } catch (_: Exception) {
+        emptyList()
     }
 
     fun downloadVideos() {
@@ -846,8 +854,7 @@ class MainActivity : AppCompatActivity() {
         }
         val w = t.web ?: return
         w.evaluateJavascript(Downloads.FIND_VIDEOS) { r ->
-            val list = try { (MiniJson.parse(MiniJson.parse(r) as? String ?: "[]") as? List<*>)?.mapNotNull { it as? String } ?: emptyList() } catch (_: Exception) { emptyList() }
-            val vids = VideoLinks.filter(t.url, list)
+            val vids = parseVideos(r)
             t.videos = vids
             refreshUi()
             when (vids.size) {

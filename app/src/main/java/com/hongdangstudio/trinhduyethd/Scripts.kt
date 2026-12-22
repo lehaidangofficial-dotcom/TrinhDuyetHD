@@ -109,6 +109,15 @@ object Scripts {
       return 'pending';
     })()"""
 
+    /** Nhớ tên file của link tải (thẻ a có thuộc tính download, kể cả thẻ không gắn vào trang) để lưu đúng tên. */
+    const val DOWNLOAD_NAME = """(() => {
+      if (window.__hdDl) return; window.__hdDl = 1;
+      const note = a => { try { if (a && a.hasAttribute && a.hasAttribute('download')) window.__hdLastDownload = { href: a.href, name: a.getAttribute('download') || '' }; } catch (e) {} };
+      const c = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () { note(this); return c.apply(this, arguments); };
+      addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('a[download]'); if (a) note(a); }, true);
+    })()"""
+
     const val TONG_STATUS = "window.__hdTongStart || null"
     const val TONG_TAKE = "window.__hdTong ? window.__hdTong.take() : null"
     const val TONG_STOP = "window.__hdTong ? (window.__hdTong.stop(), 1) : 0"

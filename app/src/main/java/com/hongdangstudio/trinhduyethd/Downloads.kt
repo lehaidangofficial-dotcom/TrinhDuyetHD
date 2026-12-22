@@ -34,7 +34,7 @@ class Downloads(private val a: MainActivity) {
     private val mine = HashMap<Long, String>()
 
     /** File blob đang nhận từ trang, theo mã. */
-    private class Incoming(val name: String, val mime: String, val n: Int, val file: File, var got: Int = 0)
+    private class Incoming(var name: String, val mime: String, val n: Int, val file: File, var got: Int = 0)
     private val incoming = HashMap<String, Incoming>()
 
     private val done = object : BroadcastReceiver() {
@@ -173,13 +173,17 @@ class Downloads(private val a: MainActivity) {
             (async () => {
               const post = m => window.hdHost && window.hdHost.postMessage(JSON.stringify(m));
               try {
-                const b = await (await fetch(${MiniJson.quote(url)})).blob();
+                const src = ${MiniJson.quote(url)};
+                let name = '';
+                try { const el = [...document.querySelectorAll('a[download]')].find(x => x.href === src); if (el) name = el.getAttribute('download') || ''; } catch (e) {}
+                if (!name && window.__hdLastDownload && window.__hdLastDownload.href === src) name = window.__hdLastDownload.name || '';
+                const b = await (await fetch(src)).blob();
                 if (b.size > 300 * 1024 * 1024) { post({ __hdBlob: ${MiniJson.quote(id)}, err: 'big' }); return; }
                 const CH = 512 * 1024, n = Math.max(1, Math.ceil(b.size / CH));
                 for (let i = 0; i < n; i++) {
                   const part = b.slice(i * CH, (i + 1) * CH);
                   const d = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(part); });
-                  post({ __hdBlob: ${MiniJson.quote(id)}, i, n, d, mime: b.type || ${MiniJson.quote(mime ?: "")} });
+                  post({ __hdBlob: ${MiniJson.quote(id)}, i, n, d, name, mime: b.type || ${MiniJson.quote(mime ?: "")} });
                 }
               } catch (e) { post({ __hdBlob: ${MiniJson.quote(id)}, err: String(e).slice(0, 200) }); }
             })();
@@ -205,6 +209,7 @@ class Downloads(private val a: MainActivity) {
         val n = (o["n"] as? Double)?.toInt() ?: return
         val d = o["d"] as? String ?: return
         if (i != inc.got) return
+        if (i == 0) (o["name"] as? String)?.let { if (it.isNotBlank()) inc.name = safeName(it) }
         val mime = (o["mime"] as? String)?.ifEmpty { null } ?: inc.mime.ifEmpty { "application/octet-stream" }
         inc.got++
         val last = inc.got >= n
@@ -270,7 +275,7 @@ class Downloads(private val a: MainActivity) {
           const s = new Set(); const add = u => { try { if (u) s.add(new URL(u, location.href).href); } catch (e) {} };
           document.querySelectorAll('video').forEach(v => { add(v.currentSrc); add(v.getAttribute('src')); v.querySelectorAll('source').forEach(x => add(x.getAttribute('src'))); });
           document.querySelectorAll('a[href]').forEach(a => { if (/\.(mp4|webm|mkv|mov|m4v|3gp)(\?|#|$)/i.test(a.getAttribute('href') || '')) add(a.href); });
-          return JSON.stringify([...s].slice(0, 40));
+          return JSON.stringify({ page: location.href, v: [...s].slice(0, 40) });
         })()"""
     }
 }
