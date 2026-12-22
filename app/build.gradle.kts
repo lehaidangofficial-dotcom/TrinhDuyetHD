@@ -4,8 +4,8 @@ plugins {
 }
 
 // Số phiên bản: sửa ở đây khi phát hành bản mới (CI đọc versionName để đặt tên thẻ android-v...).
-val appVersionName = "1.0.0"
-val appVersionCode = 1
+val appVersionName = "1.0.1"
+val appVersionCode = 2
 
 android {
     namespace = "com.hongdangstudio.trinhduyethd"

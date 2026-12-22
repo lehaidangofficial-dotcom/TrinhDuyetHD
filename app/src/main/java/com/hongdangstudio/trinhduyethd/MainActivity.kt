@@ -49,6 +49,8 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.google.android.material.snackbar.Snackbar
 import com.hongdangstudio.trinhduyethd.core.AdFilter
+import com.hongdangstudio.trinhduyethd.core.MiniJson
+import com.hongdangstudio.trinhduyethd.core.VideoLinks
 import com.hongdangstudio.trinhduyethd.core.YouTubeTitle
 import com.hongdangstudio.trinhduyethd.databinding.ActivityMainBinding
 import java.io.ByteArrayInputStream
@@ -62,6 +64,7 @@ class MainActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var assetLoader: WebViewAssetLoader
     lateinit var tong: TongController
+    lateinit var downloads: Downloads
     private var ai: AiPanel? = null
     private var customView: View? = null
     private var customCallback: WebChromeClient.CustomViewCallback? = null
@@ -93,6 +96,7 @@ class MainActivity : AppCompatActivity() {
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
         tong = TongController(this)
+        downloads = Downloads(this).also { it.register() }
         applyChrome()
         wireBar()
 
@@ -108,7 +112,6 @@ class MainActivity : AppCompatActivity() {
         }
         if (!handleIntent(intent) && tabs.isEmpty()) newTab(null, false)
         handler.postDelayed(sleepLoop, 30_000)
-        Updater.autoCheck(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -186,6 +189,7 @@ class MainActivity : AppCompatActivity() {
         b.btnTabs.setOnClickListener { TabsSheet(this).show() }
         b.btnMenu.setOnClickListener { showMenu() }
         b.btnTong.setOnClickListener { tong.onButton() }
+        b.btnVideo.setOnClickListener { downloadVideos() }
         b.shield.setOnClickListener {
             val t = active ?: return@setOnClickListener
             Toast.makeText(this, "Đã chặn ${t.blocked} quảng cáo và trình theo dõi trên trang này", Toast.LENGTH_SHORT).show()
@@ -219,6 +223,7 @@ class MainActivity : AppCompatActivity() {
         b.shield.text = n.toString()
         tong.updateButton()
         b.btnHome.visibility = if (b.btnTong.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        b.btnVideo.visibility = if (t != null && t.videos.isNotEmpty() && !b.url.hasFocus()) View.VISIBLE else View.GONE
     }
 
     private fun showMenu() {
@@ -232,6 +237,7 @@ class MainActivity : AppCompatActivity() {
         menu.add(0, 5, 4, "Tải lại")
         menu.add(0, 6, 5, "Chia sẻ trang")
         menu.add(0, 7, 6, "Bản tải về")
+        if (t != null && VideoLinks.pageAllowed(t.url)) menu.add(0, 12, 6, "Tải video trên trang")
         menu.add(0, 8, 7, "Chặn quảng cáo").apply { isCheckable = true; isChecked = Prefs.adBlock }
         menu.add(0, 9, 8, if (Prefs.dark) "Giao diện sáng" else "Giao diện tối")
         if (tabs.any { it.incognito }) menu.add(0, 10, 9, "Đóng các tab ẩn danh")
@@ -244,7 +250,8 @@ class MainActivity : AppCompatActivity() {
                 4 -> t?.web?.goForward()
                 5 -> t?.let { if (it.web == null) wake(it) else it.web?.reload() }
                 6 -> t?.let { shareUrl(it.url) }
-                7 -> try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (_: Exception) { toast("Máy không có trang Bản tải về") }
+                7 -> downloads.openList()
+                12 -> downloadVideos()
                 8 -> { Prefs.adBlock = !Prefs.adBlock; toast(if (Prefs.adBlock) "Đã bật chặn quảng cáo" else "Đã tắt chặn quảng cáo"); t?.web?.reload() }
                 9 -> setDark(!Prefs.dark)
                 10 -> closeIncognitoTabs()
@@ -462,7 +469,9 @@ class MainActivity : AppCompatActivity() {
             try {
                 WebViewCompat.addWebMessageListener(w, "hdHost", setOf("*")) { _, msg, _, _, _ ->
                     val d = msg.data ?: return@addWebMessageListener
-                    if (d.contains("\"__hdPopupBlocked\":1")) {
+                    if (d.startsWith("{\"__hdBlob\"")) {
+                        (try { MiniJson.parse(d) } catch (_: Exception) { null } as? Map<*, *>)?.let { downloads.onBlobMessage(it) }
+                    } else if (d.contains("\"__hdPopupBlocked\":1")) {
                         t.blocked++
                         if (t === active) refreshUi()
                     }
@@ -473,6 +482,7 @@ class MainActivity : AppCompatActivity() {
         w.webViewClient = Client(t)
         w.webChromeClient = Chrome(t)
         w.setDownloadListener { url, ua, cd, mime, len -> download(url, ua, cd, mime, len, t) }
+        w.setOnLongClickListener { onLongPress(w, t) }
         return w
     }
 
@@ -545,6 +555,7 @@ class MainActivity : AppCompatActivity() {
             t.url = url
             t.pageUrl = url
             t.blocked = 0
+            t.videos = emptyList()
             // Tab bật lên mà mở thẳng trang quảng cáo: đóng luôn.
             if (t.openedAsPopup && !t.userNavigated && Prefs.adBlock && AdBlock.filter.isAdUrl(url)) {
                 handler.post { closeTab(t); toast("Đã chặn cửa sổ quảng cáo bật lên") }
@@ -566,6 +577,8 @@ class MainActivity : AppCompatActivity() {
             if (t === active) refreshUi()
             if (!t.incognito) saveSession()
             CookieManager.getInstance().flush()
+            scanVideos(t)
+            handler.postDelayed({ if (t.web != null) scanVideos(t) }, 3000)
         }
 
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
@@ -709,7 +722,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun withPermissions(perms: Array<String>, ok: () -> Unit, deny: () -> Unit) {
+    fun withPermissions(perms: Array<String>, ok: () -> Unit, deny: () -> Unit) {
         val need = perms.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
         if (need.isEmpty()) { ok(); return }
         pendingPermission = ok
@@ -756,40 +769,96 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------- Tải file ----------------
 
-    private fun download(url: String, ua: String?, cd: String?, mime: String?, len: Long, t: BrowserTab) {
-        if (!url.startsWith("http://") && !url.startsWith("https://")) {
-            toast("Chưa tải được kiểu file này trên Android")
+    private fun download(url: String, ua: String?, cd: String?, mime: String?, @Suppress("UNUSED_PARAMETER") len: Long, t: BrowserTab) {
+        downloads.fromPage(url, ua, cd, mime, t)
+    }
+
+    // ---------------- Nhấn giữ link / ảnh ----------------
+
+    private fun onLongPress(w: WebView, t: BrowserTab): Boolean {
+        val r = w.hitTestResult
+        val extra = r.extra ?: return false
+        when (r.type) {
+            WebView.HitTestResult.SRC_ANCHOR_TYPE -> linkMenu(extra, t)
+            WebView.HitTestResult.IMAGE_TYPE -> imageMenu(extra, null, t)
+            WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE -> {
+                val msg = handler.obtainMessage()
+                w.requestFocusNodeHref(msg)
+                val link = msg.data?.getString("url")
+                imageMenu(extra, link?.takeIf { it.startsWith("http") && it != extra }, t)
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun copyText(s: String) {
+        val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("link", s))
+        toast("Đã chép")
+    }
+
+    private fun linkMenu(link: String, t: BrowserTab) {
+        if (!link.startsWith("http")) return
+        val items = arrayOf("Mở trong tab mới", "Tải link này về", "Sao chép link")
+        AlertDialog.Builder(this).setTitle(link.take(120)).setItems(items) { _, i ->
+            when (i) {
+                0 -> newTab(link, t.incognito, t)
+                1 -> downloads.enqueue(link, null, null, null, t.pageUrl, t)
+                2 -> copyText(link)
+            }
+        }.show()
+    }
+
+    private fun imageMenu(src: String, link: String?, t: BrowserTab) {
+        val items = arrayListOf("Tải ảnh về")
+        if (src.startsWith("http")) items += listOf("Mở ảnh trong tab mới", "Sao chép địa chỉ ảnh")
+        if (link != null) items += listOf("Mở link trong tab mới", "Tải link về")
+        AlertDialog.Builder(this).setItems(items.toTypedArray()) { _, i ->
+            when (items[i]) {
+                "Tải ảnh về" -> if (src.startsWith("data:")) downloads.saveDataUrl(src, null) else downloads.enqueue(src, null, null, null, t.pageUrl, t)
+                "Mở ảnh trong tab mới" -> newTab(src, t.incognito, t)
+                "Sao chép địa chỉ ảnh" -> copyText(src)
+                "Mở link trong tab mới" -> newTab(link!!, t.incognito, t)
+                "Tải link về" -> downloads.enqueue(link!!, null, null, null, t.pageUrl, t)
+            }
+        }.show()
+    }
+
+    // ---------------- Tải video có sẵn file trên trang ----------------
+
+    /** Xem trang có file video tải trực tiếp được không, để hiện nút tải video. */
+    private fun scanVideos(t: BrowserTab) {
+        val w = t.web ?: return
+        if (!VideoLinks.pageAllowed(t.url)) { t.videos = emptyList(); if (t === active) refreshUi(); return }
+        w.evaluateJavascript(Downloads.FIND_VIDEOS) { r ->
+            val list = try { (MiniJson.parse(MiniJson.parse(r) as? String ?: "[]") as? List<*>)?.mapNotNull { it as? String } ?: emptyList() } catch (_: Exception) { emptyList() }
+            t.videos = VideoLinks.filter(t.url, list)
+            if (t === active) refreshUi()
+        }
+    }
+
+    fun downloadVideos() {
+        val t = active ?: return
+        if (!VideoLinks.pageAllowed(t.url)) {
+            toast("Trình duyệt không tải video của YouTube, Facebook, TikTok")
             return
         }
-        val name = URLUtil.guessFileName(url, cd, mime)
-        val size = if (len > 0) String.format(" (%.1f MB)", len / 1048576.0) else ""
-        AlertDialog.Builder(this)
-            .setTitle("Tải về?")
-            .setMessage("$name$size")
-            .setPositiveButton("Tải về") { _, _ ->
-                val go = {
-                    try {
-                        val r = DownloadManager.Request(Uri.parse(url))
-                            .setMimeType(mime)
-                            .setTitle(name)
-                            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
-                        CookieManager.getInstance().getCookie(url)?.let { r.addRequestHeader("Cookie", it) }
-                        r.addRequestHeader("User-Agent", ua ?: WebSetup.cleanUserAgent(t.web?.settings?.userAgentString ?: ""))
-                        t.pageUrl?.let { if (it.startsWith("http")) r.addRequestHeader("Referer", it) }
-                        (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(r)
-                        toast("Đang tải: $name")
-                    } catch (e: Exception) {
-                        toast("Không tải được: ${e.message}")
-                    }
-                }
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) withPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), go) { toast("Cần quyền lưu file để tải về") }
-                else go()
+        val w = t.web ?: return
+        w.evaluateJavascript(Downloads.FIND_VIDEOS) { r ->
+            val list = try { (MiniJson.parse(MiniJson.parse(r) as? String ?: "[]") as? List<*>)?.mapNotNull { it as? String } ?: emptyList() } catch (_: Exception) { emptyList() }
+            val vids = VideoLinks.filter(t.url, list)
+            t.videos = vids
+            refreshUi()
+            when (vids.size) {
+                0 -> toast("Trang này không có file video tải thẳng được")
+                1 -> downloads.enqueue(vids[0], null, null, null, t.pageUrl, t, VideoLinks.fileName(vids[0]))
+                else -> AlertDialog.Builder(this).setTitle("Chọn video để tải")
+                    .setItems(vids.map { v -> VideoLinks.fileName(v) + "\n" + (Uri.parse(v).host ?: "") }.toTypedArray()) { _, i ->
+                        downloads.enqueue(vids[i], null, null, null, t.pageUrl, t, VideoLinks.fileName(vids[i]))
+                    }.show()
             }
-            .setNegativeButton("Huỷ", null)
-            .show()
-        // Trang chỉ mở ra để tải file thì đóng tab trống đó.
-        if (t.openedAsPopup && (t.web?.copyBackForwardList()?.size ?: 0) <= 1 && t.title.isEmpty()) handler.postDelayed({ if (t.title.isEmpty()) closeTab(t) }, 600)
+        }
     }
 
     // ---------------- Thanh AI ----------------
@@ -815,6 +884,7 @@ class MainActivity : AppCompatActivity() {
             t.web?.loadUrl(u)
         }
         refreshUi()
+        Updater.autoCheck(this)
     }
 
     override fun onPause() {
@@ -825,6 +895,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        downloads.unregister()
         tong.stopAll()
         for (t in tabs) destroyWeb(t)
         ai?.destroy()

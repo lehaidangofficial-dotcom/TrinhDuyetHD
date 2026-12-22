@@ -1,10 +1,7 @@
-Trình duyệt HD cho Android, bản đầu tiên.
+Trình duyệt HD cho Android 1.0.1
 
-- Chặn quảng cáo (ABPVN, EasyList, EasyPrivacy, hosts), chặn cửa sổ bật lên, quảng cáo nổi, quảng cáo YouTube.
-- Nhiều tab, tab ngủ để nhẹ máy, mở lại tab lần trước.
-- Tab ẩn danh, giao diện sáng / tối.
-- Thanh AI: ChatGPT, Gemini, Claude bằng tài khoản của anh.
-- Nút Tông trên trang YouTube: đọc tông trên tiêu đề, tra kho tông Hồng Đăng Studio, hoặc nghe bài đang phát để dò tông.
-- Tự kiểm tra bản mới.
-
-Cài: tải HD-Android.apk về điện thoại, mở file, cho phép "Cài ứng dụng không rõ nguồn gốc" khi Android hỏi.
+- Tải file nhanh hơn: bấm link tải là tải luôn (có nút Huỷ), xong có thông báo và nút Mở.
+- Nhấn giữ link hoặc ảnh để mở tab mới, tải về, sao chép địa chỉ.
+- Nút tải video hiện trên thanh địa chỉ khi trang có file video tải thẳng được (không tải video YouTube, Facebook, TikTok).
+- Lưu được file do trang tự tạo (nút "Tải xuống" của nhiều trang web).
+- Tự nhận bản cập nhật: hỏi cả GitHub và hongdangstudio.com, chỉ cài file có đúng chữ ký của Trình duyệt HD.

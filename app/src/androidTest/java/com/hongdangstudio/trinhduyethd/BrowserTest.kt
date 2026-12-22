@@ -185,6 +185,50 @@ class BrowserTest {
         shot("07-thanh-ai")
     }
 
+    @Test fun t9_taiFileTaoTrongTrang() {
+        waitUntil(20, "tab mới") { a -> a.active?.title == "Tab mới" }
+        val name = "hd-test-" + System.currentTimeMillis() + ".txt"
+        val html = """<html><body><script>
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob(['xin chao Trinh duyet HD'], { type: 'text/plain' }));
+            a.download = '$name'; document.body.appendChild(a); setTimeout(() => a.click(), 500);
+            </script></body></html>"""
+        ui { a -> a.active!!.web!!.loadDataWithBaseURL("https://example.com/hd-blob", html, "text/html", "utf-8", "https://example.com/hd-blob") }
+        val ok = waitUntil(20, "lưu file blob") { a -> a.downloads.lastSaved?.startsWith("hd-test-") == true }
+        Log.i("HDTest", "File blob đã lưu: ${ui { it.downloads.lastSaved }}")
+        shot("08-tai-file-trong-trang")
+        assertTrue("Lưu được file trang tự tạo (blob)", ok)
+        ui { it.downloads.saveDataUrl("data:text/plain;base64,SGVsbG8gSEQ=", "hd-data-test.txt") }
+        assertTrue("Lưu được file data:", waitUntil(15, "lưu data") { a -> a.downloads.lastSaved == "hd-data-test.txt" })
+    }
+
+    @Test fun t10_nutTaiVideo() {
+        waitUntil(20, "tab mới") { a -> a.active?.title == "Tab mới" }
+        val html = """<html><body><h3>Video thử</h3>
+            <video controls src="https://example.com/v/clip-thu.mp4" width="200"></video>
+            <a href="/v/ban-khac.webm">tải</a></body></html>"""
+        ui { a -> a.active!!.web!!.loadDataWithBaseURL("https://example.com/hd-video", html, "text/html", "utf-8", "https://example.com/hd-video") }
+        val ok = waitUntil(20, "nút tải video") { a -> a.b.btnVideo.visibility == View.VISIBLE }
+        Log.i("HDTest", "Video tìm thấy: ${ui { it.active?.videos }}")
+        assertTrue("Hiện nút tải video", ok)
+        val vids = ui { it.active!!.videos }
+        assertTrue(vids.contains("https://example.com/v/clip-thu.mp4"))
+        assertTrue(vids.contains("https://example.com/v/ban-khac.webm"))
+        shot("09-nut-tai-video")
+    }
+
+    @Test fun t11_kiemTraChuKyBanCapNhat() {
+        val ctx = ins.targetContext
+        val apk = java.io.File(ctx.applicationInfo.sourceDir)
+        val good = com.hongdangstudio.trinhduyethd.core.UpdateCheck.Release("9.9.9", "https://hongdangstudio.com/tai/HD-Android.apk", "", "")
+        val bad = good.copy(sha256 = "0".repeat(64))
+        val r1 = ui { Updater.verify(it, apk, good) }
+        val r2 = ui { Updater.verify(it, apk, bad) }
+        Log.i("HDTest", "Kiểm tra chữ ký: đúng='$r1' sai mã='$r2'")
+        assertEquals("File cùng chữ ký được nhận", null, r1)
+        assertTrue("Sai mã SHA-256 thì không cài", r2 != null)
+    }
+
     @Test fun t8_tinhNangWebView() {
         Log.i(
             "HDTest",

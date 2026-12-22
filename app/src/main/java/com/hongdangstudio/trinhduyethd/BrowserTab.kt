@@ -30,5 +30,8 @@ class BrowserTab(val id: Long, val incognito: Boolean) {
     var cssVersion = -1
     var cssScript: androidx.webkit.ScriptHandler? = null
 
+    /** File video tải thẳng được tìm thấy trên trang (không gồm YouTube, Facebook, TikTok). */
+    var videos: List<String> = emptyList()
+
     val sleeping get() = web == null
 }

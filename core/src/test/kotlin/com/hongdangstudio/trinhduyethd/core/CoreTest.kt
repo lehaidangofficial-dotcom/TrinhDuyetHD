@@ -222,6 +222,39 @@ class CoreTest {
         assertEquals("""{"a":"x\"yà","b":[1,2.5,true,null],"c":{"d":false}}""", MiniJson.write(o))
     }
 
+    @Test fun capNhatTuWebHongDang() {
+        val r = UpdateCheck.parseWebJson("""{"version":"1.0.1","url":"https://hongdangstudio.com/tai/HD-Android.apk","sha256":"${"a".repeat(64)}","notes":"n"}""")
+        assertNotNull(r)
+        assertEquals("1.0.1", r!!.version)
+        assertNull("không nhận file APK ở nơi lạ", UpdateCheck.parseWebJson("""{"version":"1.0.2","url":"https://evil.com/HD-Android.apk"}"""))
+        assertNull(UpdateCheck.parseWebJson("""{"version":"1.0.2","url":"https://hongdangstudio.com.evil.com/x.apk"}"""))
+        assertNull(UpdateCheck.parseWebJson("""{"version":"1.0.2","url":"https://hongdangstudio.com/tai/x.apk","sha256":"zz"}"""))
+        assertFalse(UpdateCheck.isTrustedApkUrl("https://hongdangstudio.com/../x.apk"))
+        assertFalse(UpdateCheck.isTrustedApkUrl("https://github.com/someone/else/releases/download/a/HD-Android.apk"))
+        val gh = UpdateCheck.Release("1.0.2", "https://github.com/lehaidangofficial-dotcom/TrinhDuyetHD/releases/download/android-v1.0.2/HD-Android.apk", "", "")
+        assertEquals("1.0.2", UpdateCheck.best(gh, r)!!.version)
+        assertEquals("1.0.1", UpdateCheck.best(null, r)!!.version)
+        val same = r.copy(sha256 = "")
+        assertEquals("bằng số thì lấy nguồn có SHA-256", r, UpdateCheck.best(same, r))
+    }
+
+    @Test fun locLinkVideo() {
+        val l = VideoLinks.filter(
+            "https://phim.example.vn/xem/1",
+            listOf(
+                "https://cdn.example.vn/a.mp4", "blob:https://phim.example.vn/abc", "https://cdn.example.vn/a.mp4",
+                "https://rr1.googlevideo.com/videoplayback?x", "https://cdn.example.vn/list.m3u8", "data:video/mp4;base64,AA",
+            ),
+        )
+        assertEquals(listOf("https://cdn.example.vn/a.mp4"), l)
+        assertTrue(VideoLinks.filter("https://m.youtube.com/watch?v=1", listOf("https://cdn.example.vn/a.mp4")).isEmpty())
+        assertTrue(VideoLinks.filter("https://www.facebook.com/x", listOf("https://cdn.example.vn/a.mp4")).isEmpty())
+        assertTrue(VideoLinks.filter("https://www.tiktok.com/@a/video/1", listOf("https://cdn.example.vn/a.mp4")).isEmpty())
+        assertEquals("phim hay.mp4", VideoLinks.fileName("https://cdn.example.vn/v/phim%20hay.mp4?t=1"))
+        assertEquals("video.mp4", VideoLinks.fileName("https://cdn.example.vn/"))
+        assertEquals("abc.mp4", VideoLinks.fileName("https://cdn.example.vn/play/abc"))
+    }
+
     // ---- Kho tông thật (bỏ qua khi máy không có mạng) ----
 
     @Test fun traKhoTong() {
