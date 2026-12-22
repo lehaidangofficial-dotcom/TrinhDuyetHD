@@ -145,7 +145,9 @@ class MainActivity : AppCompatActivity() {
         b.url.setTextColor(textMain)
         b.url.setHintTextColor(textSub)
         b.tabCount.setTextColor(textMain)
-        b.tabCount.background?.mutate()?.setTint(textMain)
+        // Ô đếm tab: chỉ viền theo màu chữ (tô màu cả ô sẽ che mất con số).
+        (b.tabCount.background?.mutate() as? android.graphics.drawable.GradientDrawable)
+            ?.setStroke((2 * resources.displayMetrics.density).toInt(), textMain)
         b.btnMenu.setColorFilter(textMain)
         b.icLock.setColorFilter(textSub)
         b.webContainer.setBackgroundColor(color(R.color.page_bg))
@@ -208,6 +210,7 @@ class MainActivity : AppCompatActivity() {
         b.shield.visibility = if (Prefs.adBlock && n > 0) View.VISIBLE else View.GONE
         b.shield.text = n.toString()
         tong.updateButton()
+        b.btnHome.visibility = if (b.btnTong.visibility == View.VISIBLE) View.GONE else View.VISIBLE
     }
 
     private fun showMenu() {

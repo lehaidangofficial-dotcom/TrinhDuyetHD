@@ -94,9 +94,10 @@
                 android:drawableStart="@drawable/ic_music"
                 android:drawablePadding="3dp"
                 android:gravity="center"
-                android:minWidth="58dp"
-                android:paddingStart="8dp"
-                android:paddingEnd="10dp"
+                android:maxLines="1"
+                android:minWidth="52dp"
+                android:paddingStart="7dp"
+                android:paddingEnd="9dp"
                 android:text="@string/tong"
                 android:textColor="#FFFFFF"
                 android:textSize="14sp"
@@ -125,7 +126,7 @@
 
             <ImageButton
                 android:id="@+id/btnMenu"
-                android:layout_width="40dp"
+                android:layout_width="36dp"
                 android:layout_height="44dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Menu"

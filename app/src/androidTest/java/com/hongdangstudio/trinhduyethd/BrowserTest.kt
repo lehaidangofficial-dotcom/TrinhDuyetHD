@@ -77,6 +77,7 @@ class BrowserTest {
 
     @Test fun t1_tabMoiMoNgay() {
         assertTrue("Tab mới hiện ra", waitUntil(20, "tab mới") { a -> a.active?.title == "Tab mới" })
+        Thread.sleep(2500)
         assertEquals(1, ui { it.tabs.size })
         shot("01-tab-moi-toi")
     }
