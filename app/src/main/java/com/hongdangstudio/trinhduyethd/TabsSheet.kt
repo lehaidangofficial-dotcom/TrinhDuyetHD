@@ -54,7 +54,12 @@ class TabsSheet(private val a: MainActivity) {
             h.vb.title.text = (if (t.incognito) "🕶 " else "") + title
             val host = if (newTab) "" else (android.net.Uri.parse(t.url).host ?: "").removePrefix("www.")
             h.vb.sub.text = listOf(host, if (t.sleeping) "đang ngủ" else "").filter { it.isNotEmpty() }.joinToString(" · ")
-            h.vb.root.setBackgroundResource(if (t === a.active) R.drawable.bg_card_active else R.drawable.bg_card)
+            val dp = a.resources.displayMetrics.density
+            h.vb.root.background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 14 * dp
+                setColor(androidx.core.content.ContextCompat.getColor(a, R.color.field_bg))
+                if (t === a.active) setStroke((2 * dp).toInt(), androidx.core.content.ContextCompat.getColor(a, R.color.accent1))
+            }
             h.vb.root.setOnClickListener {
                 dlg.dismiss()
                 a.activate(t)

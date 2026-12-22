@@ -139,15 +139,23 @@ class MainActivity : AppCompatActivity() {
         val inc = active?.incognito == true
         val barColor = if (inc) color(R.color.incognito_bar) else color(R.color.bar_bg)
         b.bar.setBackgroundColor(barColor)
-        b.urlBox.setBackgroundResource(if (inc) R.drawable.bg_field_incognito else R.drawable.bg_field)
+        // Vẽ nền bằng mã (không lấy drawable từ tài nguyên: đổi sáng / tối tại chỗ thì drawable cũ còn giữ màu cũ).
+        val dp = resources.displayMetrics.density
+        b.urlBox.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = 20 * dp
+            setColor(if (inc) color(R.color.incognito_field) else color(R.color.field_bg))
+        }
         val textMain = if (inc) 0xFFE9ECF4.toInt() else color(R.color.text_main)
         val textSub = if (inc) 0xFFB9B0D8.toInt() else color(R.color.text_sub)
         b.url.setTextColor(textMain)
         b.url.setHintTextColor(textSub)
         b.tabCount.setTextColor(textMain)
         // Ô đếm tab: chỉ viền theo màu chữ (tô màu cả ô sẽ che mất con số).
-        (b.tabCount.background?.mutate() as? android.graphics.drawable.GradientDrawable)
-            ?.setStroke((2 * resources.displayMetrics.density).toInt(), textMain)
+        b.tabCount.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = 5 * dp
+            setColor(android.graphics.Color.TRANSPARENT)
+            setStroke((2 * dp).toInt(), textMain)
+        }
         b.btnMenu.setColorFilter(textMain)
         b.icLock.setColorFilter(textSub)
         b.webContainer.setBackgroundColor(color(R.color.page_bg))
