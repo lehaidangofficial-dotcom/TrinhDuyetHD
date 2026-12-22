@@ -1,5 +1,6 @@
-// Ký APK của Trình duyệt HD (chữ ký v1 + v2) bằng thư viện apksig, không cần Android SDK.
-// Chạy: java -cp apksig-2.3.0.jar tools/KyApk.java <khóa.jks> <tệp mật khẩu> <bí danh> <vào.apk> <ra.apk>
+// Ký APK của Trình duyệt HD (chữ ký v2, đủ cho Android 7 trở lên) bằng thư viện apksig, không cần Android SDK.
+// Chạy (JDK 17+ cần thêm --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED --add-exports java.base/sun.security.util=ALL-UNNAMED):
+// java -cp apksig-2.3.0.jar tools/KyApk.java <khóa.jks> <tệp mật khẩu> <bí danh> <vào.apk> <ra.apk>
 // Khóa và mật khẩu KHÔNG nằm trong kho mã; giữ riêng ở máy / thư mục của chủ app.
 import com.android.apksig.ApkSigner;
 import com.android.apksig.ApkVerifier;
@@ -27,7 +28,7 @@ public class KyApk {
         new ApkSigner.Builder(List.of(sc))
             .setInputApk(new File(a[3]))
             .setOutputApk(new File(a[4]))
-            .setV1SigningEnabled(true)
+            .setV1SigningEnabled(false) // Android 7 trở lên (minSdk 24) chỉ cần chữ ký v2
             .setV2SigningEnabled(true)
             .setMinSdkVersion(24)
             .build()
