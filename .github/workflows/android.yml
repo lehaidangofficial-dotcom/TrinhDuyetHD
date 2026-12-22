@@ -52,6 +52,7 @@ jobs:
       - name: Chạy bài tự kiểm tra trên máy ảo Android 14
         id: emu
         continue-on-error: true
+        timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
