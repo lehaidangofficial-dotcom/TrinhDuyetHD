@@ -46,6 +46,9 @@ public sealed class SelfTest(MainWindow w, string outDir)
             App.Settings.AdBlockEnabled, App.Settings.DarkTheme, App.Settings.ShowAiPanel, App.Settings.RamLimitMb);
         var notices = new List<string>();
         DownloadService.DebugLog = t => Log("  (tải) " + t);
+        // Hộp hỏi người dùng (quyền camera/micro/vị trí, tải file chạy được): tự kiểm tra trả lời thay.
+        SitePermissions.TestAnswer = (_, _) => true;
+        DownloadService.RiskyAnswer = _ => true;
         DownloadService.Notified += (text, _) => { notices.Add(text); Log("  (thông báo) " + text); };
         w.Closing += (_, _) => Log("  (cửa sổ chính đang đóng)\n" + System.Environment.StackTrace);
         Application.Current.DispatcherUnhandledException += (_, e) => Log("  (lỗi giao diện) " + e.Exception);
@@ -68,6 +71,8 @@ public sealed class SelfTest(MainWindow w, string outDir)
             await Step("Tải file qua AB Download Manager", TestAbdm);
             await Step("Cửa sổ ẩn danh", TestIncognito);
             await Step("Thanh AI", TestAi);
+            await Step("Khoá công cụ nhà phát triển", TestDevToolsLock);
+            await Step("Bảo mật trang web", TestWebSecurity);
             await Step("Giao diện sáng / tối", TestTheme);
             await Step("Nút Tông (YouTube)", TestTong);
             await Step("Cài đặt, cập nhật", TestSettings);
@@ -82,6 +87,8 @@ public sealed class SelfTest(MainWindow w, string outDir)
                 App.Settings.AdBlockEnabled, App.Settings.DarkTheme, App.Settings.ShowAiPanel, App.Settings.RamLimitMb) = saved;
             App.Settings.Save();
             DownloadService.SilentAbdm = false;
+            SitePermissions.TestAnswer = null;
+            DownloadService.RiskyAnswer = null;
             Log($"\nKết quả: {_pass} đạt, {_fail} lỗi.");
             Log("XONG");
             _server?.Dispose();
@@ -277,12 +284,29 @@ public sealed class SelfTest(MainWindow w, string outDir)
         Check("File có virus (EICAR) bị báo và xoá", ev != null && gone && (ev.Status.Contains("virus") || ev.Status.Contains("chặn")) && notices.Count > noticeCount,
             ev?.Status ?? "không có lượt tải");
 
+        // Tải file .exe mà người dùng bấm "Không": không tải, không có file.
+        DownloadService.RiskyAnswer = _ => false;
+        var asked0 = DownloadService.RiskyAskCount;
+        count = DownloadService.Items.Count;
+        tab.Navigate(_server.Base + "file.bin?name=HD-thu-tu-choi.exe");
+        await WaitUntil(() => DownloadService.RiskyAskCount > asked0, 20);
+        await Task.Delay(2500);
+        var refusedFiles = Directory.GetFiles(DownloadService.DownloadsFolder, "HD-thu-tu-choi*");
+        Check("Hỏi trước khi tải file .exe; bấm Không thì không tải", DownloadService.RiskyAskCount > asked0 &&
+            DownloadService.Items.Count == count && refusedFiles.Length == 0, $"đã hỏi {DownloadService.RiskyAskCount - asked0} lần, file còn lại: {refusedFiles.Length}");
+        foreach (var f in refusedFiles)
+            File.Delete(f);
+        DownloadService.RiskyAnswer = _ => true;
+        Check("Không hỏi khi tải file thường (.pdf, .zip, .mp3)", !DefenderScanner.IsRisky("a.pdf") && !DefenderScanner.IsRisky("b.zip") && !DefenderScanner.IsRisky("c.mp3"));
+
         // File .exe tải qua http (không mã hoá): trình duyệt giữ lại chờ người dùng xác nhận.
         count = DownloadService.Items.Count;
+        var asked1 = DownloadService.RiskyAskCount;
         tab.Navigate(_server.Base + "file.bin?name=HD-thu-chuong-trinh.exe");
         await WaitUntil(() => DownloadService.Items.Count > count && (Final(DownloadService.Items[0]) || DownloadService.Items[0].Status.Contains("cảnh báo")), 60);
         var exe = DownloadService.Items.Count > count ? DownloadService.Items[0] : null;
         Check("File .exe không rõ nguồn: báo cho người dùng, không tự mở", exe != null && !exe.Status.StartsWith("Đang"), exe?.Status ?? "");
+        Check("Bấm Có thì vẫn tải file .exe (đã hỏi trước)", exe != null && DownloadService.RiskyAskCount > asked1, exe?.Status ?? "không có lượt tải");
         Log($"  bảng tải xuống của WebView2 đang mở: {tab.Core!.IsDefaultDownloadDialogOpen}");
         await Shot("05a-canh-bao-exe");
         try { exe?.Operation?.Cancel(); } catch { }
@@ -350,6 +374,90 @@ public sealed class SelfTest(MainWindow w, string outDir)
         if (inc.IncognitoDeleteTask != null)
             await Task.WhenAny(inc.IncognitoDeleteTask, Task.Delay(30000));
         Check("Đóng cửa sổ ẩn danh thì xoá hồ sơ tạm", !Directory.Exists(folder), folder);
+    }
+
+    async Task TestDevToolsLock()
+    {
+        var tab = w.Active!;
+        Check("Tab: tắt DevTools (F12, chuột phải Kiểm tra)", !tab.Core!.Settings.AreDevToolsEnabled);
+        var ai = w.AiView?.CoreWebView2;
+        if (ai != null)
+            Check("Khung AI: tắt DevTools", !ai.Settings.AreDevToolsEnabled);
+        const System.Windows.Input.ModifierKeys C = System.Windows.Input.ModifierKeys.Control, S = System.Windows.Input.ModifierKeys.Shift;
+        Check("Khoá phím F12, Ctrl+Shift+I/J/C, Ctrl+U",
+            DevToolsLock.IsBlockedKey(System.Windows.Input.Key.F12, System.Windows.Input.ModifierKeys.None) &&
+            DevToolsLock.IsBlockedKey(System.Windows.Input.Key.I, C | S) && DevToolsLock.IsBlockedKey(System.Windows.Input.Key.J, C | S) &&
+            DevToolsLock.IsBlockedKey(System.Windows.Input.Key.C, C | S) && DevToolsLock.IsBlockedKey(System.Windows.Input.Key.U, C));
+        Check("Phím thường vẫn dùng được (Ctrl+T, Ctrl+C, Ctrl+I, gõ chữ U)",
+            !DevToolsLock.IsBlockedKey(System.Windows.Input.Key.T, C) && !DevToolsLock.IsBlockedKey(System.Windows.Input.Key.C, C) &&
+            !DevToolsLock.IsBlockedKey(System.Windows.Input.Key.I, C) && !DevToolsLock.IsBlockedKey(System.Windows.Input.Key.U, System.Windows.Input.ModifierKeys.None));
+        await NavigateAndWait(tab, _server!.Base + "page.html", 20);
+        await NavigateAndWait(tab, "view-source:" + _server.Base + "page.html", 10);
+        await Task.Delay(800);
+        var src = tab.Core!.Source ?? "";
+        Check("Không mở được trang xem mã nguồn (view-source:)",
+            !tab.Url.StartsWith("view-source", StringComparison.OrdinalIgnoreCase) && !src.StartsWith("view-source", StringComparison.OrdinalIgnoreCase), src);
+        var cdp = await tab.Core.CallDevToolsProtocolMethodAsync("Runtime.evaluate", "{\"expression\":\"20+22\",\"returnByValue\":true}");
+        Check("Lệnh nội bộ của app (dùng cho nút Tông) vẫn chạy", cdp.Contains("42"), cdp);
+    }
+
+    async Task TestWebSecurity()
+    {
+        var tab = w.Active!;
+        Check("Chặn trang lừa đảo, mã độc (Microsoft Defender SmartScreen) đang bật", tab.Core!.Settings.IsReputationCheckingRequired);
+        var fresh = new AppSettings();
+        Check("Mặc định: bắt buộc https, chặn quảng cáo và theo dõi, chống lấy dấu vân tay",
+            fresh.HttpsOnlyMode && fresh.AdBlockEnabled && fresh.AntiFingerprintEnabled);
+
+        var savedHttps = App.Settings.HttpsOnlyMode;
+        try
+        {
+            App.Settings.HttpsOnlyMode = true;
+            var up = SecurityShield.TryUpgradeToHttps("http://example.com/a?b=1", out var https) && https == "https://example.com/a?b=1";
+            var local = !SecurityShield.TryUpgradeToHttps(_server!.Base, out _);
+            Check("Bắt buộc https: http tự chuyển sang https (trừ máy này)", up && local, https);
+            Check("Nhận ra trang không an toàn",
+                SecurityShield.IsInsecurePage("http://example.com/") && !SecurityShield.IsInsecurePage("https://example.com/") &&
+                !SecurityShield.IsInsecurePage(_server.Base) && !SecurityShield.IsInsecurePage("view-source:http://example.com/"));
+
+            // Trang http thật trên mạng: thanh địa chỉ hiện "Không an toàn".
+            App.Settings.HttpsOnlyMode = false;
+            await NavigateAndWait(tab, "http://neverssl.com", 30);
+            await WaitUntil(() => tab.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase), 10);
+            await Task.Delay(800);
+            Check("Trang http hiện cảnh báo \"Không an toàn\" trên thanh địa chỉ", w.AddressWarningShown, tab.Url);
+            await Shot("07-canh-bao-khong-an-toan");
+        }
+        finally
+        {
+            App.Settings.HttpsOnlyMode = savedHttps;
+        }
+        await NavigateAndWait(tab, _server.Base + "page.html", 20);
+        await Task.Delay(500);
+        Check("Trang https/máy này không hiện cảnh báo", !w.AddressWarningShown, tab.Url);
+
+        // Trang xin vị trí: phải hỏi người dùng; bấm Không thì trang bị từ chối, hỏi một lần mỗi phiên.
+        var asked = SitePermissions.AskCount;
+        SitePermissions.TestAnswer = (_, _) => false;
+        try
+        {
+            const string ask = "window.__geo='cho'; navigator.geolocation.getCurrentPosition(()=>window.__geo='duoc', e=>window.__geo='loi'+e.code); 1";
+            await Eval(tab.Core!, ask);
+            var geo = "";
+            for (var k = 0; k < 60 && (geo = await Eval(tab.Core!, "window.__geo")) == "\"cho\""; k++)
+                await Task.Delay(250);
+            Check("Trang xin vị trí: hỏi người dùng trước, bấm Không thì bị từ chối",
+                SitePermissions.AskCount == asked + 1 && geo == "\"loi1\"", $"đã hỏi {SitePermissions.AskCount - asked} lần, kết quả {geo}");
+            await Eval(tab.Core!, ask);
+            for (var k = 0; k < 60 && (geo = await Eval(tab.Core!, "window.__geo")) == "\"cho\""; k++)
+                await Task.Delay(250);
+            Check("Trang hỏi lại trong cùng phiên: nhớ lựa chọn, không hỏi lần nữa",
+                SitePermissions.AskCount == asked + 1 && geo == "\"loi1\"", geo);
+        }
+        finally
+        {
+            SitePermissions.TestAnswer = (_, _) => true;
+        }
     }
 
     async Task TestAi()
@@ -505,7 +613,7 @@ public sealed class SelfTest(MainWindow w, string outDir)
         sw.Close();
         var r = await UpdateChecker.CheckAsync("");
         Check("Kiểm tra cập nhật khi chưa có máy chủ: báo chưa cấu hình", !r.Configured);
-        Check("Phiên bản app", App.VersionText == "1.0.15", App.VersionText);
+        Check("Phiên bản app", App.VersionText == "1.0.16", App.VersionText);
         Check("Tự cập nhật mặc định hỏi bản mới trên GitHub", App.Settings.UpdateUrl == AppSettings.DefaultUpdateUrl, App.Settings.UpdateUrl);
         var gh = await UpdateChecker.CheckAsync(AppSettings.DefaultUpdateUrl);
         Log($"  (cập nhật từ GitHub) đọc được: {gh.Ok}, bản mới nhất {gh.Latest}, tải: {gh.DownloadUrl} {gh.Error}");

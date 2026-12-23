@@ -27,6 +27,15 @@ public static class SecurityShield
         return true;
     }
 
+    /// <summary>Trang http (không mã hoá) trên mạng: hiện cảnh báo "Không an toàn". Máy này (localhost) không tính.</summary>
+    public static bool IsInsecurePage(string? url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return false;
+        if (!u.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase)) return false;
+        var host = u.IdnHost;
+        return !(host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host == "127.0.0.1" || host == "[::1]" || host == "::1");
+    }
+
     public const string AntiFingerprintScript = """
         (() => {
             if (window.__hdAntiFp) return;

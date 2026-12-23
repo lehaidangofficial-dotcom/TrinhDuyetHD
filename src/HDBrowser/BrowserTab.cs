@@ -128,6 +128,8 @@ public sealed class BrowserTab
         s.IsZoomControlEnabled = true;
         s.IsPasswordAutosaveEnabled = !_owner.IsIncognito;
         s.IsGeneralAutofillEnabled = !_owner.IsIncognito;
+        DevToolsLock.Apply(core); // không cho mở F12 / Kiểm tra / xem mã nguồn
+        SitePermissions.Attach(core, _owner, _owner.IsIncognito); // hỏi trước khi dùng camera / micro / vị trí
         try { core.Profile.PreferredColorScheme = CoreWebView2PreferredColorScheme.Auto; } catch { }
         core.SetVirtualHostNameToFolderMapping(App.NewTabHost, App.NewTabFolder, CoreWebView2HostResourceAccessKind.DenyCors);
         core.SetVirtualHostNameToFolderMapping(App.OldNewTabHost, App.NewTabFolder, CoreWebView2HostResourceAccessKind.DenyCors);
@@ -136,6 +138,11 @@ public sealed class BrowserTab
         core.SourceChanged += (_, _) => { Url = core.Source; Raise(); };
         core.NavigationStarting += (_, e) =>
         {
+            if (DevToolsLock.IsBlockedUrl(e.Uri))
+            {
+                e.Cancel = true;
+                return;
+            }
             if (SecurityShield.TryUpgradeToHttps(e.Uri, out var httpsUrl))
             {
                 e.Cancel = true;
@@ -183,6 +190,11 @@ public sealed class BrowserTab
         core.IsMutedChanged += (_, _) => { IsMuted = core.IsMuted; Raise(); };
         core.NewWindowRequested += (_, e) =>
         {
+            if (DevToolsLock.IsBlockedUrl(e.Uri))
+            {
+                e.Handled = true;
+                return;
+            }
             if (!App.Settings.AdBlockEnabled)
             {
                 _owner.OnNewWindowRequested(this, e);

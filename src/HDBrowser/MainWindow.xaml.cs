@@ -608,6 +608,13 @@ public partial class MainWindow : Window
         var secure = t.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && !t.IsNewTabPage;
         AddressIcon.Text = t.IsNewTabPage ? "" : secure ? "" : "";
         AddressIcon.ToolTip = secure ? "Kết nối bảo mật (HTTPS)" : t.IsNewTabPage ? null : "Kết nối không mã hoá";
+        // Trang http trên mạng: cảnh báo "Không an toàn" ngay trong thanh địa chỉ.
+        var insecure = !t.IsNewTabPage && SecurityShield.IsInsecurePage(t.Url);
+        AddressWarn.Visibility = insecure ? Visibility.Visible : Visibility.Collapsed;
+        AddressBox.Padding = insecure ? new Thickness(106, 2, 6, 2) : new Thickness(15, 2, 6, 2);
+        AddressIcon.SetResourceReference(TextBlock.ForegroundProperty, insecure ? "WarnBrush" : "SubTextBrush");
+        if (insecure)
+            AddressIcon.ToolTip = "Trang không an toàn: kết nối không mã hoá, đừng nhập mật khẩu hay số thẻ ở đây";
         ShieldCount.Text = t.BlockedCount.ToString();
         ShieldIcon.SetResourceReference(TextBlock.ForegroundProperty, App.Settings.AdBlockEnabled ? "GoodBrush" : "SubTextBrush");
         VideoButton.IsEnabled = !t.IsNewTabPage && (t.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || t.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
@@ -838,6 +845,8 @@ public partial class MainWindow : Window
     }
 
     public WebView2? AiView => _aiView;
+    /// <summary>Đang hiện cảnh báo "Không an toàn" trên thanh địa chỉ (tự kiểm tra đọc).</summary>
+    public bool AddressWarningShown => AddressWarn.Visibility == Visibility.Visible;
     public string AiService => _aiService;
 
     public void ShowAiPanel(bool show)
@@ -882,6 +891,9 @@ public partial class MainWindow : Window
         core.Settings.IsReputationCheckingRequired = true;
         core.Settings.AreHostObjectsAllowed = false;
         core.Settings.IsWebMessageEnabled = true;
+        DevToolsLock.Apply(core);
+        SitePermissions.Attach(core, this, IsIncognito);
+        core.NavigationStarting += (_, e) => { if (DevToolsLock.IsBlockedUrl(e.Uri)) e.Cancel = true; };
         core.WebMessageReceived += OnAiWebMessageReceived;
         await core.AddScriptToExecuteOnDocumentCreatedAsync(AiBridgeScript);
         core.NewWindowRequested += (_, e) =>
@@ -1250,7 +1262,8 @@ public partial class MainWindow : Window
         var alt = Keyboard.Modifiers.HasFlag(ModifierKeys.Alt);
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var handled = true;
-        if (ctrl && shift && key == Key.N) new MainWindow(true).Show();
+        if (DevToolsLock.IsBlockedKey(key, Keyboard.Modifiers)) { } // khoá F12, Ctrl+Shift+I/J/C, Ctrl+U
+        else if (ctrl && shift && key == Key.N) new MainWindow(true).Show();
         else if (ctrl && shift && key == Key.T) ReopenClosedTab();
         else if (ctrl && shift && key == Key.P) _ = TogglePictureInPictureAsync();
         else if (ctrl && shift && key == Key.S) _ = SummarizePageAsync();
