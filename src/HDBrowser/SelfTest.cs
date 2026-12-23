@@ -68,6 +68,7 @@ public sealed class SelfTest(MainWindow w, string outDir)
             await Step("Tải file qua AB Download Manager", TestAbdm);
             await Step("Cửa sổ ẩn danh", TestIncognito);
             await Step("Thanh AI", TestAi);
+            await Step("Khoá công cụ nhà phát triển", TestDevToolsLock);
             await Step("Giao diện sáng / tối", TestTheme);
             await Step("Nút Tông (YouTube)", TestTong);
             await Step("Cài đặt, cập nhật", TestSettings);
@@ -352,6 +353,31 @@ public sealed class SelfTest(MainWindow w, string outDir)
         Check("Đóng cửa sổ ẩn danh thì xoá hồ sơ tạm", !Directory.Exists(folder), folder);
     }
 
+    async Task TestDevToolsLock()
+    {
+        var tab = w.Active!;
+        Check("Tab: tắt DevTools (F12, chuột phải Kiểm tra)", !tab.Core!.Settings.AreDevToolsEnabled);
+        var ai = w.AiView?.CoreWebView2;
+        if (ai != null)
+            Check("Khung AI: tắt DevTools", !ai.Settings.AreDevToolsEnabled);
+        const System.Windows.Input.ModifierKeys C = System.Windows.Input.ModifierKeys.Control, S = System.Windows.Input.ModifierKeys.Shift;
+        Check("Khoá phím F12, Ctrl+Shift+I/J/C, Ctrl+U",
+            DevToolsLock.IsBlockedKey(System.Windows.Input.Key.F12, System.Windows.Input.ModifierKeys.None) &&
+            DevToolsLock.IsBlockedKey(System.Windows.Input.Key.I, C | S) && DevToolsLock.IsBlockedKey(System.Windows.Input.Key.J, C | S) &&
+            DevToolsLock.IsBlockedKey(System.Windows.Input.Key.C, C | S) && DevToolsLock.IsBlockedKey(System.Windows.Input.Key.U, C));
+        Check("Phím thường vẫn dùng được (Ctrl+T, Ctrl+C, Ctrl+I, gõ chữ U)",
+            !DevToolsLock.IsBlockedKey(System.Windows.Input.Key.T, C) && !DevToolsLock.IsBlockedKey(System.Windows.Input.Key.C, C) &&
+            !DevToolsLock.IsBlockedKey(System.Windows.Input.Key.I, C) && !DevToolsLock.IsBlockedKey(System.Windows.Input.Key.U, System.Windows.Input.ModifierKeys.None));
+        await NavigateAndWait(tab, _server!.Base + "page.html", 20);
+        await NavigateAndWait(tab, "view-source:" + _server.Base + "page.html", 10);
+        await Task.Delay(800);
+        var src = tab.Core!.Source ?? "";
+        Check("Không mở được trang xem mã nguồn (view-source:)",
+            !tab.Url.StartsWith("view-source", StringComparison.OrdinalIgnoreCase) && !src.StartsWith("view-source", StringComparison.OrdinalIgnoreCase), src);
+        var cdp = await tab.Core.CallDevToolsProtocolMethodAsync("Runtime.evaluate", "{\"expression\":\"20+22\",\"returnByValue\":true}");
+        Check("Lệnh nội bộ của app (dùng cho nút Tông) vẫn chạy", cdp.Contains("42"), cdp);
+    }
+
     async Task TestAi()
     {
         w.ShowAiPanel(true);
@@ -505,7 +531,7 @@ public sealed class SelfTest(MainWindow w, string outDir)
         sw.Close();
         var r = await UpdateChecker.CheckAsync("");
         Check("Kiểm tra cập nhật khi chưa có máy chủ: báo chưa cấu hình", !r.Configured);
-        Check("Phiên bản app", App.VersionText == "1.0.15", App.VersionText);
+        Check("Phiên bản app", App.VersionText == "1.0.16", App.VersionText);
         Check("Tự cập nhật mặc định hỏi bản mới trên GitHub", App.Settings.UpdateUrl == AppSettings.DefaultUpdateUrl, App.Settings.UpdateUrl);
         var gh = await UpdateChecker.CheckAsync(AppSettings.DefaultUpdateUrl);
         Log($"  (cập nhật từ GitHub) đọc được: {gh.Ok}, bản mới nhất {gh.Latest}, tải: {gh.DownloadUrl} {gh.Error}");

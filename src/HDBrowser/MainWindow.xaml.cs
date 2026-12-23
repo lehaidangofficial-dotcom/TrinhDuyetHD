@@ -882,6 +882,8 @@ public partial class MainWindow : Window
         core.Settings.IsReputationCheckingRequired = true;
         core.Settings.AreHostObjectsAllowed = false;
         core.Settings.IsWebMessageEnabled = true;
+        DevToolsLock.Apply(core);
+        core.NavigationStarting += (_, e) => { if (DevToolsLock.IsBlockedUrl(e.Uri)) e.Cancel = true; };
         core.WebMessageReceived += OnAiWebMessageReceived;
         await core.AddScriptToExecuteOnDocumentCreatedAsync(AiBridgeScript);
         core.NewWindowRequested += (_, e) =>
@@ -1250,7 +1252,8 @@ public partial class MainWindow : Window
         var alt = Keyboard.Modifiers.HasFlag(ModifierKeys.Alt);
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var handled = true;
-        if (ctrl && shift && key == Key.N) new MainWindow(true).Show();
+        if (DevToolsLock.IsBlockedKey(key, Keyboard.Modifiers)) { } // khoá F12, Ctrl+Shift+I/J/C, Ctrl+U
+        else if (ctrl && shift && key == Key.N) new MainWindow(true).Show();
         else if (ctrl && shift && key == Key.T) ReopenClosedTab();
         else if (ctrl && shift && key == Key.P) _ = TogglePictureInPictureAsync();
         else if (ctrl && shift && key == Key.S) _ = SummarizePageAsync();
