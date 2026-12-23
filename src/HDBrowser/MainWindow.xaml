@@ -81,6 +81,9 @@
                     <TextBlock x:Name="AddressIcon" Text="&#xE72E;" FontFamily="{StaticResource IconFont}" FontSize="13"
                                Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" Margin="13,0,0,0"
                                HorizontalAlignment="Left" IsHitTestVisible="False"/>
+                    <TextBlock x:Name="AddressWarn" Text="Không an toàn" Visibility="Collapsed" IsHitTestVisible="False"
+                               Foreground="{DynamicResource WarnBrush}" FontWeight="SemiBold" FontSize="12.5"
+                               VerticalAlignment="Center" HorizontalAlignment="Left" Margin="33,0,0,0"/>
                     <TextBlock x:Name="AddressHint" Text="Tìm trên Google hoặc nhập địa chỉ web" IsHitTestVisible="False"
                                Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" Margin="35,0,0,0" FontSize="13.5"/>
                 </Grid>

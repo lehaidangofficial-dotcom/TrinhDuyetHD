@@ -59,6 +59,32 @@ public static class DownloadService
     /// <summary>Đặt true khi tự kiểm tra: AB DM thêm và tải luôn, không mở hộp thoại.</summary>
     public static bool SilentAbdm { get; set; }
 
+    /// <summary>Chỉ dùng khi tự kiểm tra: trả lời thay người dùng khi tải file chạy được (tên file) → vẫn tải?</summary>
+    public static Func<string, bool>? RiskyAnswer { get; set; }
+
+    /// <summary>Số lần đã hỏi trước khi tải file chạy được (tự kiểm tra đọc).</summary>
+    public static int RiskyAskCount { get; private set; }
+
+    static async Task<bool> ConfirmRiskyDownloadAsync(string name, string uri)
+    {
+        RiskyAskCount++;
+        if (RiskyAnswer != null)
+            return RiskyAnswer(name);
+        var host = Uri.TryCreate(uri, UriKind.Absolute, out var u) ? u.Host : uri;
+        var ext = Path.GetExtension(name.TrimEnd(' ', '.'));
+        var text = $"Tệp \"{name}\" là loại tệp chạy được chương trình ({ext}) và có thể gây hại cho máy.\n" +
+                   $"Nguồn: {host}\n\nChỉ tải nếu bạn tin nguồn này. Vẫn tải về?";
+        const string caption = "Trình duyệt HD – Cảnh báo tải tệp";
+        return await Application.Current.Dispatcher.InvokeAsync(() =>
+        {
+            var owner = Application.Current.MainWindow;
+            var r = owner != null
+                ? MessageBox.Show(owner, text, caption, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+                : MessageBox.Show(text, caption, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            return r == MessageBoxResult.Yes;
+        });
+    }
+
     public static string DownloadsFolder
     {
         get
@@ -82,6 +108,13 @@ public static class DownloadService
                 var uri = op.Uri;
                 var page = core.Source;
                 var s = App.Settings;
+
+                // File chạy được (.exe, .msi, .bat...): hỏi trước khi tải.
+                if (DefenderScanner.IsRisky(name) && !await ConfirmRiskyDownloadAsync(name, uri))
+                {
+                    e.Cancel = true;
+                    return;
+                }
 
                 if (s.UseAbDownloadManager && !incognito && AbdmClient.IsInstalled &&
                     (uri.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || uri.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
