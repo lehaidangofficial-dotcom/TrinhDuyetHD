@@ -102,8 +102,25 @@ public sealed class BrowserTab
             Navigate(string.IsNullOrWhiteSpace(url) ? "" : url!);
     }
 
+    async Task ReadPageLangAsync(CoreWebView2 core)
+    {
+        try
+        {
+            var lang = System.Text.Json.JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync("(document.documentElement.lang||'').slice(0,12)")) ?? "";
+            if (lang != PageLang)
+            {
+                PageLang = lang;
+                Raise();
+            }
+        }
+        catch
+        {
+        }
+    }
+
     async Task InstallScriptsAsync(CoreWebView2 core)
     {
+        _frames.Clear();
         try { await core.AddScriptToExecuteOnDocumentCreatedAsync(VolumeScript); } catch { }
         await ApplyYouTubeScriptToCoreAsync(core);
         if (App.Settings.AntiFingerprintEnabled)
@@ -111,7 +128,57 @@ public sealed class BrowserTab
             try { await core.AddScriptToExecuteOnDocumentCreatedAsync(SecurityShield.AntiFingerprintScript); } catch { }
         }
         try { await core.AddScriptToExecuteOnDocumentCreatedAsync(SecurityShield.MouseGesturesScript); } catch { }
+        try { _vnScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(VietTyping.Script()); } catch { }
+        if (!_owner.IsIncognito)
+        {
+            try { await core.AddScriptToExecuteOnDocumentCreatedAsync(EmbeddedScripts.Get("pwmgr.js")); } catch { }
+            try { await core.AddScriptToExecuteOnDocumentCreatedAsync(EmbeddedScripts.Get("cws.js")); } catch { }
+        }
         DownloadService.Attach(core, _owner.IsIncognito);
+    }
+
+    string? _vnScriptId;
+    readonly List<CoreWebView2Frame> _frames = [];
+
+    /// <summary>Ngôn ngữ trang (thẻ lang), để gợi ý dịch.</summary>
+    public string PageLang { get; private set; } = "";
+
+    /// <summary>Đổi chế độ bộ gõ tiếng Việt cho trang đang mở và các trang mở sau trong tab này.</summary>
+    public async Task ApplyVietTypingAsync()
+    {
+        var core = Core;
+        if (core == null)
+            return;
+        try
+        {
+            if (_vnScriptId != null)
+                core.RemoveScriptToExecuteOnDocumentCreated(_vnScriptId);
+            _vnScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(VietTyping.Script());
+            await core.ExecuteScriptAsync(VietTyping.SetScript());
+            foreach (var f in _frames.ToList())
+            {
+                try { await f.ExecuteScriptAsync(VietTyping.SetScript()); } catch { }
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    /// <summary>Gửi mật khẩu đã lưu cho trang, chỉ khi trang vẫn đúng tên miền vừa hỏi.</summary>
+    void SendPasswords(CoreWebView2 core, Uri src)
+    {
+        if (_owner.IsIncognito || !App.Settings.PasswordManagerEnabled)
+            return;
+        var loopback = src.IsLoopback;
+        if (src.Scheme != "https" && !loopback)
+            return; // trang http không mã hoá: không tự điền mật khẩu
+        var list = PasswordVault.Find(src.IdnHost).Select(e => new { u = e.Username, p = e.Password }).Take(20).ToList();
+        if (list.Count == 0)
+            return;
+        if (!Uri.TryCreate(core.Source, UriKind.Absolute, out var now) || !now.IdnHost.Equals(src.IdnHost, StringComparison.OrdinalIgnoreCase))
+            return;
+        core.PostWebMessageAsJson(System.Text.Json.JsonSerializer.Serialize(new { __hdPwFill = list }));
     }
 
     void Configure(CoreWebView2 core)
@@ -126,7 +193,8 @@ public sealed class BrowserTab
         s.AreHostObjectsAllowed = false;
         s.AreDefaultContextMenusEnabled = true;
         s.IsZoomControlEnabled = true;
-        s.IsPasswordAutosaveEnabled = !_owner.IsIncognito;
+        // Trình duyệt HD tự lưu/điền mật khẩu (xem được, nhập được, đồng bộ được); mật khẩu WebView2 đã lưu trước đây vẫn tự điền.
+        s.IsPasswordAutosaveEnabled = !_owner.IsIncognito && !App.Settings.PasswordManagerEnabled;
         s.IsGeneralAutofillEnabled = !_owner.IsIncognito;
         DevToolsLock.Apply(core); // không cho mở F12 / Kiểm tra / xem mã nguồn
         SitePermissions.Attach(core, _owner, _owner.IsIncognito); // hỏi trước khi dùng camera / micro / vị trí
@@ -182,8 +250,15 @@ public sealed class BrowserTab
                 _ = ApplyVolumeAsync();
             if (App.Settings.AdBlockEnabled)
                 _ = ApplyCosmeticCssAsync(core);
+            _ = ReadPageLangAsync(core);
         };
         core.HistoryChanged += (_, _) => Raise();
+        core.FrameCreated += (_, e) =>
+        {
+            var f = e.Frame;
+            _frames.Add(f);
+            f.Destroyed += (_, _) => _frames.Remove(f);
+        };
         core.FaviconChanged += async (_, _) => await LoadFaviconAsync(core);
         core.StatusBarTextChanged += (_, _) => { StatusText = core.StatusBarText; Raise(); };
         core.IsDocumentPlayingAudioChanged += (_, _) => { PlayingAudio = core.IsDocumentPlayingAudio; Raise(); };
@@ -239,6 +314,36 @@ public sealed class BrowserTab
                 var root = doc.RootElement;
                 if (root.ValueKind != System.Text.Json.JsonValueKind.Object)
                     return;
+                if (root.TryGetProperty("__hdVnToggle", out System.Text.Json.JsonElement _))
+                {
+                    _owner.ToggleVietTyping(fromShortcut: true);
+                    return;
+                }
+                if (root.TryGetProperty("__hdPwReq", out System.Text.Json.JsonElement _))
+                {
+                    SendPasswords(core, src);
+                    return;
+                }
+                if (root.TryGetProperty("__hdPwSave", out System.Text.Json.JsonElement _))
+                {
+                    var user = root.TryGetProperty("u", out var pu) && pu.ValueKind == System.Text.Json.JsonValueKind.String ? pu.GetString() ?? "" : "";
+                    var pass = root.TryGetProperty("p", out var pp) && pp.ValueKind == System.Text.Json.JsonValueKind.String ? pp.GetString() ?? "" : "";
+                    if (pass.Length > 0 && pass.Length <= 500 && user.Length <= 200)
+                        _owner.OfferSavePassword(this, src.IdnHost.ToLowerInvariant(), user, pass, src.Scheme == "https" || src.IsLoopback);
+                    return;
+                }
+                if (root.TryGetProperty("__hdPwUsed", out System.Text.Json.JsonElement _))
+                {
+                    var user = root.TryGetProperty("u", out var pu) && pu.ValueKind == System.Text.Json.JsonValueKind.String ? pu.GetString() ?? "" : "";
+                    PasswordVault.MarkUsed(src.IdnHost, user);
+                    return;
+                }
+                if (root.TryGetProperty("__hdCwsInstall", out var cws) && cws.ValueKind == System.Text.Json.JsonValueKind.String)
+                {
+                    if (src.Host.Equals("chromewebstore.google.com", StringComparison.OrdinalIgnoreCase) && src.Scheme == "https")
+                        _owner.InstallFromWebStore(cws.GetString() ?? "");
+                    return;
+                }
                 if (root.TryGetProperty("__hdVolume", out var hdVol) && hdVol.ValueKind == System.Text.Json.JsonValueKind.Number)
                 {
                     if (hdVol.TryGetDouble(out var pageVol))

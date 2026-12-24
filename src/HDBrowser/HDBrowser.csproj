@@ -37,6 +37,7 @@
     <Content Include="Assets\logo-256.png" Link="Assets\newtab\logo.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <EmbeddedResource Include="Scripts\*.js" LogicalName="HDBrowser.Scripts.%(Filename)%(Extension)" />
     <Content Include="Assets\adblock-base.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

@@ -13,6 +13,8 @@ public sealed class ExtensionEntry
     public string Name => string.IsNullOrWhiteSpace(Extension.Name) ? Extension.Id : Extension.Name;
     public string StatusLine => $"{(Extension.IsEnabled ? "Đang bật" : "Đang tắt")} · ID: {Extension.Id}";
     public string ToggleLabel => Extension.IsEnabled ? "Tắt" : "Bật";
+    public string? Page { get; init; }
+    public Visibility OpenVisibility => Page != null && Extension.IsEnabled ? Visibility.Visible : Visibility.Collapsed;
 }
 
 public partial class ExtensionsWindow : Window
@@ -63,8 +65,8 @@ public partial class ExtensionsWindow : Window
             AddButton.IsEnabled = false;
             RefreshButton.IsEnabled = false;
             StatusText.Text = App.Settings.DeveloperExtensionsEnabled
-                ? "Chế độ nhà phát triển đã được bật trong cài đặt. Hãy khởi động lại Trình duyệt HD để áp dụng."
-                : "Chế độ nhà phát triển đang tắt. Đánh dấu ô phía trên rồi khởi động lại Trình duyệt HD để cài tiện ích.";
+                ? "Tiện ích mở rộng đã được bật. Hãy khởi động lại Trình duyệt HD để áp dụng."
+                : "Tiện ích mở rộng đang tắt. Đánh dấu ô bên dưới rồi khởi động lại Trình duyệt HD để cài tiện ích.";
             return;
         }
 
@@ -72,11 +74,11 @@ public partial class ExtensionsWindow : Window
         AddButton.IsEnabled = profile != null;
         RefreshButton.IsEnabled = profile != null;
         if (!App.Settings.DeveloperExtensionsEnabled)
-            StatusText.Text = "Bạn đã tắt chế độ nhà phát triển. Thay đổi sẽ có hiệu lực sau khi khởi động lại Trình duyệt HD.";
+            StatusText.Text = "Bạn đã tắt tiện ích mở rộng. Thay đổi có hiệu lực sau khi khởi động lại Trình duyệt HD.";
         else if (profile == null)
             StatusText.Text = "Chưa có tab web sẵn sàng. Hãy mở một tab rồi bấm Làm mới.";
         else
-            StatusText.Text = $"Sẵn sàng cài tiện ích chưa đóng gói ({_items.Count} tiện ích đã cài).";
+            StatusText.Text = $"{_items.Count} tiện ích đã cài.";
     }
 
     async Task RefreshAsync()
@@ -99,7 +101,10 @@ public partial class ExtensionsWindow : Window
         {
             var list = await profile.GetBrowserExtensionsAsync();
             foreach (var ext in list.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase))
-                _items.Add(new ExtensionEntry { Extension = ext });
+            {
+                var (popup, options) = App.Settings.ExtensionFolders.TryGetValue(ext.Id, out var dir) ? ChromeStore.ReadPages(dir) : (null, null);
+                _items.Add(new ExtensionEntry { Extension = ext, Page = popup ?? options });
+            }
             EmptyText.Visibility = _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             UpdateHeaderState();
         }
@@ -108,6 +113,41 @@ public partial class ExtensionsWindow : Window
             EmptyText.Visibility = Visibility.Visible;
             StatusText.Text = "Không đọc được danh sách tiện ích: " + ex.Message;
         }
+    }
+
+    void OpenStore_Click(object sender, RoutedEventArgs e) => _ = _owner.NewTabAsync("https://chromewebstore.google.com/");
+
+    async void StoreInstall_Click(object sender, RoutedEventArgs e)
+    {
+        var id = ChromeStore.ParseId(StoreLinkBox.Text);
+        if (id == null)
+        {
+            StatusText.Text = "Chưa nhận ra link. Hãy dán link trang tiện ích trên chromewebstore.google.com (có mã 32 chữ cái).";
+            return;
+        }
+        StoreInstallButton.IsEnabled = false;
+        StatusText.Text = "Đang tải và kiểm tra tiện ích…";
+        try
+        {
+            if (await _owner.InstallExtensionAsync(id, this))
+            {
+                StoreLinkBox.Text = "";
+                await RefreshAsync();
+                StatusText.Text = "Đã cài xong.";
+            }
+            else
+                UpdateHeaderState();
+        }
+        finally
+        {
+            StoreInstallButton.IsEnabled = true;
+        }
+    }
+
+    void Open_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is ExtensionEntry entry && entry.Page != null)
+            _owner.OpenExtensionPage(entry.Extension.Id, entry.Page, entry.Name);
     }
 
     void DevMode_Click(object sender, RoutedEventArgs e)
@@ -167,7 +207,9 @@ public partial class ExtensionsWindow : Window
         {
             AddButton.IsEnabled = false;
             StatusText.Text = "Đang cài tiện ích…";
-            await profile.AddBrowserExtensionAsync(folder);
+            var ext = await profile.AddBrowserExtensionAsync(folder);
+            App.Settings.ExtensionFolders[ext.Id] = folder;
+            App.Settings.Save();
             await RefreshAsync();
             StatusText.Text = $"Đã cài tiện ích \"{name}\".";
         }
@@ -212,7 +254,16 @@ public partial class ExtensionsWindow : Window
             return;
         try
         {
+            var id = entry.Extension.Id;
             await entry.Extension.RemoveAsync();
+            // Tiện ích cài từ Chrome Web Store: xoá luôn thư mục HD đã giải nén.
+            if (App.Settings.ExtensionFolders.TryGetValue(id, out var dir))
+            {
+                App.Settings.ExtensionFolders.Remove(id);
+                App.Settings.Save();
+                if (dir.StartsWith(ChromeStore.ExtensionsDir, StringComparison.OrdinalIgnoreCase))
+                    try { Directory.Delete(dir, true); } catch { }
+            }
             await RefreshAsync();
         }
         catch (Exception ex)
