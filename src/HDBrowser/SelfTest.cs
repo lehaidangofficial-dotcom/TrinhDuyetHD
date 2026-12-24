@@ -357,14 +357,16 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
     {
         var inc = new MainWindow(true);
         inc.Show();
-        await WaitUntil(() => inc.Active?.Core != null, 30);
+        // Đợi trang tab mới mở xong đã: nếu không, "tải xong" của nó bị nhận nhầm là của trang thử và cookie ghi sai trang.
+        await WaitUntil(() => inc.Active is { Core: not null, IsNewTabPage: true, IsLoading: false }, 30);
+        await Task.Delay(500);
         var folder = inc.IncognitoFolder!;
         Check("Cửa sổ ẩn danh dùng hồ sơ tạm riêng", Directory.Exists(folder) && folder.StartsWith(Path.GetTempPath()), folder);
         var tab = inc.Active!;
         await NavigateAndWait(tab, _server!.Base + "page.html?setcookie", 20);
         await Eval(tab.Core!, "document.cookie = 'hdtest=1; max-age=3600'; localStorage.setItem('hdtest','1'); 1");
         var c = await tab.Core!.CookieManager.GetCookiesAsync(_server.Base);
-        Check("Ẩn danh: có cookie trong phiên", c.Any(x => x.Name == "hdtest"));
+        Check("Ẩn danh: có cookie trong phiên", c.Any(x => x.Name == "hdtest"), tab.Core.Source);
         // Cookie ẩn danh không lọt sang cửa sổ thường.
         var normal = await w.Active!.Core!.CookieManager.GetCookiesAsync(_server.Base);
         Check("Cookie ẩn danh không lọt sang cửa sổ thường", normal.All(x => x.Name != "hdtest"));
