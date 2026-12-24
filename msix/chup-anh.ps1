@@ -60,33 +60,34 @@ function Open-App($arguments = '', $wait = 12) {
     $p
 }
 
+function Menu($name, $wait) {
+    Press (Find $p.Id $AE::AutomationIdProperty 'MenuButton'); Start-Sleep 1
+    Press (Find $p.Id $AE::NameProperty $name); Start-Sleep $wait
+}
+$blog = 'https://hongdangstudio.com/blog'
+
 Install-HdTest $Dist
+$p = Open-App '--incognito'
+Shot '8-an-danh'
+$p.CloseMainWindow() | Out-Null
+Start-Sleep 4
 $p = Open-App
 Shot '1-tab-moi'
-Keys '^t'; Keys 'https://vi.wikipedia.org/wiki/{%}C4{%}90{%}C3{%}A0n_b{%}E1{%}BA{%}A7u{ENTER}' 9
-Keys '^t'; Keys 'https://hongdangstudio.com{ENTER}' 10
-Shot '2-duyet-web'
 Keys '^t'; Keys 'https://vi.wikipedia.org/wiki/V{%}E1{%}BB{%}8Bnh_H{%}E1{%}BA{%}A1_Long{ENTER}' 9
 Shot '3-wikipedia'
-Press (Find $p.Id $AE::AutomationIdProperty 'MenuButton'); Start-Sleep 1
-Shot '4-menu'
-Keys '{ESC}'
-Press (Find $p.Id $AE::AutomationIdProperty 'MenuButton'); Start-Sleep 1
-Press (Find $p.Id $AE::NameProperty 'Chia đôi màn hình (xem 2 trang)'); Start-Sleep 12
-Shot '5-chia-doi'
+Keys '^t'; Keys 'https://hongdangstudio.com{ENTER}' 10
+Shot '2-duyet-web'
+Keys '^t'; Keys "$blog/quy-trinh-mix-nhac-tu-a-den-z{ENTER}" 10
+Menu 'Chia đôi màn hình (xem 2 trang)' 12
+Shot '4-chia-doi'
 Press (Find $p.Id $AE::AutomationIdProperty 'AiButton'); Start-Sleep 2
-Press (Find $p.Id $AE::AutomationIdProperty 'MenuButton'); Start-Sleep 1
-Press (Find $p.Id $AE::NameProperty 'Chế độ Đọc tập trung'); Start-Sleep 4
-Shot '6-doc-tap-trung'
-Press (Find $p.Id $AE::AutomationIdProperty 'MenuButton'); Start-Sleep 1
-Press (Find $p.Id $AE::NameProperty 'Cài đặt'); Start-Sleep 3
-Shot '7-cai-dat'
+Menu 'Chế độ Đọc tập trung' 4
+Shot '5-doc-tap-trung'
+Menu 'Cài đặt' 3
+Shot '6-cai-dat'
 Keys '{ESC}'
-Press (Find $p.Id $AE::AutomationIdProperty 'MenuButton'); Start-Sleep 1
-Press (Find $p.Id $AE::NameProperty 'Giao diện sáng'); Start-Sleep 2
-Shot '8-giao-dien-sang'
-$p.CloseMainWindow() | Out-Null
-Start-Sleep 5
-$p = Open-App '--incognito'
-Shot '9-an-danh'
+Menu 'Giao diện sáng' 2
+Keys '^t' 5
+Keys '{ESC}'
+Shot '7-giao-dien-sang'
 $p.CloseMainWindow() | Out-Null

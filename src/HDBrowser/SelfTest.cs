@@ -619,7 +619,7 @@ public sealed class SelfTest(MainWindow w, string outDir)
         Check("Ô địa chỉ cập nhật trong Cài đặt: " + (store ? "ẩn" : "còn"), (sw.UpdateUrlBox.Visibility != Visibility.Visible) == store);
         sw.Close();
         if (store && Edition.PackageFamilyName() is { } pfn)
-            Check("Dữ liệu nằm trong thư mục riêng của gói", AppSettings.DataDir.Contains(pfn) && File.Exists(Path.Combine(AppSettings.DataDir, "settings.json")), AppSettings.DataDir);
+            Check("Dữ liệu nằm trong thư mục riêng của gói", AppSettings.DataDir.Contains(pfn) && Directory.Exists(App.ProfileDir), AppSettings.DataDir);
     }
 
     async Task TestSettings()

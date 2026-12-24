@@ -1004,7 +1004,8 @@ public partial class MainWindow : Window
                     StatusText.Text = $"Đã lưu file từ AI: {System.IO.Path.GetFileName(dlg.FileName)}";
                 }
             }
-            else if (type == "run" && Edition.AiRunCommand)
+#if !STORE
+            else if (type == "run")
             {
                 var preview = code.Length > 600 ? code[..600] + "\n..." : code;
                 var ok = MessageBox.Show(this,
@@ -1043,6 +1044,7 @@ public partial class MainWindow : Window
                     MessageBoxButton.OK,
                     result.ExitCode == 0 ? MessageBoxImage.Information : MessageBoxImage.Error);
             }
+#endif
         }
         catch { }
     }
