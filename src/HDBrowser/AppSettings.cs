@@ -13,6 +13,9 @@ public sealed class AppSettings
     public int RamLimitMb { get; set; } = 3072;
 
     public bool AdBlockEnabled { get; set; } = true;
+
+    /// <summary>Bản Store: người dùng có cho nút Tông gửi tên bài, kết quả dò về máy chủ không. null: chưa hỏi.</summary>
+    public bool? TongShare { get; set; }
     public bool UseAbDownloadManager { get; set; } = true;
     public bool ScanDownloads { get; set; } = true;
     public bool DeveloperExtensionsEnabled { get; set; } = true;

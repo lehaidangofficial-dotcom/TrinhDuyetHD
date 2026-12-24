@@ -19,6 +19,11 @@ public partial class SettingsWindow : Window
         LightRadio.IsChecked = !s.DarkTheme;
         UpdateUrlBox.Text = s.UpdateUrl;
         VersionText.Text = $"Đang dùng bản {App.VersionText}";
+        if (Edition.AskTongShare)
+        {
+            TongSharePanel.Visibility = Visibility.Visible;
+            TongShareCheck.IsChecked = s.TongShare == true;
+        }
         if (!Edition.SelfUpdate)
         {
             UpdateUrlBox.Visibility = Visibility.Collapsed;
@@ -86,6 +91,8 @@ public partial class SettingsWindow : Window
         var adChanged = s.AdBlockEnabled != (AdBlockCheck.IsChecked == true);
         s.AdBlockEnabled = AdBlockCheck.IsChecked == true;
         s.ScanDownloads = ScanCheck.IsChecked == true;
+        if (Edition.AskTongShare && (s.TongShare != null || TongShareCheck.IsChecked == true))
+            s.TongShare = TongShareCheck.IsChecked == true;
         s.UseAbDownloadManager = AbdmCheck.IsChecked == true;
         var devExtChanged = s.DeveloperExtensionsEnabled != (DevExtensionsCheck.IsChecked == true);
         s.DeveloperExtensionsEnabled = DevExtensionsCheck.IsChecked == true;

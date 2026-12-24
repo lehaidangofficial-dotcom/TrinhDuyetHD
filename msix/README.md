@@ -10,4 +10,4 @@ Chỉ dùng cho bản Store. Bản GitHub (`HD-Setup.exe`) không đổi gì.
 `identity.json` còn trống thì chỉ ra gói thử (ký bằng chứng chỉ tạm), không nộp được.
 
 Khác bản GitHub (xem `src/HDBrowser/Edition.cs`): không tự tải bộ cài từ GitHub (Store lo cập nhật), không có nút
-Tải video, không có nút Chạy lệnh trong thanh AI, ẩn mục Két mật khẩu, dữ liệu để trong thư mục riêng của gói.
+Tải video, không có nút Chạy lệnh trong thanh AI, ẩn mục Két mật khẩu và mục đẩy lên GitHub, hỏi trước khi nút Tông gửi dữ liệu, dữ liệu để trong thư mục riêng của gói.

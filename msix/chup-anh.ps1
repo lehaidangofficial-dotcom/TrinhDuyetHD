@@ -73,8 +73,8 @@ $p.CloseMainWindow() | Out-Null
 Start-Sleep 4
 $p = Open-App
 Shot '1-tab-moi'
-Keys '^t'; Keys 'https://vi.wikipedia.org/wiki/V{%}E1{%}BB{%}8Bnh_H{%}E1{%}BA{%}A1_Long{ENTER}' 9
-Shot '3-wikipedia'
+Keys '^t'; Keys "$blog/chon-tai-nghe-kiem-am{ENTER}" 10
+Shot '3-doc-bai'
 Keys '^t'; Keys 'https://hongdangstudio.com{ENTER}' 10
 Shot '2-duyet-web'
 Keys '^t'; Keys "$blog/quy-trinh-mix-nhac-tu-a-den-z{ENTER}" 10

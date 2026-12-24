@@ -55,7 +55,7 @@ public partial class MainWindow : Window
             _incognitoLock = Incognito.Lock(IncognitoFolder);
             Environment = App.CreateEnvironment(IncognitoFolder, enableExtensions: false);
             IncognitoBadge.Visibility = Visibility.Visible;
-            Title = "Trình duyệt HD – Ẩn danh";
+            Title = Edition.AppTitle + " – Ẩn danh";
         }
         else
         {
@@ -624,7 +624,7 @@ public partial class MainWindow : Window
         VolumeButton.Content = t.IsMuted ? "" : t.Volume < 0.01 ? "" : "";
         StatusText.Text = !string.IsNullOrEmpty(t.StatusText) ? t.StatusText : t.IsLoading ? "Đang tải…" : "";
         var title = t.IsNewTabPage ? "Tab mới" : t.Title;
-        Title = (IsIncognito ? "Ẩn danh – " : "") + title + " – Trình duyệt HD";
+        Title = (IsIncognito ? "Ẩn danh – " : "") + title + " – " + Edition.AppTitle;
     }
 
     void Back_Click(object s, RoutedEventArgs e) { if (Active?.Core?.CanGoBack == true) Active.Core.GoBack(); }
@@ -799,8 +799,11 @@ public partial class MainWindow : Window
         m.Items.Add(Item(AiColumn.Width.Value > 0 ? "Ẩn thanh AI" : "Hiện thanh AI", "", () => ShowAiPanel(AiColumn.Width.Value <= 0), "Ctrl+Shift+A"));
         m.Items.Add(Item("Tóm tắt trang bằng AI", "", () => _ = SummarizePageAsync(), "Ctrl+Shift+S"));
         m.Items.Add(Item("Chọn thư mục dự án AI", "", PickAiProjectFolder));
-        m.Items.Add(Item("Chọn thư mục GitHub (Tự động up)", "", PickGitHubSyncFolder));
-        m.Items.Add(Item("Đẩy lên GitHub ngay", "", () => _ = PushGitHubNowAsync(), "Ctrl+Shift+G"));
+        if (Edition.GitHubSyncMenu)
+        {
+            m.Items.Add(Item("Chọn thư mục GitHub (Tự động up)", "", PickGitHubSyncFolder));
+            m.Items.Add(Item("Đẩy lên GitHub ngay", "", () => _ = PushGitHubNowAsync(), "Ctrl+Shift+G"));
+        }
         m.Items.Add(Item("Cho mọi tab nền ngủ ngay", "", async () =>
         {
             foreach (var t in Tabs.Where(t => !t.IsActive).ToList())
@@ -817,8 +820,9 @@ public partial class MainWindow : Window
         m.Items.Add(Item("Cài đặt", "", () => new SettingsWindow { Owner = this }.ShowDialog()));
         m.Items.Add(Item("Kiểm tra cập nhật", "", async () => await UpdateChecker.CheckInteractiveAsync(this)));
         m.Items.Add(Item("Giới thiệu", "", () => MessageBox.Show(this,
-            $"Trình duyệt HD {App.VersionText}\n\nNền: Microsoft Edge WebView2 {CoreWebView2Environment.GetAvailableBrowserVersionString()}\n" +
-            "Chặn quảng cáo, tab tự ngủ tiết kiệm RAM, quét file tải về bằng Windows Defender.",
+            $"{(Edition.IsStore ? "HD Web Pro (Trình duyệt HD)" : "Trình duyệt HD")} {App.VersionText}\n\nNền: Microsoft Edge WebView2 {CoreWebView2Environment.GetAvailableBrowserVersionString()}\n" +
+            "Chặn quảng cáo, tab tự ngủ tiết kiệm RAM, quét file tải về bằng Windows Defender." +
+            (Edition.IsStore ? "\n\nGóp ý, báo lỗi hoặc báo nội dung không phù hợp: mục Liên hệ ở hongdangstudio.com" : ""),
             "Giới thiệu", MessageBoxButton.OK, MessageBoxImage.Information)));
         m.IsOpen = true;
     }
@@ -1278,7 +1282,7 @@ public partial class MainWindow : Window
         else if (ctrl && shift && key == Key.T) ReopenClosedTab();
         else if (ctrl && shift && key == Key.P) _ = TogglePictureInPictureAsync();
         else if (ctrl && shift && key == Key.S) _ = SummarizePageAsync();
-        else if (ctrl && shift && key == Key.G) _ = PushGitHubNowAsync();
+        else if (ctrl && shift && key == Key.G && Edition.GitHubSyncMenu) _ = PushGitHubNowAsync();
         else if (ctrl && shift && key == Key.V) _ = ToggleSplitViewAsync();
         else if (ctrl && shift && key == Key.R) _ = ToggleReaderModeAsync();
         else if (ctrl && shift && key == Key.O) _ = SavePageOfflineAsync();

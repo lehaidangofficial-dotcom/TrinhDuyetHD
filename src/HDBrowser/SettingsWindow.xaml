@@ -56,6 +56,12 @@
                 <TextBlock Style="{StaticResource Note}" Margin="24,0,0,4"
                            Text="SmartScreen luôn bật. File .exe, .bat, .js, .msi... luôn hỏi lại trước khi mở."/>
 
+                <StackPanel x:Name="TongSharePanel" Visibility="Collapsed">
+                    <CheckBox x:Name="TongShareCheck" Content="Cho nút Tông gửi tên bài và kết quả dò về hongdangstudio.com"/>
+                    <TextBlock Style="{StaticResource Note}" Margin="24,0,0,4"
+                               Text="Gửi tên bài, ca sĩ, địa chỉ video để tra tông; kết quả dò được lưu kèm địa chỉ IP. Tắt đi thì nút Tông chỉ nghe và dò trên máy này."/>
+                </StackPanel>
+
                 <TextBlock Text="Tải xuống" Style="{StaticResource Section}"/>
                 <CheckBox x:Name="AbdmCheck" Content="Gửi link tải sang AB Download Manager"/>
                 <TextBlock x:Name="AbdmInfo" Style="{StaticResource Note}" Margin="24,0,0,4"/>

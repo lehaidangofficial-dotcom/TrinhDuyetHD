@@ -164,8 +164,11 @@ public partial class MainWindow
         ShowTong(st);
         TongApi.Lookup? web = null;
         var ytUrl = YouTubeUrlOf(tab.Url);
+        var share = TongShareAllowed();
         foreach (var cand in songs)
         {
+            if (!share)
+                break; // người dùng không cho gửi: chỉ nghe và dò trên máy
             if (cand.Title.Length < 2)
                 continue;
             var r = await TongApi.LookupAsync(cand.Title, cand.Artist, ytUrl, "");
@@ -302,6 +305,7 @@ public partial class MainWindow
                        (voice == "nu" ? web.KeyFemale.Length > 0 : voice != "nam" || web.KeyMale.Length > 0);
         string why = "";
         if (!d.Ok) why = "Máy chưa nghe được bài, không gửi vào kho để tránh sai.";
+        else if (!TongShareAllowed()) why = "Không gửi kết quả đi, theo lựa chọn của bạn trong Cài đặt.";
         else if (song.Title.Length < 2) why = "Không đọc được tên bài nên chưa góp vào kho.";
         else if (res.Confidence < TongSendThreshold) why = "Độ tin cậy chưa đủ cao nên chưa góp vào kho.";
         else if (storeHas) why = "Kho đã có tông đã duyệt của bài này.";
@@ -323,6 +327,31 @@ public partial class MainWindow
             st.Detail = detail + " " + why;
             ShowTong(st);
         }
+    }
+
+    /// <summary>Tự kiểm tra trả lời thay người dùng.</summary>
+    public static Func<bool>? TongShareAnswer { get; set; }
+
+    /// <summary>
+    /// Nút Tông có được gửi dữ liệu về máy chủ không. Bản Store hỏi một lần, nói rõ gửi gì, đổi lại được
+    /// trong Cài đặt; bản GitHub giữ như cũ.
+    /// </summary>
+    public bool TongShareAllowed()
+    {
+        if (!Edition.AskTongShare)
+            return true;
+        if (App.Settings.TongShare is bool known)
+            return known;
+        var ok = TongShareAnswer?.Invoke() ?? MessageBox.Show(this,
+            "Để tra tông, trình duyệt cần gửi tên bài, ca sĩ và địa chỉ video về hongdangstudio.com. " +
+            "Nếu nghe bài để dò, tông dò được cũng được gửi về và lưu kèm địa chỉ IP để chống gửi sai. Âm thanh không gửi đi.\n\n" +
+            "Cho phép gửi không?\n\n" +
+            "Chọn Không thì nút Tông vẫn nghe và dò tông trên máy này. Đổi lại lúc nào cũng được trong Cài đặt.",
+            Edition.AppTitle + " – Nút Tông", MessageBoxButton.YesNo, MessageBoxImage.Question,
+            MessageBoxResult.No) == MessageBoxResult.Yes;
+        App.Settings.TongShare = ok;
+        App.Settings.Save();
+        return ok;
     }
 
     void StopTongListening()

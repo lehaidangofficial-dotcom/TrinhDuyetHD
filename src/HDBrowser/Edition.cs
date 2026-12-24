@@ -28,6 +28,15 @@ public static class Edition
     /// <summary>Két mật khẩu chưa có chỗ thêm mật khẩu nên luôn trống; mật khẩu do WebView2 nhớ.</summary>
     public static bool PasswordVaultMenu => !IsStore;
 
+    /// <summary>Tự đẩy thư mục lên GitHub: cần Git cài riêng, máy không có thì app lỗi.</summary>
+    public static bool GitHubSyncMenu => !IsStore;
+
+    /// <summary>Phải hỏi trước khi nút Tông gửi dữ liệu về máy chủ (quy định 10.5.2 của Store).</summary>
+    public static bool AskTongShare => IsStore;
+
+    /// <summary>Tên hiện trên cửa sổ, khớp với tên app trên Store.</summary>
+    public static string AppTitle => IsStore ? "HD Web Pro" : "Trình duyệt HD";
+
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     static extern int GetCurrentPackageFamilyName(ref uint length, StringBuilder? name);
 

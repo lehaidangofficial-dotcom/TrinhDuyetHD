@@ -312,8 +312,20 @@ public sealed class SelfTest(MainWindow w, string outDir)
         await Shot("05a-canh-bao-exe");
         try { exe?.Operation?.Cancel(); } catch { }
         tab.Core.CloseDefaultDownloadDialog();
-        foreach (var f in Directory.GetFiles(DownloadService.DownloadsFolder, "HD-thu-chuong-trinh*"))
-            File.Delete(f);
+        // Dọn file thử: vừa huỷ tải thì Defender hoặc WebView2 có thể còn giữ file một lát.
+        for (var k = 0; k < 20; k++)
+        {
+            try
+            {
+                foreach (var f in Directory.GetFiles(DownloadService.DownloadsFolder, "HD-thu-chuong-trinh*"))
+                    File.Delete(f);
+                break;
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+            {
+                await Task.Delay(500);
+            }
+        }
 
         DownloadsWindow.ShowFor(w);
         await Task.Delay(800);
@@ -364,6 +376,12 @@ public sealed class SelfTest(MainWindow w, string outDir)
         await NavigateAndWait(tab, _server!.Base + "page.html?setcookie", 20);
         await Eval(tab.Core!, "document.cookie = 'hdtest=1; max-age=3600'; localStorage.setItem('hdtest','1'); 1");
         var c = await tab.Core!.CookieManager.GetCookiesAsync(_server.Base);
+        for (var k = 0; k < 10 && !c.Any(x => x.Name == "hdtest"); k++) // cookie vừa đặt có thể tới trễ một chút
+        {
+            await Task.Delay(300);
+            c = await tab.Core.CookieManager.GetCookiesAsync(_server.Base);
+        }
+        Log($"  cookie ẩn danh: {c.Count}, trang: {tab.Url}");
         Check("Ẩn danh: có cookie trong phiên", c.Any(x => x.Name == "hdtest"));
         // Cookie ẩn danh không lọt sang cửa sổ thường.
         var normal = await w.Active!.Core!.CookieManager.GetCookiesAsync(_server.Base);
@@ -618,6 +636,24 @@ public sealed class SelfTest(MainWindow w, string outDir)
         await Task.Delay(500);
         Check("Ô địa chỉ cập nhật trong Cài đặt: " + (store ? "ẩn" : "còn"), (sw.UpdateUrlBox.Visibility != Visibility.Visible) == store);
         sw.Close();
+        Check("Mục đẩy lên GitHub trong menu: " + (store ? "bỏ" : "còn"), Edition.GitHubSyncMenu != store);
+        Check("Tên trên cửa sổ khớp tên app", w.Title.EndsWith(store ? "HD Web Pro" : "Trình duyệt HD"), w.Title);
+
+        // Nút Tông: bản Store phải hỏi trước, nhớ lựa chọn; bản GitHub như cũ.
+        var savedShare = App.Settings.TongShare;
+        var asked = 0;
+        App.Settings.TongShare = null;
+        MainWindow.TongShareAnswer = () => { asked++; return false; };
+        var no = w.TongShareAllowed();
+        var again = w.TongShareAllowed();
+        Check(store ? "Nút Tông hỏi trước khi gửi dữ liệu, từ chối thì nhớ và không hỏi lại" : "Nút Tông: bản GitHub không đổi",
+            store ? !no && !again && asked == 1 : no && again && asked == 0, $"hỏi {asked} lần");
+        App.Settings.TongShare = null;
+        MainWindow.TongShareAnswer = () => true;
+        Check("Đồng ý thì nút Tông gửi được", w.TongShareAllowed());
+        MainWindow.TongShareAnswer = null;
+        App.Settings.TongShare = savedShare;
+
         if (store && Edition.PackageFamilyName() is { } pfn)
             Check("Dữ liệu nằm trong thư mục riêng của gói", AppSettings.DataDir.Contains(pfn) && Directory.Exists(App.ProfileDir), AppSettings.DataDir);
     }
