@@ -15,7 +15,8 @@ public enum VideoDownloadMode
 }
 
 /// <summary>
-/// Tải video/âm thanh từ trang hiện tại (ví dụ YouTube) bằng yt-dlp và ffmpeg đã cài sẵn trên máy.
+/// Tải video/âm thanh từ trang hiện tại (ví dụ YouTube) bằng yt-dlp và ffmpeg có trên máy;
+/// máy chưa có thì hỏi một lần rồi tự cài (<see cref="VideoTools"/>).
 /// Dành cho nội dung người dùng sở hữu hoặc được phép tải.
 /// </summary>
 public static class VideoDownloader
@@ -24,16 +25,30 @@ public static class VideoDownloader
     static string? _cachedFfmpeg;
     static string? _cachedDeno;
 
-    public static string? FindYtDlp() => _cachedYtDlp ??= FindExecutable("yt-dlp.exe", "yt-dlp.yt-dlp_*", recursive: false);
+    /// <summary>Đã có yt-dlp, người dùng không muốn cài thêm ffmpeg/deno: không hỏi lại trong lần mở này.</summary>
+    static bool _declinedExtras;
 
-    public static string? FindFfmpeg() =>
-        _cachedFfmpeg ??= (FindExecutable("ffmpeg.exe", "yt-dlp.FFmpeg_*", recursive: true) ??
-                           FindExecutable("ffmpeg.exe", "Gyan.FFmpeg_*", recursive: true));
+    public static string? FindYtDlp() => Find(ref _cachedYtDlp, () =>
+        FindExecutable("yt-dlp.exe", "yt-dlp.yt-dlp_*", recursive: false) ?? VideoTools.Installed(VideoTools.YtDlp));
 
-    public static string? FindDeno() => _cachedDeno ??= FindExecutable("deno.exe", "DenoLand.Deno_*", recursive: false);
+    public static string? FindFfmpeg() => Find(ref _cachedFfmpeg, () =>
+        FindExecutable("ffmpeg.exe", "yt-dlp.FFmpeg_*", recursive: true) ??
+        FindExecutable("ffmpeg.exe", "Gyan.FFmpeg_*", recursive: true) ?? VideoTools.Installed(VideoTools.Ffmpeg));
+
+    public static string? FindDeno() => Find(ref _cachedDeno, () =>
+        FindExecutable("deno.exe", "DenoLand.Deno_*", recursive: false) ?? VideoTools.Installed(VideoTools.Deno));
+
+    /// <summary>Nhớ kết quả đã tìm thấy, nhưng tìm lại nếu file đó đã bị xoá.</summary>
+    static string? Find(ref string? cached, Func<string?> search) =>
+        cached != null && File.Exists(cached) ? cached : cached = search();
+
+    /// <summary>Chỉ dùng khi tự kiểm tra: quên các đường dẫn đã nhớ.</summary>
+    public static void ForgetTools() => _cachedYtDlp = _cachedFfmpeg = _cachedDeno = null;
 
     static string? FindExecutable(string exeName, string wingetPackagePattern, bool recursive)
     {
+        if (VideoTools.TestIgnoreSystem)
+            return null;
         try
         {
             var pathVar = Environment.GetEnvironmentVariable("PATH") ?? "";
@@ -71,7 +86,9 @@ public static class VideoDownloader
 
     public static string ToolStatusText()
     {
-        var yt = FindYtDlp() != null ? "yt-dlp: sẵn sàng" : "yt-dlp: chưa cài";
+        if (FindYtDlp() == null)
+            return $"Lần đầu dùng: bấm tải, trình duyệt sẽ hỏi rồi tự cài công cụ (khoảng {VideoTools.Megabytes(VideoTools.Missing().Sum(t => t.ApproxBytes))} MB)";
+        var yt = "yt-dlp: sẵn sàng";
         var ff = FindFfmpeg() != null ? "ffmpeg: sẵn sàng" : "ffmpeg: thiếu (sẽ không ghép được HD)";
         return $"{yt} · {ff}";
     }
@@ -97,15 +114,21 @@ public static class VideoDownloader
             return;
         }
 
-        var ytDlp = FindYtDlp();
-        if (ytDlp == null)
+        // Máy chưa đủ công cụ: hỏi một lần, bấm đồng ý là trình duyệt tự cài rồi tải tiếp luôn video này.
+        var install = false;
+        var missing = VideoTools.Missing();
+        if (missing.Count > 0)
         {
-            MessageBox.Show(owner,
-                "Máy chưa có công cụ yt-dlp để tải video.\n\n" +
-                "Mở Terminal / PowerShell và chạy lệnh:\nwinget install --id yt-dlp.yt-dlp --exact\n\n" +
-                "Sau đó bấm Tải video lại.",
-                "Thiếu yt-dlp", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
+            var hasYtDlp = missing.All(t => t != VideoTools.YtDlp);
+            if (VideoTools.Busy)
+                install = true;
+            else if (!hasYtDlp || !_declinedExtras)
+            {
+                install = VideoToolsWindow.Ask(owner, missing, canSkip: hasYtDlp);
+                if (!install && !hasYtDlp)
+                    return;
+                _declinedExtras = !install;
+            }
         }
 
         var modeLabel = mode switch
@@ -126,7 +149,7 @@ public static class VideoDownloader
         {
             Name = $"[{modeLabel}] {displayTitle}",
             Url = uri.AbsoluteUri,
-            Status = "Đang lấy thông tin video…",
+            Status = install ? "Đang chuẩn bị cài công cụ tải video…" : "Đang lấy thông tin video…",
             Progress = 0,
         };
         item.CancelAction = () =>
@@ -144,10 +167,14 @@ public static class VideoDownloader
         var dispatcher = Application.Current.Dispatcher;
         dispatcher.Invoke(() => DownloadService.AddExternalItem(item));
 
-        WriteLog($"=== QUEUE {uri.AbsoluteUri} mode={mode} yt={ytDlp}");
+        WriteLog($"=== QUEUE {uri.AbsoluteUri} mode={mode} install={install} missing={string.Join(",", missing.Select(t => t.Id))}");
 
         // Không truy cập đối tượng WebView2 (core) bên trong Task.Run vì nó thuộc luồng giao diện (STA).
-        _ = Task.Run(() => RunAsync(ytDlp, uri.AbsoluteUri, mode, item, cts))
+        _ = Task.Run(async () =>
+            {
+                if (await PrepareToolsAsync(install, item, cts))
+                    await RunAsync(FindYtDlp()!, uri.AbsoluteUri, mode, item, cts);
+            })
             .ContinueWith(t =>
             {
                 var ex = t.Exception?.GetBaseException();
@@ -162,6 +189,72 @@ public static class VideoDownloader
                     item.Status = "Lỗi tải video: " + (ex?.Message ?? "Lỗi không xác định");
                 });
             }, TaskContinuationOptions.OnlyOnFaulted);
+    }
+
+    /// <summary>Cài công cụ còn thiếu (nếu người dùng đã đồng ý) và giữ bản do trình duyệt cài luôn mới.</summary>
+    static async Task<bool> PrepareToolsAsync(bool install, DownloadItem item, CancellationTokenSource cts)
+    {
+        var dispatcher = Application.Current.Dispatcher;
+        long lastTick = 0;
+        var lastStatus = "";
+
+        void Report(string status, double progress)
+        {
+            var now = Environment.TickCount64;
+            if (status == lastStatus || (now - lastTick < 100 && progress is > 0 and < 1))
+                return;
+            lastTick = now;
+            lastStatus = status;
+            dispatcher.InvokeAsync(() =>
+            {
+                if (item.Finalized)
+                    return;
+                item.Progress = progress;
+                item.Status = status;
+            });
+        }
+
+        string error;
+        try
+        {
+            if (install)
+            {
+                await VideoTools.InstallMissingAsync(Report, cts.Token);
+                WriteLog($"Đã cài công cụ: yt={FindYtDlp()} ff={FindFfmpeg()} deno={FindDeno()}");
+            }
+            else
+                await VideoTools.RefreshAsync(Report, WriteLog, cts.Token);
+            cts.Token.ThrowIfCancellationRequested();
+            if (FindYtDlp() != null)
+            {
+                Report("Đang lấy thông tin video…", 0);
+                return true;
+            }
+            error = "không tìm thấy yt-dlp.";
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            WriteLog("Người dùng huỷ khi đang cài công cụ");
+            error = "đã huỷ.";
+        }
+        catch (Exception ex)
+        {
+            WriteLog("Cài công cụ lỗi: " + ex);
+            error = ex is VideoToolException ? ex.Message : "Lỗi không xác định: " + ex.Message;
+        }
+
+        if (!item.Finalized)
+        {
+            item.Finalized = true;
+            await dispatcher.InvokeAsync(() =>
+            {
+                item.CanCancel = false;
+                item.Progress = 0;
+                item.Status = "Chưa cài được công cụ tải video. " + error;
+            });
+        }
+        cts.Dispose();
+        return false;
     }
 
     static async Task RunAsync(string ytDlp, string url, VideoDownloadMode mode, DownloadItem item, CancellationTokenSource cts)

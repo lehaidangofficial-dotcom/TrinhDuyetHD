@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 namespace HDBrowser;
 
@@ -60,6 +61,21 @@ public sealed class AppSettings
 
     static string FilePath => Path.Combine(DataDir, "settings.json");
 
+    /// <summary>
+    /// JSON không ghi được NaN: máy mới cài chưa có vị trí cửa sổ (NaN) làm hỏng cả lần lưu. Số nào chưa có
+    /// giá trị thì bỏ khỏi file (đọc lại ra mặc định); các mục khác vẫn lưu, và bản cũ vẫn đọc được file.
+    /// </summary>
+    static JsonTypeInfo<AppSettings> SaveInfo => _saveInfo ??= (JsonTypeInfo<AppSettings>)new JsonSerializerOptions
+    {
+        WriteIndented = true,
+        TypeInfoResolver = AppSettingsJson.Default.WithAddedModifier(t =>
+        {
+            foreach (var p in t.Properties)
+                if (p.PropertyType == typeof(double))
+                    p.ShouldSerialize = (_, v) => v is double d && double.IsFinite(d);
+        }),
+    }.GetTypeInfo(typeof(AppSettings));
+    static JsonTypeInfo<AppSettings>? _saveInfo;
 
     public static AppSettings Load()
     {
@@ -92,7 +108,7 @@ public sealed class AppSettings
         {
             Directory.CreateDirectory(DataDir);
             var tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(this, AppSettingsJson.Default.AppSettings));
+            File.WriteAllText(tmp, JsonSerializer.Serialize(this, SaveInfo));
             File.Move(tmp, FilePath, true);
         }
         catch

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 
@@ -11,6 +12,33 @@ public static class GitHubSync
     static FileSystemWatcher? _watcher;
     static CancellationTokenSource? _debounceCts;
     static readonly SemaphoreSlim SyncLock = new(1, 1);
+
+    const string NoGit = "Máy này chưa có Git nên chưa đẩy file lên GitHub được.\n\n" +
+        "Vào trang git-scm.com tải bản cho Windows về cài (miễn phí), rồi đóng Trình duyệt HD và mở lại là dùng được.";
+
+    const string NoGh = "Máy này chưa có GitHub CLI (gh) nên chưa tự tạo repo mới được.\n\n" +
+        "Vào trang cli.github.com tải về cài (miễn phí), mở cửa sổ lệnh gõ 'gh auth login' một lần để đăng nhập, rồi đóng Trình duyệt HD và mở lại.";
+
+    /// <summary>Câu báo cho người dùng khi máy chưa có Git; null: Git chạy được.</summary>
+    public static string? GitProblem() => StartProblem("git", NoGit);
+
+    /// <summary>Windows ném lỗi (không trả null) khi máy không có chương trình, nên phải bắt ở đây.</summary>
+    static string? StartProblem(string exe, string missing)
+    {
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo(exe, "--version") { UseShellExecute = false, CreateNoWindow = true });
+            return p == null ? missing : null;
+        }
+        catch (Win32Exception ex)
+        {
+            return StartError(ex, exe, missing);
+        }
+    }
+
+    /// <summary>Mã 2, 3: không tìm thấy chương trình. Mã khác (bị chặn, file hỏng...): báo lý do của Windows.</summary>
+    static string StartError(Win32Exception ex, string exe, string missing) =>
+        ex.NativeErrorCode is 2 or 3 ? missing : $"Không chạy được {exe}: {ex.Message}";
 
     public static void StartWatching(string? folder, bool enabled, Action<string> onStatus)
     {
@@ -66,6 +94,9 @@ public static class GitHubSync
         if (!Directory.Exists(Path.Combine(folder, ".git")))
             return "Thư mục này chưa khởi tạo Git (.git).";
 
+        if (GitProblem() is { } problem)
+            return problem.Split('\n')[0]; // hiện trên thanh trạng thái: chỉ một dòng
+
         await SyncLock.WaitAsync();
         try
         {
@@ -102,6 +133,10 @@ public static class GitHubSync
         if (string.IsNullOrWhiteSpace(repoName))
             return "Tên repo không hợp lệ.";
 
+        // Thiếu công cụ thì báo ngay, chưa đụng gì vào thư mục của người dùng.
+        if ((GitProblem() ?? StartProblem("gh", NoGh)) is { } problem)
+            return problem;
+
         var init = await RunGitAsync(folder, "init");
         if (init.Code != 0)
             return $"Lỗi git init: {init.Err}";
@@ -111,31 +146,18 @@ public static class GitHubSync
         await RunGitAsync(folder, "branch", "-M", "main");
 
         var visibility = isPrivate ? "--private" : "--public";
-        var psi = new ProcessStartInfo("gh")
-        {
-            WorkingDirectory = folder,
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true
-        };
-        foreach (var a in new[] { "repo", "create", repoName, visibility, "--source=.", "--remote=origin", "--push" })
-            psi.ArgumentList.Add(a);
-
-        using var p = Process.Start(psi);
-        if (p == null)
-            return "Không chạy được GitHub CLI (gh). Hãy cài gh và chạy 'gh auth login' 1 lần.";
-        var stdout = await p.StandardOutput.ReadToEndAsync();
-        var stderr = await p.StandardError.ReadToEndAsync();
-        await p.WaitForExitAsync();
-        return p.ExitCode == 0
+        var gh = await RunAsync("gh", NoGh, folder, "repo", "create", repoName, visibility, "--source=.", "--remote=origin", "--push");
+        return gh.Code == 0
             ? $"Đã tạo repo '{repoName}' và đẩy lên GitHub!"
-            : $"Lỗi gh repo create: {stderr.Trim()} {stdout.Trim()}".Trim();
+            : $"Lỗi gh repo create: {gh.Err} {gh.Out}".Trim();
     }
 
-    static async Task<(int Code, string Out, string Err)> RunGitAsync(string folder, params string[] args)
+    static Task<(int Code, string Out, string Err)> RunGitAsync(string folder, params string[] args) =>
+        RunAsync("git", NoGit, folder, args);
+
+    static async Task<(int Code, string Out, string Err)> RunAsync(string exe, string missing, string folder, params string[] args)
     {
-        var psi = new ProcessStartInfo("git")
+        var psi = new ProcessStartInfo(exe)
         {
             WorkingDirectory = folder,
             UseShellExecute = false,
@@ -146,9 +168,18 @@ public static class GitHubSync
         foreach (var a in args)
             psi.ArgumentList.Add(a);
 
-        using var p = Process.Start(psi);
+        Process? started;
+        try
+        {
+            started = Process.Start(psi);
+        }
+        catch (Win32Exception ex)
+        {
+            return (-1, "", StartError(ex, exe, missing));
+        }
+        using var p = started;
         if (p == null)
-            return (-1, "", "Không khởi chạy được git.");
+            return (-1, "", missing);
         var stdout = await p.StandardOutput.ReadToEndAsync();
         var stderr = await p.StandardError.ReadToEndAsync();
         await p.WaitForExitAsync();
