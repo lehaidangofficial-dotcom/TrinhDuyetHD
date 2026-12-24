@@ -165,7 +165,9 @@ static class P
                 var q = Dialog(p, 3);
                 Console.WriteLine("  hộp thứ hai: " + q);
                 Shot(item.StartsWith("Đẩy") ? "3b" : "4b");
-                Key(0x0D); Thread.Sleep(7000);
+                for (var k = 0; k < 4 && !p.HasExited && !Dialog(p, 2).Contains("Tạo repo"); k++) { Key(0x0D); Thread.Sleep(1500); }
+                Console.WriteLine("  hộp cuối trước khi bấm Có: " + (p.HasExited ? "(đã thoát)" : Dialog(p, 2)));
+                Key(0x0D); Thread.Sleep(9000);
                 Shot(item.StartsWith("Đẩy") ? "3c" : "4c");
                 Check($"Bấm \"{item}\"", false, p.HasExited ? $"TRÌNH DUYỆT SẬP, mã thoát 0x{p.ExitCode:X}" : "không sập nhưng không có hộp báo cần Git: " + Dialog(p, 2));
             }

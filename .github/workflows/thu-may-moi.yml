@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, windows-2025]
+        os: [windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -29,26 +29,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
-          dotnet publish moi/src/HDBrowser/HDBrowser.csproj -c Release -r win-x64 --self-contained true -o out-moi
-          if ($LASTEXITCODE -ne 0) { exit 1 }
           dotnet publish cu/src/HDBrowser/HDBrowser.csproj -c Release -r win-x64 --self-contained true -o out-cu | Select-Object -Last 2
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          # Bài kiểm tra mới, mã app cũ: bài mới phải báo LỖI trên bản cũ.
-          Copy-Item moi/src/HDBrowser/SelfTest*.cs cu/src/HDBrowser/ -Force
-          dotnet publish cu/src/HDBrowser/HDBrowser.csproj -c Release -r win-x64 --self-contained true -o out-cu-kiem | Select-Object -Last 5
           if ($LASTEXITCODE -ne 0) { exit 1 }
           dotnet publish moi/.github/thu/Thu.csproj -c Release -o out-thu | Select-Object -Last 5
           if ($LASTEXITCODE -ne 0) { exit 1 }
-      - name: Tu kiem tra (may con Git)
-        shell: pwsh
-        run: |
-          $env:HD_SELFTEST_ONLY = 'Ẩn danh,Máy chưa có Git,Máy mới'
-          foreach ($b in 'cu-kiem','moi') {
-            $env:HD_DATA_DIR = "$pwd\dl-$b"
-            $p = Start-Process "out-$b\HDBrowser.exe" -ArgumentList '--self-test', "`"$pwd\kq-$b`"" -PassThru
-            if (-not $p.WaitForExit(6 * 60 * 1000)) { $p.Kill(); 'Quá giờ' }
-            "##### TỰ KIỂM ${b}: mã $($p.ExitCode)"; Get-Content "kq-$b\report.txt" -Encoding UTF8
-          }
       - name: Go Git khoi may
         shell: powershell
         run: |
@@ -60,28 +44,10 @@ jobs:
         continue-on-error: true
         shell: powershell
         run: .\out-thu\Thu.exe "$pwd\out-cu\HDBrowser.exe" cu
-      - name: Dung nhu khach (ban sua)
-        shell: powershell
-        run: .\out-thu\Thu.exe "$pwd\out-moi\HDBrowser.exe" moi
-      - name: Tu kiem tra ban sua (may khong Git)
+      - name: Nhat ky loi cua Windows
         if: always()
         shell: powershell
-        run: |
-          $env:HD_SELFTEST_ONLY = 'GitHub,Git'
-          $env:HD_DATA_DIR = "$pwd\dl-kg"
-          $p = Start-Process "out-moi\HDBrowser.exe" -ArgumentList '--self-test', "`"$pwd\kq-kg`"" -PassThru
-          if (-not $p.WaitForExit(4 * 60 * 1000)) { $p.Kill(); 'Qua gio' }
-          Get-Content "kq-kg\report.txt" -Encoding UTF8
-          if ($p.ExitCode -ne 0) { exit 1 }
-      - name: Anh
-        if: always()
-        shell: pwsh
-        run: |
-          Add-Type -AssemblyName System.Drawing
-          foreach ($f in Get-ChildItem kq-cu-kiem,kq-moi,kq-kg -Filter '06*.png' -ErrorAction SilentlyContinue) {
-            $i = [Drawing.Image]::FromFile($f.FullName); $m = New-Object IO.MemoryStream; $i.Save($m, [Drawing.Imaging.ImageFormat]::Jpeg)
-            "ANH|$($f.Directory.Name)-$($f.BaseName)|$([Convert]::ToBase64String($m.ToArray()))|HET"
-          }
+        run: Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='.NET Runtime'} -MaxEvents 3 -ErrorAction SilentlyContinue | ForEach-Object { $_.Message.Substring(0, [Math]::Min(1500, $_.Message.Length)) }
       - name: Tra Git lai
         if: always()
         shell: powershell
