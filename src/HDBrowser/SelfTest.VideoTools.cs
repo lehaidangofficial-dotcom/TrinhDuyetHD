@@ -15,7 +15,8 @@ public sealed partial class SelfTest
     async Task TestVideoTools()
     {
         Log($"  công cụ sẵn có trên máy này: yt-dlp={VideoDownloader.FindYtDlp() ?? "(không)"} ffmpeg={VideoDownloader.FindFfmpeg() ?? "(không)"} deno={VideoDownloader.FindDeno() ?? "(không)"}");
-        var root = Path.Combine(Path.GetTempPath(), "hd-cong-cu-" + Guid.NewGuid().ToString("N")[..8]);
+        // Tên thư mục có dấu và khoảng trắng: nhiều máy khách đặt tên Windows bằng tiếng Việt.
+        var root = Path.Combine(Path.GetTempPath(), "hd công cụ Đặng " + Guid.NewGuid().ToString("N")[..8]);
         var scan = App.Settings.ScanDownloads;
         VideoTools.TestRoot = root;
         VideoTools.TestIgnoreSystem = true;
@@ -172,6 +173,9 @@ public sealed partial class SelfTest
         var (_, de) = await RunTool(VideoDownloader.FindDeno()!, "--version");
         Check("Ba công cụ vừa cài chạy được", yt.StartsWith("20") && ff.StartsWith("ffmpeg version") && de.StartsWith("deno 2"),
             $"yt-dlp {yt.Split('\n')[0].Trim()} · {ff.Split('\n')[0].Trim()} · {de.Split('\n')[0].Trim()}");
+        var (_, debug) = await RunTool(VideoDownloader.FindYtDlp()!, "--no-config", "-v", "--js-runtimes", "deno:" + VideoDownloader.FindDeno());
+        var runtime = debug.Split('\n').FirstOrDefault(l => l.Contains("JS runtimes"))?.Trim() ?? "";
+        Check("yt-dlp nhận ra deno vừa cài (để đọc YouTube)", runtime.Contains("deno-"), runtime);
         if (item.FilePath != null && File.Exists(item.FilePath))
         {
             var probe = Path.Combine(Path.GetDirectoryName(VideoDownloader.FindFfmpeg()!)!, "ffprobe.exe");
@@ -249,13 +253,14 @@ public sealed partial class SelfTest
     {
         try
         {
-            var psi = new ProcessStartInfo(exe) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8 };
+            var psi = new ProcessStartInfo(exe) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };
             foreach (var a in args)
                 psi.ArgumentList.Add(a);
             using var p = Process.Start(psi)!;
+            var error = p.StandardError.ReadToEndAsync();
             var text = await p.StandardOutput.ReadToEndAsync();
             await p.WaitForExitAsync();
-            return (p.ExitCode, text);
+            return (p.ExitCode, text + await error);
         }
         catch (Exception ex)
         {

@@ -36,7 +36,8 @@ public static class VideoTools
     const string FfmpegZip = "ffmpeg-master-latest-win64-gpl-shared.zip";
     const string DenoZip = "deno-x86_64-pc-windows-msvc.zip";
 
-    public static readonly VideoTool YtDlp = new("yt-dlp", "yt-dlp", "tìm và tải video trên trang", "Unlicense", "yt-dlp.exe", 23_700_000,
+    // Mã yt-dlp là Unlicense; file .exe phát hành sẵn gộp thêm mã GPLv3+ nên cả gói theo GPL.
+    public static readonly VideoTool YtDlp = new("yt-dlp", "yt-dlp", "tìm và tải video trên trang", "GPL", "yt-dlp.exe", 23_700_000,
         YtDlpRelease + "yt-dlp.exe", "yt-dlp.exe", YtDlpRelease + "SHA2-256SUMS", false, 3);
     // Bản dựng do chính nhóm yt-dlp phát hành (cũng là bản winget cài kèm yt-dlp); loại "shared" nhẹ hơn một nửa.
     public static readonly VideoTool Ffmpeg = new("ffmpeg", "ffmpeg", "ghép hình với tiếng, đổi sang MP3", "GPL", "ffmpeg.exe", 93_000_000,
