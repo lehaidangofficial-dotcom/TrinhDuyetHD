@@ -34,8 +34,14 @@ jobs:
         shell: pwsh
         run: |
           Remove-Item -Recurse -Force publish_setup
-          $p = Start-Process dist\HD-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          # Bộ cài tự mở HD sau khi cài (như khi tự cập nhật): chờ bộ cài xong rồi đóng HD lại để bài thử tự mở.
+          $p = Start-Process dist\HD-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru
+          $p.WaitForExit(600000) | Out-Null
           "Mã thoát bộ cài: $($p.ExitCode)"
+          Start-Sleep 8
+          "HD tự mở sau khi cài: $([bool](Get-Process HDBrowser -ErrorAction SilentlyContinue))"
+          Get-Process HDBrowser -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 2
           $exe = Get-ChildItem -Recurse -Filter HDBrowser.exe "$env:ProgramFiles","$env:LOCALAPPDATA\Programs" -ErrorAction SilentlyContinue | Select-Object -First 1
           "Đã cài: $($exe.FullName) $((Get-Item $exe.FullName).VersionInfo.ProductVersion)"
           "EXE=$($exe.FullName)" >> $env:GITHUB_ENV
