@@ -106,3 +106,25 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: anh-man-hinh, path: anh }
+
+  # Để ảnh và báo cáo lên nhánh store-ket-qua (nhánh rời, ghi đè mỗi lần), chỉ có ảnh và chữ.
+  ket-qua:
+    needs: [tu-kiem, bo-kiem-microsoft, chup-anh]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "{tu-kiem-*,anh-man-hinh}", path: kq }
+      - name: Đẩy lên nhánh store-ket-qua
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd kq
+          git init -q -b store-ket-qua
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add -A
+          git commit -qm "Kết quả thử gói Store: ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}" store-ket-qua
