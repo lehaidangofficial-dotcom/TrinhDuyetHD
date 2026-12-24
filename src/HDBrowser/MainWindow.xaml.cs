@@ -55,7 +55,7 @@ public partial class MainWindow : Window
             _incognitoLock = Incognito.Lock(IncognitoFolder);
             Environment = App.CreateEnvironment(IncognitoFolder, enableExtensions: false);
             IncognitoBadge.Visibility = Visibility.Visible;
-            Title = Edition.AppTitle + " – Ẩn danh";
+            Title = "Trình duyệt HD – Ẩn danh";
         }
         else
         {
@@ -624,7 +624,7 @@ public partial class MainWindow : Window
         VolumeButton.Content = t.IsMuted ? "" : t.Volume < 0.01 ? "" : "";
         StatusText.Text = !string.IsNullOrEmpty(t.StatusText) ? t.StatusText : t.IsLoading ? "Đang tải…" : "";
         var title = t.IsNewTabPage ? "Tab mới" : t.Title;
-        Title = (IsIncognito ? "Ẩn danh – " : "") + title + " – " + Edition.AppTitle;
+        Title = (IsIncognito ? "Ẩn danh – " : "") + title + " – Trình duyệt HD";
     }
 
     void Back_Click(object s, RoutedEventArgs e) { if (Active?.Core?.CanGoBack == true) Active.Core.GoBack(); }
@@ -820,7 +820,7 @@ public partial class MainWindow : Window
         m.Items.Add(Item("Cài đặt", "", () => new SettingsWindow { Owner = this }.ShowDialog()));
         m.Items.Add(Item("Kiểm tra cập nhật", "", async () => await UpdateChecker.CheckInteractiveAsync(this)));
         m.Items.Add(Item("Giới thiệu", "", () => MessageBox.Show(this,
-            $"{(Edition.IsStore ? "HD Web Pro (Trình duyệt HD)" : "Trình duyệt HD")} {App.VersionText}\n\nNền: Microsoft Edge WebView2 {CoreWebView2Environment.GetAvailableBrowserVersionString()}\n" +
+            $"Trình duyệt HD {App.VersionText}\n\nNền: Microsoft Edge WebView2 {CoreWebView2Environment.GetAvailableBrowserVersionString()}\n" +
             "Chặn quảng cáo, tab tự ngủ tiết kiệm RAM, quét file tải về bằng Windows Defender." +
             (Edition.IsStore ? "\n\nGóp ý, báo lỗi hoặc báo nội dung không phù hợp: mục Liên hệ ở hongdangstudio.com" : ""),
             "Giới thiệu", MessageBoxButton.OK, MessageBoxImage.Information)));

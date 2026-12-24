@@ -347,7 +347,7 @@ public partial class MainWindow
             "Nếu nghe bài để dò, tông dò được cũng được gửi về và lưu kèm địa chỉ IP để chống gửi sai. Âm thanh không gửi đi.\n\n" +
             "Cho phép gửi không?\n\n" +
             "Chọn Không thì nút Tông vẫn nghe và dò tông trên máy này. Đổi lại lúc nào cũng được trong Cài đặt.",
-            Edition.AppTitle + " – Nút Tông", MessageBoxButton.YesNo, MessageBoxImage.Question,
+            "Trình duyệt HD – Nút Tông", MessageBoxButton.YesNo, MessageBoxImage.Question,
             MessageBoxResult.No) == MessageBoxResult.Yes;
         App.Settings.TongShare = ok;
         App.Settings.Save();

@@ -34,9 +34,6 @@ public static class Edition
     /// <summary>Phải hỏi trước khi nút Tông gửi dữ liệu về máy chủ (quy định 10.5.2 của Store).</summary>
     public static bool AskTongShare => IsStore;
 
-    /// <summary>Tên hiện trên cửa sổ, khớp với tên app trên Store.</summary>
-    public static string AppTitle => IsStore ? "HD Web Pro" : "Trình duyệt HD";
-
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     static extern int GetCurrentPackageFamilyName(ref uint length, StringBuilder? name);
 

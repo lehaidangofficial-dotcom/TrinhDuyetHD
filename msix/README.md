@@ -2,10 +2,10 @@
 
 Chỉ dùng cho bản Store. Bản GitHub (`HD-Setup.exe`) không đổi gì.
 
-1. Partner Center › app **HD Web Pro** › Product identity: chép 3 giá trị vào `identity.json`
+1. Partner Center › app **Trình duyệt HD** (tên giữ chỗ cũ: HD Web Pro) › Product identity: chép 3 giá trị vào `identity.json`
    (`Package/Identity/Name`, `Package/Identity/Publisher`, `Package/Properties/PublisherDisplayName`), đúng từng chữ.
 2. Đẩy lên nhánh `store`. GitHub Actions (`Store`) dựng gói, cài thử, chạy tự kiểm và bộ kiểm của Microsoft.
-3. Tải `HDWebPro-<phiên bản>-store.msix` ở mục Artifacts rồi nộp lên Partner Center.
+3. Tải `TrinhDuyetHD-<phiên bản>-store.msix` ở nhánh `store-goi` rồi nộp lên Partner Center.
 
 `identity.json` còn trống thì chỉ ra gói thử (ký bằng chứng chỉ tạm), không nộp được.
 

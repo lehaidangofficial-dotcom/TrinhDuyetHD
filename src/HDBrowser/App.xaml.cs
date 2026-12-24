@@ -86,11 +86,6 @@ public partial class App : Application
         {
             // Lỗi bất ngờ của một thao tác không được làm tắt cả trình duyệt (quy định 10.4.2 của Store).
             DispatcherUnhandledException += (_, ex) => ex.Handled = Current.MainWindow?.IsLoaded == true;
-            EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, _) =>
-            {
-                if (s is Window win)
-                    win.Title = win.Title.Replace("Trình duyệt HD", Edition.AppTitle);
-            }));
         }
         StartupTrace.Mark("đọc cài đặt xong");
         // Khởi động WebView2 ngay từ đầu, song song với việc dựng cửa sổ (sau khi đọc cài đặt).

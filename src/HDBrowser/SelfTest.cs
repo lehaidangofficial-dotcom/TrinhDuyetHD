@@ -637,7 +637,7 @@ public sealed class SelfTest(MainWindow w, string outDir)
         Check("Ô địa chỉ cập nhật trong Cài đặt: " + (store ? "ẩn" : "còn"), (sw.UpdateUrlBox.Visibility != Visibility.Visible) == store);
         sw.Close();
         Check("Mục đẩy lên GitHub trong menu: " + (store ? "bỏ" : "còn"), Edition.GitHubSyncMenu != store);
-        Check("Tên trên cửa sổ khớp tên app", w.Title.EndsWith(store ? "HD Web Pro" : "Trình duyệt HD"), w.Title);
+        Check("Tên trên cửa sổ khớp tên app", w.Title.EndsWith("Trình duyệt HD"), w.Title);
 
         // Nút Tông: bản Store phải hỏi trước, nhớ lựa chọn; bản GitHub như cũ.
         var savedShare = App.Settings.TongShare;

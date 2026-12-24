@@ -33,15 +33,15 @@ function New-Package($file, $name, $publisher, $publisherDisplay, $display) {
 }
 
 # Gói nộp: đủ 3 giá trị của Partner Center thì dựng. Không cần ký, Store ký lại.
-$test = Join-Path $Out "HDWebPro-$ver-BAN-THU.msix"
+$test = Join-Path $Out "TrinhDuyetHD-$ver-BAN-THU.msix"
 if ($id.name -and $id.publisher -and $id.publisherDisplayName) {
     $pub = $id.publisher
-    $store = Join-Path $Out "HDWebPro-$ver-store.msix"
+    $store = Join-Path $Out "TrinhDuyetHD-$ver-store.msix"
     New-Package $store $id.name $pub $id.publisherDisplayName $id.displayName
     Copy-Item $store $test
 } else {
     Write-Host 'identity.json chưa đủ giá trị của Partner Center: chỉ có gói thử.'
-    $pub = 'CN=HD Web Pro BAN THU'
+    $pub = 'CN=Trinh duyet HD BAN THU'
     New-Package $test 'HDWebPro.BanThu' $pub 'BAN THU' $id.displayName
 }
 
