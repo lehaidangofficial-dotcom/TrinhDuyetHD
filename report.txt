@@ -1,0 +1,91 @@
+﻿Tự kiểm tra Trình duyệt HD 1.0.17 — 24/12/2026 14:19:33
+WebView2 runtime: 131.0.2903.86
+Máy chủ thử: http://127.0.0.1:65032/
+
+== Tải video: máy chưa có công cụ
+  công cụ sẵn có trên máy này: yt-dlp=(không) ffmpeg=(không) deno=(không)
+[ĐẠT] Máy trống: nhận ra thiếu đủ 3 công cụ — yt-dlp, ffmpeg, deno
+[ĐẠT] Đọc mã kiểm tra: đúng dòng của đúng file
+[ĐẠT] Bấm Để sau thì không tải gì
+[ĐẠT] Mất mạng: báo rõ bằng tiếng Việt, không treo — Chưa cài được công cụ tải video. Không tải được công cụ vì mất mạng hoặc mạng đang chặn github.com. Kiểm tra mạng rồi bấm Tải video lại.
+[ĐẠT] GitHub báo lỗi 503: nói đúng lý do — Chưa cài được công cụ tải video. Trang phát hành công cụ (github.com) đang báo lỗi 503. Chờ ít phút rồi bấm Tải video lại.
+[ĐẠT] File sai mã kiểm tra: bỏ, không cài — Chưa cài được công cụ tải video. yt-dlp tải về không khớp mã kiểm tra của nhà phát hành nên đã bỏ, không cài. Thử lại sau ít phút.
+[ĐẠT] Mạng đứt giữa chừng: tải nối tiếp rồi cài được — nối tiếp 1 lần, 3 lần gọi
+[ĐẠT] yt-dlp tự cài: quá hạn thì tự lên bản mới, chưa tới hạn thì không hỏi mạng
+[ĐẠT] Hỏi bản mới mà mất mạng: vẫn giữ bản đang có
+[ĐẠT] Bấm Huỷ khi đang cài: dừng và dọn sạch — Đã huỷ tải video
+  cài xong sau 3 giây
+[ĐẠT] Tự cài đủ yt-dlp, ffmpeg, deno từ trang phát hành thật — yt-dlp: C:\Users\runneradmin\AppData\Local\Temp\hd-cong-cu-eff4e9a7\yt-dlp\yt-dlp.exe; ffmpeg: C:\Users\runneradmin\AppData\Local\Temp\hd-cong-cu-eff4e9a7\ffmpeg\ffmpeg.exe; deno: C:\Users\runneradmin\AppData\Local\Temp\hd-cong-cu-eff4e9a7\deno\deno.exe | Đang cài công cụ tải video (deno): 161/161 MB…
+[ĐẠT] Cài xong tự tải tiếp video đang chọn, không phải bấm lại — Tải thành công · thu [thu].mp4 (không quét virus) · C:\Users\runneradmin\Downloads\thu [thu].mp4
+[ĐẠT] Lượt tải thứ hai bấm lúc đang cài: chờ chung, ra MP3 — Tải thành công · thu [thu].mp3 (không quét virus) · C:\Users\runneradmin\Downloads\thu [thu].mp3
+[ĐẠT] Chỉ hỏi người dùng một lần — 1 lần
+[ĐẠT] Ba công cụ vừa cài chạy được — yt-dlp 2026.12.12 · ffmpeg version N-130654-g60d0ee1d1e-20261223 Copyright (c) 2000-2026 the FFmpeg developers · deno 2.9.10 (stable, release, x86_64-pc-windows-msvc)
+[ĐẠT] Video HD tải về có cả hình lẫn tiếng (đã ghép) — video,1080 audio 
+[ĐẠT] Không để lại file tạm
+[ĐẠT] Bấm tải lần sau: chạy ngay, không hỏi lại — Tải thành công · thu [thu].mp4 (không quét virus)
+[ĐẠT] Hỏi bản mới thật trên GitHub: đang mới nhất thì không tải lại — Đang kiểm tra bản mới của yt-dlp…
+  (YouTube thật, chỉ ghi lại) Lỗi: Video yêu cầu đăng nhập để tải.
+    [2026-12-24 14:20:13.498] ERR: WARNING: [generic] Falling back on generic information extractor
+    [2026-12-24 14:20:13.499] OUT: [generic] thu: Downloading webpage
+    [2026-12-24 14:20:13.499] OUT: [generic] thu: Extracting information
+    [2026-12-24 14:20:13.507] OUT: [info] thu: Downloading 1 format(s): 0+1
+    [2026-12-24 14:20:13.536] OUT: [dashsegments] Total fragments: 3
+    [2026-12-24 14:20:13.536] OUT: [download] Destination: C:\Users\runneradmin\Downloads\thu [thu].f0.mp4
+    [2026-12-24 14:20:13.583] OUT: [dashsegments] Total fragments: 3
+    [2026-12-24 14:20:13.583] OUT: [download] Destination: C:\Users\runneradmin\Downloads\thu [thu].f1.m4a
+    [2026-12-24 14:20:13.608] OUT: [Merger] Merging formats into "C:\Users\runneradmin\Downloads\thu [thu].mp4"
+    [2026-12-24 14:20:13.681] OUT: Deleting original file C:\Users\runneradmin\Downloads\thu [thu].f1.m4a (pass -k to keep)
+    [2026-12-24 14:20:13.681] OUT: Deleting original file C:\Users\runneradmin\Downloads\thu [thu].f0.mp4 (pass -k to keep)
+    [2026-12-24 14:20:13.683] OUT: HDFILE:C:\Users\runneradmin\Downloads\thu [thu].mp4
+    [2026-12-24 14:20:13.683] OUT: [info] Writing '%(filepath)s' to: C:\Users\runneradmin\AppData\Local\Temp\hd-yt-result-5286619b38c84a1d935c4608e57d56dc.txt
+    [2026-12-24 14:20:14.051] === EXIT code=0 resultFile=C:\Users\runneradmin\Downloads\thu [thu].mp4 finalFile=C:\Users\runneradmin\Downloads\thu [thu].mp4 existingFile=(none)
+    [2026-12-24 14:20:14.159] === QUEUE https://www.youtube.com/watch?v=aqz-KE-bpKQ mode=Audio_Mp3 install=False missing=
+    [2026-12-24 14:20:14.160] === START https://www.youtube.com/watch?v=aqz-KE-bpKQ mode=Audio_Mp3 yt=C:\Users\runneradmin\AppData\Local\Temp\hd-cong-cu-eff4e9a7\yt-dlp\yt-dlp.exe ff=C:\Users\runneradmin\AppData\Local\Temp\hd-cong-cu-eff4e9a7\ffmpeg\ffmpeg.exe den…
+    [2026-12-24 14:20:15.472] OUT: [youtube] Extracting URL: https://www.youtube.com/watch?v=aqz-KE-bpKQ
+    [2026-12-24 14:20:15.488] OUT: [youtube] aqz-KE-bpKQ: Downloading webpage
+    [2026-12-24 14:20:16.224] OUT: [youtube] aqz-KE-bpKQ: Downloading tv samsung client config
+    [2026-12-24 14:20:16.317] OUT: [youtube] aqz-KE-bpKQ: Downloading player e03ac44d-tcl
+    [2026-12-24 14:20:16.355] OUT: [youtube] aqz-KE-bpKQ: Downloading tv samsung player API JSON
+    [2026-12-24 14:20:16.426] OUT: [youtube] aqz-KE-bpKQ: Downloading visionos player API JSON
+    [2026-12-24 14:20:16.509] ERR: WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+    [2026-12-24 14:20:16.511] ERR: ERROR: [youtube] aqz-KE-bpKQ: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-coo…
+    [2026-12-24 14:20:16.939] === EXIT code=1 resultFile=(none) finalFile=(none) existingFile=(none)
+
+Kết quả: 19 đạt, 0 lỗi.
+XONG
+  (cửa sổ chính đang đóng)
+   at System.Environment.get_StackTrace()
+   at HDBrowser.SelfTest.<RunAsync>b__13_4(Object _, CancelEventArgs _) in D:\a\TrinhDuyetHD\TrinhDuyetHD\src\HDBrowser\SelfTest.cs:line 53
+   at System.Windows.Window.WmClose()
+   at System.Windows.Window.WindowFilterMessage(IntPtr hwnd, Int32 msg, IntPtr wParam, IntPtr lParam, Boolean& handled)
+   at MS.Win32.HwndWrapper.WndProc(IntPtr hwnd, Int32 msg, IntPtr wParam, IntPtr lParam, Boolean& handled)
+   at System.Windows.Threading.ExceptionWrapper.InternalRealCall(Delegate callback, Object args, Int32 numArgs)
+   at System.Windows.Threading.ExceptionWrapper.TryCatchWhen(Object source, Delegate callback, Object args, Int32 numArgs, Delegate catchHandler)
+   at System.Windows.Threading.Dispatcher.LegacyInvokeImpl(DispatcherPriority priority, TimeSpan timeout, Delegate method, Object args, Int32 numArgs)
+   at MS.Win32.HwndSubclass.SubclassWndProc(IntPtr hwnd, Int32 msg, IntPtr wParam, IntPtr lParam)
+   at MS.Win32.UnsafeNativeMethods.UnsafeSendMessage(IntPtr hWnd, WindowMessage msg, IntPtr wParam, IntPtr lParam)
+   at System.Windows.Window.InternalClose(Boolean shutdown, Boolean ignoreCancel)
+   at System.Windows.Application.DoShutdown()
+   at System.Windows.Application.ShutdownImpl()
+   at System.Windows.Application.ShutdownCallback(Object arg)
+   at System.Windows.Threading.ExceptionWrapper.InternalRealCall(Delegate callback, Object args, Int32 numArgs)
+   at System.Windows.Threading.ExceptionWrapper.TryCatchWhen(Object source, Delegate callback, Object args, Int32 numArgs, Delegate catchHandler)
+   at System.Windows.Threading.DispatcherOperation.InvokeImpl()
+   at MS.Internal.CulturePreservingExecutionContext.CallbackWrapper(Object obj)
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at MS.Internal.CulturePreservingExecutionContext.Run(CulturePreservingExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Windows.Threading.DispatcherOperation.Invoke()
+   at System.Windows.Threading.Dispatcher.ProcessQueue()
+   at System.Windows.Threading.Dispatcher.WndProcHook(IntPtr hwnd, Int32 msg, IntPtr wParam, IntPtr lParam, Boolean& handled)
+   at MS.Win32.HwndWrapper.WndProc(IntPtr hwnd, Int32 msg, IntPtr wParam, IntPtr lParam, Boolean& handled)
+   at System.Windows.Threading.ExceptionWrapper.InternalRealCall(Delegate callback, Object args, Int32 numArgs)
+   at System.Windows.Threading.ExceptionWrapper.TryCatchWhen(Object source, Delegate callback, Object args, Int32 numArgs, Delegate catchHandler)
+   at System.Windows.Threading.Dispatcher.LegacyInvokeImpl(DispatcherPriority priority, TimeSpan timeout, Delegate method, Object args, Int32 numArgs)
+   at MS.Win32.HwndSubclass.SubclassWndProc(IntPtr hwnd, Int32 msg, IntPtr wParam, IntPtr lParam)
+   at MS.Win32.UnsafeNativeMethods.DispatchMessage(MSG& msg)
+   at MS.Win32.UnsafeNativeMethods.DispatchMessage(MSG& msg)
+   at System.Windows.Threading.Dispatcher.PushFrameImpl(DispatcherFrame frame)
+   at System.Windows.Application.RunDispatcher(Object ignore)
+   at System.Windows.Application.RunInternal(Window window)
+   at HDBrowser.App.Main()
+  (app thoát, mã 0)
