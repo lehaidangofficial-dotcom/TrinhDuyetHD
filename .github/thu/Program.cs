@@ -178,7 +178,7 @@ static class P
         var chrome = new[] { @"C:\Program Files\Google\Chrome\Application\chrome.exe", @"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe" }.FirstOrDefault(File.Exists);
         if (chrome == null) { Console.WriteLine("  máy không có Chrome"); return; }
         var ud = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Google\Chrome\User Data");
-        var p = Process.Start(new ProcessStartInfo(chrome, "--headless=new --no-first-run --disable-gpu about:blank") { UseShellExecute = false })!;
+        var p = Process.Start(new ProcessStartInfo(chrome, $"--headless=new --no-first-run --disable-gpu --user-data-dir=\"{ud}\" about:blank") { UseShellExecute = false })!;
         Thread.Sleep(15000);
         foreach (var x in Process.GetProcessesByName("chrome")) try { x.Kill(true); } catch { }
         Thread.Sleep(3000);
