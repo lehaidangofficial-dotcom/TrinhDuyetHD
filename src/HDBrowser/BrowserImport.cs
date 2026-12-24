@@ -218,7 +218,7 @@ public static class BrowserImport
         return ms.ToArray();
     }
 
-    static byte[]? ReadMasterKey(string userDataDir)
+    public static byte[]? ReadMasterKey(string userDataDir)
     {
         var path = Path.Combine(userDataDir, "Local State");
         if (!File.Exists(path))

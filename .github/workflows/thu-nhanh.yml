@@ -1,0 +1,40 @@
+# TẠM (xoá trước khi gộp): build nhanh + chạy riêng các bài tự kiểm tra mới trên nhánh them-5-tinh-nang.
+name: Thu nhanh
+on:
+  push:
+    branches: [them-5-tinh-nang]
+permissions:
+  contents: read
+concurrency:
+  group: thu-nhanh
+  cancel-in-progress: true
+jobs:
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build
+        shell: pwsh
+        run: |
+          dotnet publish src/HDBrowser/HDBrowser.csproj -c Release -r win-x64 --self-contained true -o publish_setup 2>&1 | Tee-Object build.log
+          if ($LASTEXITCODE -ne 0) { Select-String -Path build.log -Pattern 'error' | Select-Object -First 60; exit 1 }
+      - name: Tự kiểm tra (phần mới)
+        shell: pwsh
+        env:
+          HD_SELFTEST_ONLY: ${{ vars.HD_ONLY || 'Nhập dữ liệu,Bộ gõ,Dịch trang,Mật khẩu,Đồng bộ,Tiện ích Chrome' }}
+        run: |
+          $out = Join-Path $pwd 'selftest'
+          $p = Start-Process -FilePath publish_setup\HDBrowser.exe -ArgumentList '--self-test', "`"$out`"" -PassThru
+          if (-not $p.WaitForExit(25 * 60 * 1000)) { $p.Kill(); Write-Host 'Quá giờ' }
+          Get-Content "$out\report.txt" -Encoding UTF8 -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thu-nhanh
+          path: |
+            selftest/
+            build.log
