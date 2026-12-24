@@ -74,8 +74,6 @@ static class P
     static Condition Id(string id) => new PropertyCondition(AutomationElement.AutomationIdProperty, id);
     static Condition Name(string n) => new PropertyCondition(AutomationElement.NameProperty, n);
 
-    static AutomationElement MainWin(Process p) => Find(p, Id("MenuButton")) is { } mb ? TreeWalker.ControlViewWalker.GetParent(mb) is { } _ ? AutomationElement.FromHandle(p.MainWindowHandle) : mb : throw new Exception("không thấy cửa sổ");
-
     static Process Start()
     {
         var p = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false })!;
