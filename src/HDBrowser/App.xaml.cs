@@ -117,7 +117,10 @@ public partial class App : Application
             _ = new SelfTest(w, outDir).RunAsync();
         }
         else
+        {
             _ = UpdateChecker.AutoCheckAsync(w);
+            SyncService.StartBackground();
+        }
     }
 
     static bool CoreWebView2RuntimeMissing()

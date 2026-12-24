@@ -106,6 +106,11 @@
                                        Margin="5,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
+                    <Button x:Name="TranslateButton" Style="{StaticResource IconButton}" Content="&#xF2B7;" ToolTip="Dịch trang sang tiếng Việt" Click="Translate_Click"/>
+                    <Button x:Name="VnButton" Style="{StaticResource IconButton}" Width="Auto" Padding="8,0" Click="Vn_Click" MouseRightButtonUp="Vn_RightClick"
+                            ToolTip="Bộ gõ tiếng Việt có sẵn (bấm để bật/tắt, chuột phải để chọn Telex/VNI)">
+                        <TextBlock x:Name="VnButtonText" Text="E" FontFamily="{StaticResource UiFont}" FontWeight="Bold" FontSize="13" VerticalAlignment="Center"/>
+                    </Button>
                     <Button x:Name="VolumeButton" Style="{StaticResource IconButton}" Content="&#xE767;" ToolTip="Âm lượng của tab này" Click="Volume_Click"/>
                     <Button x:Name="VideoButton" Style="{StaticResource IconButton}" Content="&#xE714;" ToolTip="Tải video từ trang này (yt-dlp)" Click="Video_Click"/>
                     <Button x:Name="DownloadsButton" Style="{StaticResource IconButton}" Content="&#xE896;" ToolTip="Tải xuống (Ctrl+J)" Click="Downloads_Click"/>
@@ -115,6 +120,7 @@
                             <TextBlock Text="AI" FontFamily="{StaticResource UiFont}" FontWeight="SemiBold" FontSize="12" Margin="5,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
+                    <Button x:Name="ExtButton" Style="{StaticResource IconButton}" Content="&#xEA86;" ToolTip="Tiện ích mở rộng" Click="Ext_Click"/>
                     <Button x:Name="MenuButton" Style="{StaticResource IconButton}" Content="&#xE712;" ToolTip="Menu" Click="Menu_Click"/>
                 </StackPanel>
 
@@ -131,6 +137,23 @@
                             <ProgressBar x:Name="TongProgressBar" Height="4" Minimum="0" Maximum="100" Margin="0,8,0,0" Visibility="Collapsed"/>
                             <Button x:Name="TongActionButton" Style="{StaticResource TextButton}" Content="Nghe để dò" HorizontalAlignment="Left"
                                     Margin="0,8,0,0" Visibility="Collapsed" Click="TongAction_Click"/>
+                        </StackPanel>
+                    </Border>
+                </Popup>
+
+                <!-- Hỏi lưu mật khẩu -->
+                <Popup x:Name="PasswordPopup" PlacementTarget="{Binding ElementName=MenuButton}" Placement="Bottom"
+                       StaysOpen="True" AllowsTransparency="True" HorizontalOffset="-330">
+                    <Border Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            CornerRadius="10" Padding="16,12" Width="360" Margin="0,4,0,0">
+                        <StackPanel>
+                            <TextBlock x:Name="PasswordPopupTitle" Text="Lưu mật khẩu?" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="PasswordPopupDetail" Foreground="{DynamicResource SubTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                                <Button Style="{StaticResource TextButton}" Content="Không bao giờ" Margin="0,0,6,0" Click="PasswordNever_Click"/>
+                                <Button Style="{StaticResource TextButton}" Content="Để sau" Margin="0,0,6,0" Click="PasswordLater_Click"/>
+                                <Button x:Name="PasswordSaveButton" Style="{StaticResource AccentButton}" Content="Lưu" Click="PasswordSave_Click"/>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </Popup>

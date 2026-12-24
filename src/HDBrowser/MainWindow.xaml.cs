@@ -78,6 +78,7 @@ public partial class MainWindow : Window
         StartupTrace.Mark("đặt vị trí cửa sổ xong");
         BuildAiServiceButtons();
         RenderBookmarks();
+        UpdateVnButton();
         StartupTrace.Mark("nút AI xong");
         // Bắt đầu tạo tab ngay khi cửa sổ có HWND, không chờ vẽ xong khung hình đầu tiên.
         SourceInitialized += (s, _) => OnLoaded(s, new RoutedEventArgs());
@@ -621,6 +622,7 @@ public partial class MainWindow : Window
         ShieldIcon.SetResourceReference(TextBlock.ForegroundProperty, App.Settings.AdBlockEnabled ? "GoodBrush" : "SubTextBrush");
         VideoButton.IsEnabled = !t.IsNewTabPage && (t.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || t.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
         UpdateTongButton(t);
+        UpdateTranslateButton(t);
         VolumeButton.Content = t.IsMuted ? "" : t.Volume < 0.01 ? "" : "";
         StatusText.Text = !string.IsNullOrEmpty(t.StatusText) ? t.StatusText : t.IsLoading ? "Đang tải…" : "";
         var title = t.IsNewTabPage ? "Tab mới" : t.Title;
@@ -791,10 +793,12 @@ public partial class MainWindow : Window
         m.Items.Add(Item("Chia đôi màn hình (xem 2 trang)", "", () => _ = ToggleSplitViewAsync(), "Ctrl+Shift+V"));
         m.Items.Add(Item("Chế độ Đọc tập trung", "", () => _ = ToggleReaderModeAsync(), "Ctrl+Shift+R"));
         m.Items.Add(Item("Lưu trang đọc ngoại tuyến", "", () => _ = SavePageOfflineAsync(), "Ctrl+Shift+O"));
-        m.Items.Add(Item("Két mật khẩu cục bộ...", "", OpenPasswordVault));
+        m.Items.Add(Item("Mật khẩu đã lưu, đồng bộ…", "", () => PasswordsWindow.ShowFor(this)));
+        m.Items.Add(Item("Nhập dữ liệu từ Chrome, Cốc Cốc…", "", () => new ImportWindow(this).ShowDialog()));
+        m.Items.Add(Item("Dịch trang sang tiếng Việt", "", ToggleTranslate));
         m.Items.Add(Item("Hình trong hình (PiP)", "", () => _ = TogglePictureInPictureAsync(), "Ctrl+Shift+P"));
         m.Items.Add(Item("Tải xuống", "", () => DownloadsWindow.ShowFor(this), "Ctrl+J"));
-        m.Items.Add(Item("Tiện ích mở rộng (Nhà phát triển)", "", () => ExtensionsWindow.ShowFor(this)));
+        m.Items.Add(Item("Tiện ích mở rộng (Chrome Web Store)", "", () => ExtensionsWindow.ShowFor(this)));
         m.Items.Add(Item(AiColumn.Width.Value > 0 ? "Ẩn thanh AI" : "Hiện thanh AI", "", () => ShowAiPanel(AiColumn.Width.Value <= 0), "Ctrl+Shift+A"));
         m.Items.Add(Item("Tóm tắt trang bằng AI", "", () => _ = SummarizePageAsync(), "Ctrl+Shift+S"));
         m.Items.Add(Item("Chọn thư mục dự án AI", "", PickAiProjectFolder));
@@ -1111,55 +1115,6 @@ public partial class MainWindow : Window
         StatusText.Text = "Đang đẩy thay đổi lên GitHub...";
         var msg = await GitHubSync.SyncFolderAsync(App.Settings.GitHubSyncFolder);
         StatusText.Text = msg;
-    }
-
-    void ToggleBookmark()
-    {
-        if (Active == null || string.IsNullOrWhiteSpace(Active.Url) || Active.Url == "about:blank")
-            return;
-        var existing = App.Settings.Bookmarks.FirstOrDefault(b => b.Url == Active.Url);
-        if (existing != null)
-        {
-            App.Settings.Bookmarks.Remove(existing);
-            StatusText.Text = "Đã xóa khỏi dấu trang.";
-        }
-        else
-        {
-            App.Settings.Bookmarks.Add(new BookmarkEntry
-            {
-                Title = string.IsNullOrWhiteSpace(Active.Title) ? Active.Url : Active.Title,
-                Url = Active.Url
-            });
-            StatusText.Text = "Đã lưu vào thanh dấu trang.";
-        }
-        App.Settings.Save();
-        RenderBookmarks();
-    }
-
-    void RenderBookmarks()
-    {
-        BookmarkBar.Children.Clear();
-        BookmarkBarBorder.Visibility = App.Settings.Bookmarks.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var bm in App.Settings.Bookmarks)
-        {
-            var btn = new Button
-            {
-                Content = bm.Title.Length > 26 ? bm.Title[..26] + "…" : bm.Title,
-                ToolTip = $"{bm.Title}\n{bm.Url}\n(Chuột phải để xóa)",
-                Margin = new Thickness(0, 0, 6, 0),
-                Padding = new Thickness(8, 2, 8, 2),
-                FontSize = 12,
-                Style = (Style)FindResource("ToolbarButtonStyle")
-            };
-            btn.Click += (_, _) => Active?.Navigate(bm.Url);
-            btn.MouseRightButtonUp += (_, _) =>
-            {
-                App.Settings.Bookmarks.Remove(bm);
-                App.Settings.Save();
-                RenderBookmarks();
-            };
-            BookmarkBar.Children.Add(btn);
-        }
     }
 
     async Task ToggleSplitViewAsync()
@@ -1548,15 +1503,4 @@ public partial class MainWindow : Window
         catch { }
     }
 
-    void OpenPasswordVault()
-    {
-        var entries = PasswordVault.LoadAll();
-        var sb = new System.Text.StringBuilder();
-        sb.AppendLine($"Két mật khẩu cục bộ (mã hóa Windows DPAPI) — Hiện có {entries.Count} tài khoản:\n");
-        foreach (var e in entries.Take(15))
-            sb.AppendLine($"• {e.Host} | {e.Username}");
-        if (entries.Count == 0)
-            sb.AppendLine("(Chưa có mật khẩu nào được lưu)");
-        MessageBox.Show(this, sb.ToString(), "Két mật khẩu cục bộ - Trình duyệt HD", MessageBoxButton.OK, MessageBoxImage.Information);
-    }
 }
