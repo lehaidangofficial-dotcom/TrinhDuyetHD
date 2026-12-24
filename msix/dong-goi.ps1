@@ -40,7 +40,7 @@ $cert = New-SelfSignedCertificate -Type Custom -Subject $testPub -KeyUsage Digit
     -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}') -NotAfter (Get-Date).AddDays(7)
 & "$bin\signtool.exe" sign /fd SHA256 /sha1 $cert.Thumbprint $test
 if ($LASTEXITCODE) { throw 'signtool lỗi' }
-Export-Certificate $cert -FilePath (Join-Path $Out 'ban-thu.cer') | Out-Null
+Export-Certificate -Cert $cert -FilePath (Join-Path $Out 'ban-thu.cer') | Out-Null
 Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)"
 
 # Gói nộp: chỉ dựng khi đã có đủ 3 giá trị của Partner Center. Không cần ký, Store ký lại.
