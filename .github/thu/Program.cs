@@ -1,5 +1,6 @@
 // TẠM (xoá trước khi gộp): dùng trình duyệt như khách, bấm chuột thật từ ngoài, trên máy không có Git.
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Automation;
 using System.Windows.Media.Imaging;
