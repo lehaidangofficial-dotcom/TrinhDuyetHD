@@ -2,7 +2,6 @@ using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -79,6 +78,9 @@ public static class SyncService
         return c;
     }
 
+    // Gửi JSON có Content-Length (không dùng chunked) cho chắc với mọi máy chủ, proxy.
+    static StringContent Json(object o) => new(JsonSerializer.Serialize(o), Encoding.UTF8, "application/json");
+
     static bool? _available;
     static DateTime _availableAt;
 
@@ -110,7 +112,7 @@ public static class SyncService
         try
         {
             using var c = Client(null);
-            using var r = await c.PostAsJsonAsync("/api/market/login", new { email = email.Trim(), password });
+            using var r = await c.PostAsync("/api/market/login", Json(new { email = email.Trim(), password }));
             var body = await r.Content.ReadAsStringAsync();
             string? session = null;
             if (r.Headers.TryGetValues("Set-Cookie", out var cookies))
@@ -281,7 +283,7 @@ public static class SyncService
                     break; // máy chủ đã đủ
                 var data = Encrypt(merged, key);
                 using var c = Client(s.Session);
-                using var r = await c.PutAsJsonAsync("/api/hd-sync", new { baseVersion = remote?.Version ?? 0, salt = s.Salt, data });
+                using var r = await c.PutAsync("/api/hd-sync", Json(new { baseVersion = remote?.Version ?? 0, salt = s.Salt, data }));
                 if (r.StatusCode == HttpStatusCode.Conflict)
                     continue; // máy khác vừa ghi: đọc lại rồi gộp lần nữa
                 if (r.StatusCode == HttpStatusCode.Unauthorized)
