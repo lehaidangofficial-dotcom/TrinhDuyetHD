@@ -1,8 +1,6 @@
-Trình duyệt HD 1.0.16
+Trình duyệt HD 1.0.17
 
-- Khoá công cụ nhà phát triển trên mọi tab, cửa sổ ẩn danh và thanh AI: không mở được F12, Ctrl+Shift+I / J / C, mục "Kiểm tra" khi bấm chuột phải, và không xem được mã nguồn trang (Ctrl+U, địa chỉ view-source:).
-- Hỏi trước khi trang web dùng camera, micro hoặc vị trí. Lựa chọn chỉ nhớ trong phiên đang mở.
-- Hỏi trước khi tải tệp chạy được chương trình (.exe, .msi, .bat, .cmd, .ps1...), nói rõ nguồn tải.
-- Trang http không mã hoá hiện cảnh báo "Không an toàn" trên thanh địa chỉ.
-- Vẫn bật sẵn: chặn trang lừa đảo, mã độc (Microsoft Defender SmartScreen), tự chuyển http sang https, chặn quảng cáo và trình theo dõi, quét tệp tải về bằng Defender.
-- Giữ nguyên mọi tính năng của bản 1.0.15: tự phát video YouTube, nút Tông, tiết kiệm RAM, nhớ âm lượng từng tab, tự cập nhật.
+- Sửa lỗi nút Tải video: máy chưa có công cụ thì không còn bắt gõ lệnh. Bấm "Cài giúp tôi" một lần, trình duyệt tự cài công cụ (khoảng 161 MB) rồi tải tiếp luôn video đang chọn.
+- Công cụ (yt-dlp, ffmpeg, deno) lấy từ trang phát hành chính thức, kiểm tra mã SHA-256 trước khi dùng, không cần quyền quản trị. yt-dlp và deno do trình duyệt cài sẽ tự cập nhật.
+- Mất mạng, ổ đĩa đầy hoặc phần mềm diệt virus chặn thì báo rõ bằng tiếng Việt.
+- Các tính năng khác giữ nguyên như bản 1.0.16.

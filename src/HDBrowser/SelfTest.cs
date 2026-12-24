@@ -14,7 +14,7 @@ namespace HDBrowser;
 /// Tự kiểm tra (HDBrowser.exe --self-test &lt;thư_mục&gt;): chạy lần lượt các tính năng trên một
 /// cửa sổ thật, ghi kết quả vào report.txt và chụp ảnh màn hình, rồi đóng app.
 /// </summary>
-public sealed class SelfTest(MainWindow w, string outDir)
+public sealed partial class SelfTest(MainWindow w, string outDir)
 {
     public static bool Running { get; private set; }
 
@@ -69,6 +69,7 @@ public sealed class SelfTest(MainWindow w, string outDir)
             await Step("Tab ngủ", TestSleep);
             await Step("Tải file (WebView2 + Defender)", () => TestDownloadInternal(notices));
             await Step("Tải file qua AB Download Manager", TestAbdm);
+            await Step("Tải video: máy chưa có công cụ", TestVideoTools);
             await Step("Cửa sổ ẩn danh", TestIncognito);
             await Step("Thanh AI", TestAi);
             await Step("Khoá công cụ nhà phát triển", TestDevToolsLock);
@@ -356,14 +357,16 @@ public sealed class SelfTest(MainWindow w, string outDir)
     {
         var inc = new MainWindow(true);
         inc.Show();
-        await WaitUntil(() => inc.Active?.Core != null, 30);
+        // Đợi trang tab mới mở xong đã: nếu không, "tải xong" của nó bị nhận nhầm là của trang thử và cookie ghi sai trang.
+        await WaitUntil(() => inc.Active is { Core: not null, IsNewTabPage: true, IsLoading: false }, 30);
+        await Task.Delay(500);
         var folder = inc.IncognitoFolder!;
         Check("Cửa sổ ẩn danh dùng hồ sơ tạm riêng", Directory.Exists(folder) && folder.StartsWith(Path.GetTempPath()), folder);
         var tab = inc.Active!;
         await NavigateAndWait(tab, _server!.Base + "page.html?setcookie", 20);
         await Eval(tab.Core!, "document.cookie = 'hdtest=1; max-age=3600'; localStorage.setItem('hdtest','1'); 1");
         var c = await tab.Core!.CookieManager.GetCookiesAsync(_server.Base);
-        Check("Ẩn danh: có cookie trong phiên", c.Any(x => x.Name == "hdtest"));
+        Check("Ẩn danh: có cookie trong phiên", c.Any(x => x.Name == "hdtest"), tab.Core.Source);
         // Cookie ẩn danh không lọt sang cửa sổ thường.
         var normal = await w.Active!.Core!.CookieManager.GetCookiesAsync(_server.Base);
         Check("Cookie ẩn danh không lọt sang cửa sổ thường", normal.All(x => x.Name != "hdtest"));
@@ -613,7 +616,7 @@ public sealed class SelfTest(MainWindow w, string outDir)
         sw.Close();
         var r = await UpdateChecker.CheckAsync("");
         Check("Kiểm tra cập nhật khi chưa có máy chủ: báo chưa cấu hình", !r.Configured);
-        Check("Phiên bản app", App.VersionText == "1.0.16", App.VersionText);
+        Check("Phiên bản app", App.VersionText == "1.0.17", App.VersionText);
         Check("Tự cập nhật mặc định hỏi bản mới trên GitHub", App.Settings.UpdateUrl == AppSettings.DefaultUpdateUrl, App.Settings.UpdateUrl);
         var gh = await UpdateChecker.CheckAsync(AppSettings.DefaultUpdateUrl);
         Log($"  (cập nhật từ GitHub) đọc được: {gh.Ok}, bản mới nhất {gh.Latest}, tải: {gh.DownloadUrl} {gh.Error}");
@@ -979,6 +982,9 @@ sealed class TestServer : IDisposable
     public int AbdmHits;
     public int AdHits;
     public readonly List<string> AdLog = [];
+    /// <summary>Thư mục video thử phục vụ ở /clip/; dựng khi có người hỏi lần đầu.</summary>
+    public string MediaDir = "";
+    public Action? OnMediaRequest;
     /// <summary>Trang "quảng cáo" ở tên miền khác (localhost ≠ 127.0.0.1) và không có trong danh sách chặn.</summary>
     public string AdUrl => Base.Replace("127.0.0.1", "localhost") + "ad.html?x=1";
 
@@ -1083,6 +1089,18 @@ sealed class TestServer : IDisposable
                 extra = $"Content-Disposition: attachment; filename=\"{name}\"\r\n";
                 body = new byte[FileSize];
                 new Random(1).NextBytes(body);
+            }
+            else if (path.StartsWith("/clip/") && MediaDir.Length > 0)
+            {
+                OnMediaRequest?.Invoke();
+                var file = Path.Combine(MediaDir, Path.GetFileName(path.Split('?')[0]));
+                if (!File.Exists(file))
+                {
+                    await s.WriteAsync("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"u8.ToArray());
+                    return;
+                }
+                type = file.EndsWith(".mpd") ? "application/dash+xml" : "video/mp4";
+                body = await File.ReadAllBytesAsync(file);
             }
             else if (path.StartsWith("/eicar"))
             {

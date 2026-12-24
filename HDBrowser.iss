@@ -1,5 +1,5 @@
 #define MyAppName "Trinh duyet HD"
-#define MyAppVersion "1.0.16"
+#define MyAppVersion "1.0.17"
 #define MyAppPublisher "HD"
 #define MyAppExeName "HDBrowser.exe"
 

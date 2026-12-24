@@ -1,0 +1,29 @@
+<Window x:Class="HDBrowser.VideoToolsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Tải video – Trình duyệt HD" Width="470" SizeToContent="Height" ResizeMode="NoResize"
+        Icon="pack://application:,,,/Assets/hd.ico" Background="{DynamicResource ToolbarBrush}"
+        FontFamily="{StaticResource UiFont}" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="22,18,22,18">
+        <TextBlock x:Name="Heading" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"/>
+        <TextBlock x:Name="Intro" FontSize="13" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" Margin="0,8,0,12" LineHeight="20"/>
+        <Border Background="{DynamicResource FieldBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,10">
+            <ItemsControl x:Name="List" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="0,3">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Size}" Foreground="{DynamicResource SubTextBrush}" Margin="12,0,0,0"/>
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" Width="62" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                            <TextBlock Text="{Binding Purpose}" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap"/>
+                        </DockPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+        <TextBlock x:Name="Note" FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,10,0,16" LineHeight="18"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="LaterButton" Style="{StaticResource TextButton}" IsCancel="True" Margin="0,0,8,0"/>
+            <Button x:Name="InstallButton" Style="{StaticResource AccentButton}" Content="Cài giúp tôi" IsDefault="True" Click="Install_Click"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

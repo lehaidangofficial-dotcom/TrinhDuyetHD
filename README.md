@@ -9,7 +9,7 @@ Trình duyệt web nhẹ cho Windows, viết bằng C# .NET 8 WPF và Microsoft 
 - Tab ngủ để tiết kiệm RAM, có giới hạn RAM; nhớ và mở lại các tab của lần trước.
 - Âm lượng và tắt tiếng riêng từng tab.
 - Quét file tải về bằng Microsoft Defender; có thể tải qua AB Download Manager.
-- Nút **Tải video** (MP4 1080p / gốc / MP3) tích hợp `yt-dlp` + `ffmpeg` đã cài trên máy (dành cho video bạn sở hữu hoặc được phép tải).
+- Nút **Tải video** (MP4 1080p / gốc / MP3) dùng `yt-dlp` + `ffmpeg` + `deno`. Máy chưa có thì trình duyệt hỏi một lần rồi tự tải từ trang phát hành chính thức, kiểm tra SHA-256 và cài vào `%LOCALAPPDATA%\HDBrowser\Tools`, không cần quyền quản trị (dành cho video bạn sở hữu hoặc được phép tải).
 - Cửa sổ ẩn danh, thanh AI (ChatGPT, Claude, Gemini), giao diện sáng/tối.
 - Nút **Tông** trên trang xem video YouTube: đọc tông trên tiêu đề, tra kho tông hongdangstudio.com, hoặc nghe tiếng video đang phát để dò tông (không tải gì từ YouTube).
 - Tự cập nhật: tự hỏi bản mới tại mục Releases của kho này.
