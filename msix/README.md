@@ -7,7 +7,7 @@ Chỉ dùng cho bản Store. Bản GitHub (`HD-Setup.exe`) không đổi gì.
 2. Đẩy lên nhánh `store`. GitHub Actions (`Store`) dựng gói, cài thử, chạy tự kiểm và bộ kiểm của Microsoft.
 3. Tải `HDWebPro-<phiên bản>-store.msix` ở mục Artifacts rồi nộp lên Partner Center.
 
-`identity.json` còn trống thì chỉ ra gói thử (tên `BAN-THU`, ký bằng chứng chỉ tạm), không nộp được.
+`identity.json` còn trống thì chỉ ra gói thử (ký bằng chứng chỉ tạm), không nộp được.
 
 Khác bản GitHub (xem `src/HDBrowser/Edition.cs`): không tự tải bộ cài từ GitHub (Store lo cập nhật), không có nút
 Tải video, không có nút Chạy lệnh trong thanh AI, ẩn mục Két mật khẩu, dữ liệu để trong thư mục riêng của gói.

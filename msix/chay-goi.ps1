@@ -17,14 +17,17 @@ public static class HdActivate {
     }
 }
 '@
+$HdId = Get-Content "$PSScriptRoot\identity.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+$HdName = if ($HdId.name) { $HdId.name } else { 'HDWebPro.BanThu' }
+
 function Install-HdTest([string]$Dist) {
     Import-Certificate (Join-Path $Dist 'ban-thu.cer') -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
     Import-Module Appx -UseWindowsPowerShell -ErrorAction SilentlyContinue 3>$null
     Add-AppxPackage (Get-ChildItem (Join-Path $Dist '*BAN-THU.msix')).FullName
-    Get-AppxPackage HDWebPro.BanThu | Format-List Name, Version, PackageFamilyName, InstallLocation, SignatureKind | Out-String | Write-Host
+    Get-AppxPackage $HdName | Format-List Name, Version, Publisher, PackageFamilyName, InstallLocation, SignatureKind | Out-String | Write-Host
 }
 function Start-HdPackage([string]$Arguments = '') {
-    $pfn = (Get-AppxPackage HDWebPro.BanThu).PackageFamilyName
+    $pfn = (Get-AppxPackage $HdName).PackageFamilyName
     $id = [HdActivate]::Run("$pfn!App", $Arguments)
     Get-Process -Id $id
 }

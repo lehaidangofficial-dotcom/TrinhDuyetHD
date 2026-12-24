@@ -29,6 +29,13 @@ jobs:
         run: |
           Remove-Item src/HDBrowser/obj, src/HDBrowser/bin -Recurse -Force
           dotnet publish src/HDBrowser/HDBrowser.csproj -c Release -r win-x64 --self-contained true -o publish_github
+      - uses: actions/checkout@v4
+        with: { ref: main, path: goc }
+      - name: Build nguyên bản main (để so kết quả tự kiểm)
+        shell: pwsh
+        run: dotnet publish goc/src/HDBrowser/HDBrowser.csproj -c Release -r win-x64 --self-contained true -o publish_goc
+      - uses: actions/upload-artifact@v4
+        with: { name: ban-goc, path: publish_goc/, retention-days: 3 }
       - name: Đóng gói MSIX
         shell: pwsh
         run: |
@@ -46,11 +53,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ban: [store, github]
+        ban: [store, github, goc]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: "${{ matrix.ban == 'store' && 'goi-msix' || 'ban-github' }}", path: tai }
+        with: { name: "${{ matrix.ban == 'store' && 'goi-msix' || format('ban-{0}', matrix.ban) }}", path: tai }
       - name: Tự kiểm
         shell: pwsh
         run: |
@@ -128,3 +135,25 @@ jobs:
           git add -A
           git commit -qm "Kết quả thử gói Store: ${GITHUB_SHA}"
           git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}" store-ket-qua
+
+  # Gói để nộp, trên nhánh rời store-goi, chỉ khi bộ kiểm của Microsoft đạt.
+  goi-nop:
+    needs: [tu-kiem, bo-kiem-microsoft]
+    if: always() && needs.bo-kiem-microsoft.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: goi-msix, path: goi }
+      - name: Đẩy lên nhánh store-goi
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir nop && cp goi/*-store.msix nop/ && cd nop && sha256sum *.msix | tee sha256.txt
+          git init -q -b store-goi
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add -A
+          git commit -qm "Gói nộp Microsoft Store: ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}" store-goi

@@ -32,21 +32,25 @@ function New-Package($file, $name, $publisher, $publisherDisplay, $display) {
     if ($LASTEXITCODE) { throw 'makeappx lỗi' }
 }
 
-# Gói thử: danh tính tạm, ký bằng chứng chỉ tự tạo, chỉ để cài thử và chạy tự kiểm.
-$testPub = 'CN=HD Web Pro BAN THU'
+# Gói nộp: đủ 3 giá trị của Partner Center thì dựng. Không cần ký, Store ký lại.
 $test = Join-Path $Out "HDWebPro-$ver-BAN-THU.msix"
-New-Package $test 'HDWebPro.BanThu' $testPub 'BAN THU' $id.displayName
-$cert = New-SelfSignedCertificate -Type Custom -Subject $testPub -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My `
+if ($id.name -and $id.publisher -and $id.publisherDisplayName) {
+    $pub = $id.publisher
+    $store = Join-Path $Out "HDWebPro-$ver-store.msix"
+    New-Package $store $id.name $pub $id.publisherDisplayName $id.displayName
+    Copy-Item $store $test
+} else {
+    Write-Host 'identity.json chưa đủ giá trị của Partner Center: chỉ có gói thử.'
+    $pub = 'CN=HD Web Pro BAN THU'
+    New-Package $test 'HDWebPro.BanThu' $pub 'BAN THU' $id.displayName
+}
+
+# Gói thử: cùng nội dung, ký bằng chứng chỉ tự tạo dùng một lần, chỉ để cài thử và chạy tự kiểm.
+$cert = New-SelfSignedCertificate -Type Custom -Subject $pub -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My `
     -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}') -NotAfter (Get-Date).AddDays(7)
 & "$bin\signtool.exe" sign /fd SHA256 /sha1 $cert.Thumbprint $test
 if ($LASTEXITCODE) { throw 'signtool lỗi' }
 Export-Certificate -Cert $cert -FilePath (Join-Path $Out 'ban-thu.cer') | Out-Null
 Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)"
 
-# Gói nộp: chỉ dựng khi đã có đủ 3 giá trị của Partner Center. Không cần ký, Store ký lại.
-if ($id.name -and $id.publisher -and $id.publisherDisplayName) {
-    New-Package (Join-Path $Out "HDWebPro-$ver-store.msix") $id.name $id.publisher $id.publisherDisplayName $id.displayName
-} else {
-    Write-Host 'identity.json chưa đủ giá trị của Partner Center: chỉ có gói thử.'
-}
 Get-ChildItem $Out | ForEach-Object { '{0}  {1:N0} byte  {2}' -f $_.Name, $_.Length, (Get-FileHash $_.FullName).Hash }
