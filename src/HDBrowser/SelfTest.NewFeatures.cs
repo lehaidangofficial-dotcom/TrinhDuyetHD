@@ -79,7 +79,7 @@ public sealed partial class SelfTest
             {
                 db.Query("CREATE TABLE logins (origin_url VARCHAR NOT NULL, username_value VARCHAR, password_value BLOB, blacklisted_by_user INTEGER NOT NULL)");
                 db.Query("INSERT INTO logins VALUES (?, ?, ?, '0')", "https://dangnhap.example.vn/login", "anh.dang", BrowserImport.EncryptV10("Mật-khẩu thử 1", key));
-                db.Query("INSERT INTO logins VALUES (?, ?, ?, '0')", "https://khoa.example.vn/", "bi.khoa", [.. "v20"u8.ToArray(), .. RandomNumberGenerator.GetBytes(40)]);
+                db.Query("INSERT INTO logins VALUES (?, ?, ?, '0')", "https://khoa.example.vn/", "bi.khoa", "v20"u8.ToArray().Concat(RandomNumberGenerator.GetBytes(40)).ToArray());
                 db.Query("INSERT INTO logins VALUES (?, ?, ?, '1')", "https://never.example.vn/", "", BrowserImport.EncryptV10("x", key));
             }
             var coc = Path.Combine(root, @"CocCoc\Browser\User Data\Default");
