@@ -485,6 +485,8 @@ public partial class MainWindow : Window
         var sleep = (TextBlock)g.Children[3];
         var audio = (Button)g.Children[4];
 
+        if (IsIncognito)
+            UseLightText(b, !tab.IsActive);
         if (tab.IsActive)
             b.SetResourceReference(Border.BackgroundProperty, "TabActiveBrush");
         else if (b.IsMouseOver)
@@ -1049,8 +1051,20 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Máy chưa có Git: báo rõ cho người dùng ngay khi bấm, thay vì sập giữa chừng.</summary>
+    bool GitReady()
+    {
+        if (GitHubSync.GitProblem() is not { } problem)
+            return true;
+        StatusText.Text = "Chưa đẩy lên GitHub được: cần cài Git.";
+        MessageBox.Show(this, problem, "Đẩy file lên GitHub", MessageBoxButton.OK, MessageBoxImage.Information);
+        return false;
+    }
+
     async void PickGitHubSyncFolder()
     {
+        if (!GitReady())
+            return;
         var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Chọn thư mục GitHub để tự động đẩy file" };
         if (dlg.ShowDialog(this) != true)
             return;
@@ -1070,7 +1084,7 @@ public partial class MainWindow : Window
             {
                 StatusText.Text = $"Đang tạo repo '{defaultName}' và đẩy lên GitHub...";
                 var res = await GitHubSync.InitAndCreateRepoAsync(folder, defaultName, isPrivate: false);
-                StatusText.Text = res;
+                StatusText.Text = res.Split('\n')[0];
                 if (!System.IO.Directory.Exists(System.IO.Path.Combine(folder, ".git")))
                 {
                     MessageBox.Show(this, res, "Tạo repo GitHub", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -1091,6 +1105,8 @@ public partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(App.Settings.GitHubSyncFolder))
             PickGitHubSyncFolder();
         if (string.IsNullOrWhiteSpace(App.Settings.GitHubSyncFolder))
+            return;
+        if (!GitReady())
             return;
         StatusText.Text = "Đang đẩy thay đổi lên GitHub...";
         var msg = await GitHubSync.SyncFolderAsync(App.Settings.GitHubSyncFolder);
@@ -1360,11 +1376,30 @@ public partial class MainWindow : Window
             var incognitoBg = new SolidColorBrush(Color.FromRgb(0x2A, 0x1F, 0x45));
             Background = incognitoBg;
             TitleBar.Background = incognitoBg;
+            foreach (var b in new[] { NewTabButton, MinButton, MaxButton, CloseWindowButton })
+                UseLightText(b, true);
         }
         else
         {
             TitleBar.SetResourceReference(BackgroundProperty, "ChromeBrush");
         }
+    }
+
+    static ResourceDictionary? _lightText;
+
+    /// <summary>
+    /// Dải tab ẩn danh luôn nền tím đậm, kể cả khi dùng giao diện sáng: phần nằm thẳng trên nền đó
+    /// lấy màu chữ của giao diện tối. Tab đang xem (nền trắng ở giao diện sáng) giữ màu như cũ.
+    /// </summary>
+    static void UseLightText(FrameworkElement e, bool on)
+    {
+        var dicts = e.Resources.MergedDictionaries;
+        if (on == dicts.Count > 0)
+            return;
+        if (on)
+            dicts.Add(_lightText ??= new ResourceDictionary { Source = new Uri("Themes/Dark.xaml", UriKind.Relative) });
+        else
+            dicts.Clear();
     }
 
     // ---------------------------------------------------------------- Thanh tiêu đề / cửa sổ (kiểu Chrome)
