@@ -1,0 +1,56 @@
+# TẠM: thử riêng phần tự cài công cụ tải video (xoá trước khi gộp).
+name: Thu cong cu
+on:
+  push:
+    branches: [tu-cai-cong-cu-tai-video]
+permissions:
+  contents: write
+jobs:
+  thu:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build
+        shell: pwsh
+        run: |
+          dotnet publish src/HDBrowser/HDBrowser.csproj -c Release -r win-x64 --self-contained true -o out
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: May co san gi
+        shell: pwsh
+        run: foreach ($t in 'yt-dlp','ffmpeg','deno','winget') { $c = Get-Command $t -ErrorAction SilentlyContinue; "$t = $($c.Source)" }
+      - name: Chay (quyen thuong, khong quan tri)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dulieu, ketqua | Out-Null
+          icacls . /grant "*S-1-5-32-545:(OI)(CI)F" /T /Q | Out-Null
+          "@echo off`r`nchcp 65001 >nul`r`nset HD_SELFTEST_ONLY=Tải video`r`nset HD_DATA_DIR=$pwd\dulieu`r`nwhoami /groups | findstr /i S-1-5-32-544 > $pwd\ketqua-quyen.txt`r`nstart `"`" `"$pwd\out\HDBrowser.exe`" --self-test `"$pwd\ketqua`"`r`n" | Set-Content chay.cmd -Encoding utf8NoBOM
+          runas /trustlevel:0x20000 "cmd /c $pwd\chay.cmd"
+          $end = (Get-Date).AddMinutes(25)
+          while ((Get-Date) -lt $end) {
+            Start-Sleep 5
+            $r = Get-Content ketqua\report.txt -Encoding UTF8 -ErrorAction SilentlyContinue
+            if ($r -contains 'XONG') { break }
+          }
+          Start-Sleep 4
+          $p = Get-Process HDBrowser -ErrorAction SilentlyContinue; if ($p) { "Còn chạy: $($p.Id)"; $p | Stop-Process -Force }
+          "Nhóm quản trị của tiến trình thử:"; Get-Content ketqua-quyen.txt -ErrorAction SilentlyContinue
+          Get-Content ketqua\report.txt -Encoding UTF8
+          $f = @($r | Where-Object { $_ -like '`[LỖI`]*' }).Count
+          if (-not ($r -contains 'XONG') -or $f -gt 0) { exit 1 }
+      - name: Day ket qua
+        if: always()
+        shell: pwsh
+        run: |
+          cd ketqua
+          git init -q; git config user.name bot; git config user.email bot@users.noreply.github.com
+          git checkout -q -b ket-qua-cong-cu-${{ matrix.os }}
+          git add -A; git commit -qm "Kết quả thử ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD
