@@ -50,7 +50,10 @@ public sealed class AppSettings
     /// <summary>Thư mục dữ liệu. HD_DATA_DIR (chỉ dùng khi đo tốc độ) chuyển sang thư mục khác.</summary>
     public static string DataDir { get; } =
         Environment.GetEnvironmentVariable("HD_DATA_DIR") is { Length: > 0 } d ? d :
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HDBrowser");
+        // Bản Store: thư mục dữ liệu riêng của gói, gỡ app thì Windows xoá theo, không đụng dữ liệu bản GitHub.
+        Edition.IsStore && Edition.PackageFamilyName() is { Length: > 0 } pfn
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", pfn, "LocalState", "HDBrowser")
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HDBrowser");
 
     static string FilePath => Path.Combine(DataDir, "settings.json");
 

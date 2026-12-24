@@ -116,7 +116,7 @@ public partial class App : Application
             var outDir = args.ElementAtOrDefault(selfTest + 1) ?? Path.Combine(AppSettings.DataDir, "selftest");
             _ = new SelfTest(w, outDir).RunAsync();
         }
-        else
+        else if (Edition.SelfUpdate)
             _ = UpdateChecker.AutoCheckAsync(w);
     }
 

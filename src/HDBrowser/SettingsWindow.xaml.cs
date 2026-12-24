@@ -19,6 +19,11 @@ public partial class SettingsWindow : Window
         LightRadio.IsChecked = !s.DarkTheme;
         UpdateUrlBox.Text = s.UpdateUrl;
         VersionText.Text = $"Đang dùng bản {App.VersionText}";
+        if (!Edition.SelfUpdate)
+        {
+            UpdateUrlBox.Visibility = Visibility.Collapsed;
+            UpdateUrlNote.Text = "Microsoft Store tự cập nhật trình duyệt khi có bản mới.";
+        }
         AbdmInfo.Text = AbdmClient.IsInstalled
             ? $"Đã tìm thấy AB Download Manager ở {AbdmClient.InstallDir}. Không chạy thì trình duyệt tự mở nó; không kết nối được thì tải bằng trình duyệt."
             : "Chưa cài AB Download Manager trên máy này: file được tải bằng trình duyệt.";

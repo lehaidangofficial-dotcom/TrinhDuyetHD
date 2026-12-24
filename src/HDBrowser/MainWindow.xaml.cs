@@ -77,6 +77,8 @@ public partial class MainWindow : Window
 
         StartupTrace.Mark("đặt vị trí cửa sổ xong");
         BuildAiServiceButtons();
+        if (!Edition.VideoDownload)
+            VideoButton.Visibility = Visibility.Collapsed;
         RenderBookmarks();
         StartupTrace.Mark("nút AI xong");
         // Bắt đầu tạo tab ngay khi cửa sổ có HWND, không chờ vẽ xong khung hình đầu tiên.
@@ -789,7 +791,8 @@ public partial class MainWindow : Window
         m.Items.Add(Item("Chia đôi màn hình (xem 2 trang)", "", () => _ = ToggleSplitViewAsync(), "Ctrl+Shift+V"));
         m.Items.Add(Item("Chế độ Đọc tập trung", "", () => _ = ToggleReaderModeAsync(), "Ctrl+Shift+R"));
         m.Items.Add(Item("Lưu trang đọc ngoại tuyến", "", () => _ = SavePageOfflineAsync(), "Ctrl+Shift+O"));
-        m.Items.Add(Item("Két mật khẩu cục bộ...", "", OpenPasswordVault));
+        if (Edition.PasswordVaultMenu)
+            m.Items.Add(Item("Két mật khẩu cục bộ...", "", OpenPasswordVault));
         m.Items.Add(Item("Hình trong hình (PiP)", "", () => _ = TogglePictureInPictureAsync(), "Ctrl+Shift+P"));
         m.Items.Add(Item("Tải xuống", "", () => DownloadsWindow.ShowFor(this), "Ctrl+J"));
         m.Items.Add(Item("Tiện ích mở rộng (Nhà phát triển)", "", () => ExtensionsWindow.ShowFor(this)));
@@ -895,7 +898,7 @@ public partial class MainWindow : Window
         SitePermissions.Attach(core, this, IsIncognito);
         core.NavigationStarting += (_, e) => { if (DevToolsLock.IsBlockedUrl(e.Uri)) e.Cancel = true; };
         core.WebMessageReceived += OnAiWebMessageReceived;
-        await core.AddScriptToExecuteOnDocumentCreatedAsync(AiBridgeScript);
+        await core.AddScriptToExecuteOnDocumentCreatedAsync(AiPageScript);
         core.NewWindowRequested += (_, e) =>
         {
             if (!e.IsUserInitiated || !Uri.TryCreate(e.Uri, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
@@ -915,6 +918,12 @@ public partial class MainWindow : Window
         DownloadService.Attach(core, IsIncognito);
         SelectAiService(_aiService);
     }
+
+    /// <summary>Nút "Chạy lệnh" trong <see cref="AiBridgeScript"/>; bản Store bỏ ra.</summary>
+    const string AiRunButton = ", mk('Chạy lệnh', 'run')";
+
+    /// <summary>Mã gắn vào trang trong thanh AI của bản đang chạy.</summary>
+    public static string AiPageScript => Edition.AiRunCommand ? AiBridgeScript : AiBridgeScript.Replace(AiRunButton, "");
 
     const string AiBridgeScript = """
         (() => {
@@ -995,7 +1004,7 @@ public partial class MainWindow : Window
                     StatusText.Text = $"Đã lưu file từ AI: {System.IO.Path.GetFileName(dlg.FileName)}";
                 }
             }
-            else if (type == "run")
+            else if (type == "run" && Edition.AiRunCommand)
             {
                 var preview = code.Length > 600 ? code[..600] + "\n..." : code;
                 var ok = MessageBox.Show(this,

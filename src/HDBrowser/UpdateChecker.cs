@@ -116,6 +116,11 @@ public static class UpdateChecker
 
     public static async Task CheckInteractiveAsync(Window owner, string? overrideUrl = null)
     {
+        if (!Edition.SelfUpdate)
+        {
+            Edition.OpenStoreUpdates();
+            return;
+        }
         var r = await CheckAsync(overrideUrl ?? App.Settings.UpdateUrl);
         if (!r.Configured)
             MessageBox.Show(owner, $"Đang dùng Trình duyệt HD {App.VersionText}.\n\nChưa cấu hình máy chủ cập nhật (Cài đặt › Cập nhật).",

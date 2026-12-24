@@ -1,0 +1,93 @@
+# Dựng và thử gói Microsoft Store. Chỉ chạy trên nhánh store: không phát hành gì, không đụng bản GitHub.
+name: Store
+
+on:
+  push:
+    branches: [store]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store
+  cancel-in-progress: true
+
+jobs:
+  goi:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build bản Store
+        shell: pwsh
+        run: dotnet publish src/HDBrowser/HDBrowser.csproj -c Release -r win-x64 --self-contained true -p:Store=true -o publish_store
+      - name: Build bản GitHub (để chắc không đổi gì)
+        shell: pwsh
+        run: |
+          Remove-Item src/HDBrowser/obj, src/HDBrowser/bin -Recurse -Force
+          dotnet publish src/HDBrowser/HDBrowser.csproj -c Release -r win-x64 --self-contained true -o publish_github
+      - name: Đóng gói MSIX
+        shell: pwsh
+        run: |
+          python -m pip install --quiet pillow numpy
+          ./msix/dong-goi.ps1 -Publish publish_store -Out dist
+      - uses: actions/upload-artifact@v4
+        with: { name: goi-msix, path: dist/ }
+      - uses: actions/upload-artifact@v4
+        with: { name: ban-github, path: publish_github/, retention-days: 3 }
+
+  tu-kiem:
+    needs: goi
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        ban: [store, github]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: "${{ matrix.ban == 'store' && 'goi-msix' || 'ban-github' }}", path: tai }
+      - name: Tự kiểm
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'tu-kiem'
+          if ('${{ matrix.ban }}' -eq 'store') {
+            . ./msix/chay-goi.ps1
+            Install-HdTest tai
+            $p = Start-HdPackage "--self-test `"$out`""
+          } else {
+            $p = Start-Process tai\HDBrowser.exe -ArgumentList '--self-test', "`"$out`"" -PassThru
+          }
+          if (-not $p.WaitForExit(40 * 60 * 1000)) { $p.Kill(); Write-Host 'Quá giờ' }
+          ./msix/doi-chieu.ps1 "$out\report.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "tu-kiem-${{ matrix.ban }}", path: "${{ runner.temp }}/tu-kiem" }
+
+  bo-kiem-microsoft:
+    needs: goi
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: goi-msix, path: tai }
+      - name: Windows App Certification Kit
+        shell: pwsh
+        run: |
+          Import-Certificate tai\ban-thu.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          $rep = Join-Path $env:RUNNER_TEMP 'wack.xml'
+          & $kit reset | Out-Null
+          & $kit test -appxpackagepath (Get-ChildItem tai\*BAN-THU.msix).FullName -reportoutputpath $rep
+          [xml]$x = Get-Content $rep -Encoding UTF8
+          Write-Host "KẾT QUẢ CHUNG: $($x.REPORT.OVERALL_RESULT)"
+          foreach ($t in $x.SelectNodes('//TEST')) {
+            Write-Host ("[{0}] {1}{2}" -f $t.RESULT.InnerText.Trim(), $t.NAME, $(if ($t.OPTIONAL -eq 'TRUE') { ' (không bắt buộc)' }))
+            foreach ($m in $t.SelectNodes('MESSAGES/MESSAGE')) { Write-Host "      $($m.TEXT)" }
+          }
+          if ($x.REPORT.OVERALL_RESULT -eq 'FAIL') { exit 1 }

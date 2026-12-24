@@ -76,6 +76,7 @@ public sealed class SelfTest(MainWindow w, string outDir)
             await Step("Giao diện sáng / tối", TestTheme);
             await Step("Nút Tông (YouTube)", TestTong);
             await Step("Cài đặt, cập nhật", TestSettings);
+            await Step("Khác biệt bản Store / bản GitHub", TestEdition);
         }
         catch (Exception ex)
         {
@@ -602,6 +603,23 @@ public sealed class SelfTest(MainWindow w, string outDir)
             Check("Nghe được tiếng video (kể cả khi video tắt tiếng)", secs >= 2 && rms > 1e-4, $"{secs:0.0} giây, mức {rms:0.0000}");
         }
         await Shot("11-nut-tong");
+    }
+
+    /// <summary>Bản Store tắt đúng các mục quy định không cho; bản GitHub vẫn còn đủ.</summary>
+    async Task TestEdition()
+    {
+        var store = Edition.IsStore;
+        Log($"  bản: {(store ? "Microsoft Store" : "GitHub")}, gói: {Edition.PackageFamilyName() ?? "(chạy ngoài gói)"}, dữ liệu: {AppSettings.DataDir}");
+        Check("Nút Tải video: " + (store ? "ẩn" : "còn"), (w.VideoButton.Visibility != Visibility.Visible) == store);
+        Check("Nút Chạy lệnh trong thanh AI: " + (store ? "bỏ" : "còn"), MainWindow.AiPageScript.Contains("Chạy lệnh") != store && MainWindow.AiPageScript.Contains("Lưu file"));
+        Check("Tự tải bộ cài từ GitHub: " + (store ? "tắt" : "bật"), Edition.SelfUpdate != store);
+        var sw = new SettingsWindow { Owner = w };
+        sw.Show();
+        await Task.Delay(500);
+        Check("Ô địa chỉ cập nhật trong Cài đặt: " + (store ? "ẩn" : "còn"), (sw.UpdateUrlBox.Visibility != Visibility.Visible) == store);
+        sw.Close();
+        if (store && Edition.PackageFamilyName() is { } pfn)
+            Check("Dữ liệu nằm trong thư mục riêng của gói", AppSettings.DataDir.Contains(pfn) && File.Exists(Path.Combine(AppSettings.DataDir, "settings.json")), AppSettings.DataDir);
     }
 
     async Task TestSettings()
