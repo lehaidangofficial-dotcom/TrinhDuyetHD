@@ -35,6 +35,24 @@ public sealed class AppSettings
     public bool VerticalTabs { get; set; }
     public List<string> SavedSessionUrls { get; set; } = [];
 
+    /// <summary>Bộ gõ tiếng Việt có sẵn: bật/tắt (mặc định tắt để không đụng Unikey/EVKey), kiểu gõ, kiểu đặt dấu.</summary>
+    public bool VnTypingOn { get; set; }
+    public string VnTypingMethod { get; set; } = "telex";
+    public bool VnToneNewStyle { get; set; }
+    /// <summary>Đã từng bật bộ gõ HD: chỉ khi đó Ctrl+Shift mới bật/tắt (tránh đụng phím tắt của Unikey).</summary>
+    public bool VnTypingUsed { get; set; }
+
+    /// <summary>Trình duyệt tự hỏi lưu mật khẩu và tự điền khi bấm vào ô đăng nhập.</summary>
+    public bool PasswordManagerEnabled { get; set; } = true;
+    /// <summary>Trang người dùng chọn "Không bao giờ lưu".</summary>
+    public List<string> PasswordNeverHosts { get; set; } = [];
+
+    /// <summary>Thư mục của từng tiện ích đã cài (mã tiện ích → thư mục), để mở bảng điều khiển của tiện ích.</summary>
+    public Dictionary<string, string> ExtensionFolders { get; set; } = [];
+
+    /// <summary>Dấu trang đã xoá (giữ lại một thời gian để máy khác đồng bộ xoá theo).</summary>
+    public List<BookmarkTombstone> BookmarkDeleted { get; set; } = [];
+
     /// <summary>Âm lượng mặc định (0..1) cho tab mới và các lần mở lại; nhớ sau khi tắt trình duyệt.</summary>
     public double DefaultVolume { get; set; } = 1.0;
 
@@ -121,6 +139,16 @@ public sealed class BookmarkEntry
 {
     public string Title { get; set; } = "";
     public string Url { get; set; } = "";
+    /// <summary>Thư mục, các cấp cách nhau bằng "/" (trống: nằm thẳng trên thanh dấu trang).</summary>
+    public string Folder { get; set; } = "";
+    public DateTime Added { get; set; }
+}
+
+public sealed class BookmarkTombstone
+{
+    public string Folder { get; set; } = "";
+    public string Url { get; set; } = "";
+    public DateTime DeletedAt { get; set; }
 }
 
 /// <summary>Đọc/ghi cài đặt bằng mã sinh sẵn (không dùng reflection): mở app nhanh hơn.</summary>

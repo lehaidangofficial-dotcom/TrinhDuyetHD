@@ -82,6 +82,12 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
             await Step("Nút Tông (YouTube)", TestTong);
             await Step("Cài đặt, cập nhật", TestSettings);
             await Step("Khác biệt bản Store / bản GitHub", TestEdition);
+            await Step("Nhập dữ liệu từ Chrome, Cốc Cốc", TestImport);
+            await Step("Bộ gõ tiếng Việt", TestVietTyping);
+            await Step("Dịch trang sang tiếng Việt", TestTranslate);
+            await Step("Mật khẩu: lưu và tự điền", TestPasswords);
+            await Step("Đồng bộ dấu trang, mật khẩu", TestSync);
+            await Step("Tiện ích Chrome Web Store", TestChromeStore);
         }
         catch (Exception ex)
         {
@@ -680,7 +686,7 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
         sw.Close();
         var r = await UpdateChecker.CheckAsync("");
         Check("Kiểm tra cập nhật khi chưa có máy chủ: báo chưa cấu hình", !r.Configured);
-        Check("Phiên bản app", App.VersionText == "1.0.18", App.VersionText);
+        Check("Phiên bản app", App.VersionText == "1.0.19", App.VersionText);
         Check("Tự cập nhật mặc định hỏi bản mới trên GitHub", App.Settings.UpdateUrl == AppSettings.DefaultUpdateUrl, App.Settings.UpdateUrl);
         var gh = await UpdateChecker.CheckAsync(AppSettings.DefaultUpdateUrl);
         Log($"  (cập nhật từ GitHub) đọc được: {gh.Ok}, bản mới nhất {gh.Latest}, tải: {gh.DownloadUrl} {gh.Error}");
@@ -1049,6 +1055,8 @@ sealed class TestServer : IDisposable
     /// <summary>Thư mục video thử phục vụ ở /clip/; dựng khi có người hỏi lần đầu.</summary>
     public string MediaDir = "";
     public Action? OnMediaRequest;
+    /// <summary>Trả lời riêng cho bài kiểm tra (phương thức, đường dẫn, tiêu đề, thân) → (mã, kiểu, thân, tiêu đề thêm) hoặc null.</summary>
+    public Func<string, string, string, string, (int Status, string Type, string Body, string Extra)?>? Custom;
     /// <summary>Trang "quảng cáo" ở tên miền khác (localhost ≠ 127.0.0.1) và không có trong danh sách chặn.</summary>
     public string AdUrl => Base.Replace("127.0.0.1", "localhost") + "ad.html?x=1";
 
@@ -1102,9 +1110,33 @@ sealed class TestServer : IDisposable
             var s = c.GetStream();
             var buf = new byte[8192];
             var n = await s.ReadAsync(buf);
-            var req = Encoding.ASCII.GetString(buf, 0, n);
+            var raw = new List<byte>(buf[..n]);
+            // Đọc hết thân yêu cầu (POST/PUT) theo Content-Length.
+            while (true)
+            {
+                var txt = Encoding.UTF8.GetString(raw.ToArray());
+                var he = txt.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+                if (he < 0) { if (n == 0) break; n = await s.ReadAsync(buf); if (n == 0) break; raw.AddRange(buf[..n]); continue; }
+                var m = System.Text.RegularExpressions.Regex.Match(txt[..he], @"(?im)^content-length:\s*(\d+)");
+                var want = m.Success ? int.Parse(m.Groups[1].Value) : 0;
+                var have = raw.Count - Encoding.UTF8.GetByteCount(txt[..(he + 4)]);
+                if (have >= want) break;
+                n = await s.ReadAsync(buf);
+                if (n == 0) break;
+                raw.AddRange(buf[..n]);
+            }
+            var req = Encoding.UTF8.GetString(raw.ToArray());
             var line = req.Split("\r\n")[0].Split(' ');
             var path = line.Length > 1 ? line[1] : "/";
+            var headEnd = req.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+            if (Custom != null && headEnd > 0 && Custom(line[0], path, req[..headEnd], req[(headEnd + 4)..]) is { } cr)
+            {
+                var cb = Encoding.UTF8.GetBytes(cr.Body);
+                var reason = cr.Status switch { 200 => "OK", 401 => "Unauthorized", 404 => "Not Found", 409 => "Conflict", _ => "Status" };
+                await s.WriteAsync(Encoding.UTF8.GetBytes($"HTTP/1.1 {cr.Status} {reason}\r\nContent-Type: {cr.Type}\r\nContent-Length: {cb.Length}\r\n{cr.Extra}Cache-Control: no-store\r\nConnection: close\r\n\r\n"));
+                await s.WriteAsync(cb);
+                return;
+            }
             byte[] body;
             string type, extra = "";
             if (path.StartsWith("/page.html"))
@@ -1126,6 +1158,28 @@ sealed class TestServer : IDisposable
             {
                 type = "text/html; charset=utf-8";
                 body = Encoding.UTF8.GetBytes(PopPage.Replace("AD_URL", AdUrl));
+            }
+            else if (path.StartsWith("/type.html"))
+            {
+                type = "text/html; charset=utf-8";
+                body = Encoding.UTF8.GetBytes("""
+                    <!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Gõ thử</title></head><body style="font:16px sans-serif">
+                    <input id="t" style="width:400px"><br><textarea id="a" style="width:400px"></textarea><br>
+                    <div id="c" contenteditable="true" style="width:400px;min-height:30px;border:1px solid #888"></div>
+                    <input id="pw" type="password"><input id="em" type="email">
+                    <script>window.__inputEvents=0;document.addEventListener('input',()=>window.__inputEvents++,true);</script>
+                    </body></html>
+                    """);
+            }
+            else if (path.StartsWith("/login.html") || path.StartsWith("/after.html"))
+            {
+                type = "text/html; charset=utf-8";
+                body = Encoding.UTF8.GetBytes("""
+                    <!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Đăng nhập thử</title></head><body style="font:16px sans-serif">
+                    <form id="f" action="/after.html" method="post"><input id="user" name="username" autocomplete="username"><br>
+                    <input id="pass" name="password" type="password"><br><button id="go" type="submit">Đăng nhập</button></form>
+                    </body></html>
+                    """);
             }
             else if (path.StartsWith("/target.html"))
             {

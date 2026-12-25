@@ -25,8 +25,14 @@ public static class Edition
     /// <summary>Chạy lệnh PowerShell lấy từ trang web trong thanh AI.</summary>
     public static bool AiRunCommand => !IsStore;
 
-    /// <summary>Két mật khẩu chưa có chỗ thêm mật khẩu nên luôn trống; mật khẩu do WebView2 nhớ.</summary>
-    public static bool PasswordVaultMenu => !IsStore;
+    /// <summary>
+    /// Đọc thẳng tệp mật khẩu của Chrome, Cốc Cốc: máy quét mã độc của Store dễ nhầm với phần mềm trộm mật khẩu.
+    /// Bản Store bỏ hẳn phần mã này, khách nhập mật khẩu bằng tệp CSV do chính trình duyệt kia xuất ra.
+    /// </summary>
+    public static bool ImportPasswordsDirect => !IsStore;
+
+    /// <summary>Đồng bộ qua hongdangstudio.com: máy chủ chưa chạy, và phải khai trong chính sách riêng tư trước.</summary>
+    public static bool Sync => !IsStore;
 
     /// <summary>Tự đẩy thư mục lên GitHub: cần Git cài riêng, máy không có thì app lỗi.</summary>
     public static bool GitHubSyncMenu => !IsStore;

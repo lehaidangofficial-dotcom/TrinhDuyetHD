@@ -99,6 +99,33 @@ jobs:
           }
           if ($x.REPORT.OVERALL_RESULT -eq 'FAIL') { exit 1 }
 
+  # Khách đang có bản 1.0.16 trên Store: cài bản đó, dùng, rồi nâng lên gói mới; dữ liệu phải còn, app phải mở được.
+  nang-cap:
+    needs: goi
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: d56e22bafc20b52182026ad4c6f2b0dd4ee78229, path: cu }
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/download-artifact@v4
+        with: { name: goi-msix, path: tai }
+      - name: Dựng lại gói 1.0.16
+        shell: pwsh
+        run: |
+          python -m pip install --quiet pillow numpy
+          dotnet publish cu/src/HDBrowser/HDBrowser.csproj -c Release -r win-x64 --self-contained true -p:Store=true -o publish_cu
+          ./cu/msix/dong-goi.ps1 -Publish publish_cu -Out dist_cu
+      - name: Cài 1.0.16 rồi nâng cấp
+        shell: pwsh
+        run: ./msix/thu-nang-cap.ps1 -Cu dist_cu -Moi tai -Out nang-cap
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: nang-cap, path: nang-cap }
+
   chup-anh:
     needs: goi
     runs-on: windows-latest
@@ -116,14 +143,14 @@ jobs:
 
   # Để ảnh và báo cáo lên nhánh store-ket-qua (nhánh rời, ghi đè mỗi lần), chỉ có ảnh và chữ.
   ket-qua:
-    needs: [tu-kiem, bo-kiem-microsoft, chup-anh]
+    needs: [tu-kiem, bo-kiem-microsoft, chup-anh, nang-cap]
     if: always()
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
-        with: { pattern: "{tu-kiem-*,anh-man-hinh}", path: kq }
+        with: { pattern: "{tu-kiem-*,anh-man-hinh,nang-cap}", path: kq }
       - name: Đẩy lên nhánh store-ket-qua
         env:
           TOKEN: ${{ github.token }}
