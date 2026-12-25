@@ -2,6 +2,8 @@
 
 Trình duyệt web nhẹ cho Windows, viết bằng C# .NET 8 WPF và Microsoft Edge WebView2. Logo "Lõi sáng".
 
+[![Tải xuống từ Microsoft Store](https://get.microsoft.com/images/vi%20dark.svg)](https://apps.microsoft.com/detail/9PPBT2WG83GH)
+
 ## Tính năng chính
 
 - Chặn quảng cáo ở mức mạng & ẩn khung CSS (ABPVN, EasyList, EasyPrivacy, hosts), kể cả quảng cáo YouTube trước và giữa video.
@@ -16,7 +18,9 @@ Trình duyệt web nhẹ cho Windows, viết bằng C# .NET 8 WPF và Microsoft 
 
 ## Cài đặt
 
-Link tải cố định, luôn ra bản mới nhất:
+**Từ Microsoft Store:** [Trình duyệt HD trên Microsoft Store](https://apps.microsoft.com/detail/9PPBT2WG83GH). Bản này được Microsoft ký số và cập nhật qua Store. Bản Store thường ra sau bản trên GitHub và không có nút Tải video.
+
+**Từ GitHub:** link tải cố định, luôn ra bản mới nhất:
 https://github.com/lehaidangofficial-dotcom/TrinhDuyetHD/releases/latest/download/HD-Setup.exe
 
 Bấm đúp `HD-Setup.exe` để cài (bộ cài đã gồm .NET 8). Cần Windows 10/11 64-bit và Microsoft Edge WebView2 Runtime (có sẵn trên Windows 11).
