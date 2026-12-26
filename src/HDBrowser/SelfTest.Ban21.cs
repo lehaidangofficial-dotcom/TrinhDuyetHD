@@ -77,7 +77,9 @@ public sealed partial class SelfTest
         // Claude (tab thường): trang đăng nhập, ô email, nút "Tiếp tục với Google" dẫn sang Google.
         await LoginViaGoogleButton(tab.Core!, "Claude (tab)", "https://claude.ai/login", "(continue|tiếp tục).*(google)|google");
         // "Đăng nhập bằng Google" trên trang khác.
-        if (!await LoginViaGoogleButton(tab.Core!, "Stack Overflow (Đăng nhập bằng Google)", "https://stackoverflow.com/users/login", "(log in|sign up|login).*google|google"))
+        // Stack Overflow từ máy chủ GitHub: nút Google lúc chạy lúc không, kể cả khi tắt hết bộ lọc, nên chỉ ghi lại để tham khảo
+        // (Claude ở trên cũng là trang khác dùng "Đăng nhập bằng Google" và được tính điểm).
+        if (!await LoginViaGoogleButton(tab.Core!, "Stack Overflow (Đăng nhập bằng Google, tham khảo)", "https://stackoverflow.com/users/login", "(log in|sign up|login).*google|google", check: false))
         {
             // Chẩn đoán: tắt chặn quảng cáo thử lại, xem có phải do trình duyệt chặn nhầm không.
             var btn = await Eval(tab.Core!, "(() => { const e = [...document.querySelectorAll('button,a')].find(e => /google/i.test(e.innerText || '')); return e ? e.outerHTML.slice(0, 400) : ''; })()");

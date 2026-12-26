@@ -332,8 +332,10 @@ public static class WebFilter
     /// <summary>Chỉ dùng khi tự kiểm: giữ trạng thái "chưa nạp xong" tới khi <paramref name="gate"/> xong.</summary>
     public static void HoldReadyForTest(Task gate)
     {
+        // Như máy vừa mở app: danh sách trống, đang nạp; gate xong thì nạp (bản lưu / bộ cài).
+        ResetForTest(deleteCache: false);
         _readyStarted = true;
-        _ready = gate;
+        _ready = Task.Run(async () => { await gate; LoadLocal(); });
     }
 
     /// <summary>Chỉ danh sách gốc kèm mã và từ khoá (không tính danh sách tải về): tự kiểm dùng để chọn tên miền thử.</summary>
