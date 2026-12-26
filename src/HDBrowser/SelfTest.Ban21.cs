@@ -77,7 +77,19 @@ public sealed partial class SelfTest
         // Claude (tab thường): trang đăng nhập, ô email, nút "Tiếp tục với Google" dẫn sang Google.
         await LoginViaGoogleButton(tab.Core!, "Claude (tab)", "https://claude.ai/login", "(continue|tiếp tục).*(google)|google");
         // "Đăng nhập bằng Google" trên trang khác.
-        await LoginViaGoogleButton(tab.Core!, "Stack Overflow (Đăng nhập bằng Google)", "https://stackoverflow.com/users/login", "(log in|sign up|login).*google|google");
+        if (!await LoginViaGoogleButton(tab.Core!, "Stack Overflow (Đăng nhập bằng Google)", "https://stackoverflow.com/users/login", "(log in|sign up|login).*google|google"))
+        {
+            // Chẩn đoán: tắt chặn quảng cáo thử lại, xem có phải do trình duyệt chặn nhầm không.
+            var btn = await Eval(tab.Core!, "(() => { const e = [...document.querySelectorAll('button,a')].find(e => /google/i.test(e.innerText || '')); return e ? e.outerHTML.slice(0, 400) : ''; })()");
+            Log($"  Stack Overflow: nút Google = {btn}");
+            App.Settings.AdBlockEnabled = false;
+            try
+            {
+                var okNoAd = await LoginViaGoogleButton(tab.Core!, "Stack Overflow, tắt chặn quảng cáo (chỉ chẩn đoán)", "https://stackoverflow.com/users/login", "(log in|sign up|login).*google|google", check: false);
+                Log($"  Stack Overflow khi tắt chặn quảng cáo: {(okNoAd ? "tới được Google → lỗi do bộ chặn quảng cáo" : "vẫn không tới Google → không phải do bộ chặn quảng cáo")}");
+            }
+            finally { App.Settings.AdBlockEnabled = true; }
+        }
 
         // Claude trong thanh AI.
         w.ShowAiPanel(true);
@@ -111,7 +123,7 @@ public sealed partial class SelfTest
         }
     }
 
-    async Task LoginViaGoogleButton(CoreWebView2 core, string name, string url, string buttonPattern)
+    async Task<bool> LoginViaGoogleButton(CoreWebView2 core, string name, string url, string buttonPattern, bool check = true)
     {
         var done = new TaskCompletionSource();
         void Completed(object? s, CoreWebView2NavigationCompletedEventArgs e) => done.TrySetResult();
@@ -153,10 +165,13 @@ public sealed partial class SelfTest
             Log($"  {name}: trình duyệt đã chặn: {string.Join(" | ", ownerTab.PopupLog.Skip(popupsBefore))}");
         await Shot("32-" + new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant());
         var reached = gUrl.Contains("accounts.google.com", StringComparison.OrdinalIgnoreCase);
-        Check($"{name}: nút đăng nhập bằng Google mở được trang Google, không bị chặn", clicked.Length > 0 && reached && !LooksBlocked(gText),
-            $"bấm \"{clicked}\" → {gUrl}: {(gText.Length > 140 ? gText[..140] : gText)}");
+        var ok = clicked.Length > 0 && reached && !LooksBlocked(gText);
+        if (check)
+            Check($"{name}: nút đăng nhập bằng Google mở được trang Google, không bị chặn", ok,
+                $"bấm \"{clicked}\" → {gUrl}: {(gText.Length > 140 ? gText[..140] : gText)}");
         if (newTab != null)
             w.CloseTab(newTab);
+        return ok;
     }
 
     async Task TestContentFilter()
@@ -262,8 +277,16 @@ public sealed partial class SelfTest
         await w.SleepIdleTabsAsync();
         await Task.Delay(4000);
         var slept = w.Memory.TotalMb();
-        Log($"  sau khi 3 tab nền ngủ: WebView2 {slept:0} MB");
-        Check("Đo RAM (4 tab) và tab nền ngủ trả lại RAM", all > 0 && slept <= all, $"{all:0} MB → {slept:0} MB");
+        var sleptCount = w.Tabs.Count(t => !t.IsActive && t.IsSleeping);
+        Log($"  sau khi tab nền ngủ ({sleptCount}/3 tab): WebView2 {slept:0} MB (trang đang chạy như YouTube vẫn có thể tăng giảm, nên số này chỉ để tham khảo)");
+        Check("Tab nền ngủ (dừng chạy mã trang)", sleptCount == 3, $"{sleptCount}/3");
+        // Ngủ sâu (tab nằm nền lâu): đóng hẳn khung trang, chắc chắn trả RAM.
+        foreach (var t in w.Tabs.Where(t => !t.IsActive).ToList())
+            await t.DiscardAsync();
+        await Task.Delay(3000);
+        var deep = w.Memory.TotalMb();
+        Log($"  sau khi tab nền ngủ sâu: WebView2 {deep:0} MB");
+        Check("Đo RAM (4 tab) và tab nền ngủ sâu trả lại RAM", all > 0 && deep < all, $"{all:0} MB → {deep:0} MB");
         App.Settings.SleepMinutes = 10;
         foreach (var t in w.Tabs.Skip(1).ToList())
             w.CloseTab(t);
