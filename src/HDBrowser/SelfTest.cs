@@ -90,6 +90,7 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
             await Step("Bỏ bộ gõ tiếng Việt có sẵn", TestNoVietTyping);
             await Step("Đọc nội dung trang để chặn trang đồi trụy", TestContentFilter);
             await Step("Nút tải lại xoay khi đang tải", TestReloadSpinner);
+            await Step("Chặn mã thống kê không làm hỏng nút bấm", TestSurrogates);
             await Step("Đăng nhập Google, Claude, Facebook, Microsoft, ChatGPT, TikTok, Zalo", TestLoginPlatforms);
             await Step("Tắt app rồi mở lại: còn đăng nhập, không mở lại tab", TestLoginKeptAfterRestart);
             await Step("RAM", TestRam);

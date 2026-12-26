@@ -452,7 +452,14 @@ public sealed class BrowserTab
             var page = _pendingTopUrl ?? core.Source;
             if (YouTubeAdBlock.ShouldBlock(uri) || AdBlocker.Shared.ShouldBlock(uri, page, isDoc))
             {
-                e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
+                Uri.TryCreate(uri, UriKind.Absolute, out var bu);
+                if (bu != null && Surrogates.IsConsentTool(bu.IdnHost))
+                    return; // công cụ hỏi đồng ý cookie: trang cần nó mới chạy được
+                var stub = bu != null && !isDoc ? Surrogates.For(bu) : null;
+                e.Response = stub != null
+                    ? core.Environment.CreateWebResourceResponse(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(stub)), 200, "OK",
+                        "Content-Type: application/javascript; charset=utf-8\r\nCache-Control: no-store")
+                    : core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
                 BlockedCount++;
                 if (BlockedLog != null)
                 {
