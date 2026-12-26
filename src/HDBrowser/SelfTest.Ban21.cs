@@ -125,6 +125,9 @@ public sealed partial class SelfTest
 
     async Task<bool> LoginViaGoogleButton(CoreWebView2 core, string name, string url, string buttonPattern, bool check = true)
     {
+        var tabForLog = w.Tabs.FirstOrDefault(t => t.Core == core);
+        if (tabForLog != null)
+            tabForLog.BlockedLog = new();
         var done = new TaskCompletionSource();
         void Completed(object? s, CoreWebView2NavigationCompletedEventArgs e) => done.TrySetResult();
         core.NavigationCompleted += Completed;
@@ -138,6 +141,11 @@ public sealed partial class SelfTest
         var tabsBefore = w.Tabs.ToList();
         var ownerTab = w.Tabs.FirstOrDefault(t => t.Core == core);
         var popupsBefore = ownerTab?.PopupLog.Count ?? 0;
+        var loadBlocked = ownerTab?.BlockedLog?.ToArray() ?? [];
+        if (loadBlocked.Length > 0)
+            Log($"  {name}: bộ chặn quảng cáo đã chặn lúc tải trang: {string.Join(" | ", loadBlocked)}");
+        if (ownerTab != null)
+            ownerTab.BlockedLog = new();
         var clicked = await ClickText(core, buttonPattern);
         BrowserTab? newTab = null;
         bool Reached() => (newTab = w.Tabs.FirstOrDefault(t => !tabsBefore.Contains(t))) != null ||
@@ -161,6 +169,10 @@ public sealed partial class SelfTest
         var gUrl = googleCore.Source ?? "";
         var gText = await PageText(googleCore, 400);
         Log($"  {name}: bấm \"{clicked}\" → {(newTab != null ? "mở tab mới" : "cùng trang")} {gUrl} — {gText}");
+        if (ownerTab?.BlockedLog is { Count: > 0 } bl)
+            Log($"  {name}: bộ chặn quảng cáo đã chặn sau khi bấm: {string.Join(" | ", bl)}");
+        if (ownerTab != null)
+            ownerTab.BlockedLog = null;
         if (ownerTab != null && ownerTab.PopupLog.Count > popupsBefore)
             Log($"  {name}: trình duyệt đã chặn: {string.Join(" | ", ownerTab.PopupLog.Skip(popupsBefore))}");
         await Shot("32-" + new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant());

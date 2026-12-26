@@ -454,6 +454,11 @@ public sealed class BrowserTab
             {
                 e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
                 BlockedCount++;
+                if (BlockedLog != null)
+                {
+                    BlockedLog.Enqueue(SanitizeLogText(uri, 200));
+                    while (BlockedLog.Count > 40) BlockedLog.TryDequeue(out _);
+                }
                 _owner.OnBlockedChanged(this);
             }
         }
@@ -548,6 +553,9 @@ public sealed class BrowserTab
 
     /// <summary>Danh sách gần đây (để tự kiểm tra và hiện trong menu khiên).</summary>
     public List<string> PopupLog { get; } = [];
+
+    /// <summary>Chỉ dùng khi tự kiểm (bật bằng cách gán): 40 địa chỉ bị chặn quảng cáo gần nhất.</summary>
+    public System.Collections.Concurrent.ConcurrentQueue<string>? BlockedLog { get; set; }
 
     DateTime _lastClickAt = DateTime.MinValue;
     bool _lastClickInter;
