@@ -81,7 +81,6 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
             await Step("Nút Tông (YouTube)", TestTong);
             await Step("Cài đặt, cập nhật", TestSettings);
             await Step("Nhập dữ liệu từ Chrome, Cốc Cốc", TestImport);
-            await Step("Bộ gõ tiếng Việt", TestVietTyping);
             await Step("Dịch trang sang tiếng Việt", TestTranslate);
             await Step("Mật khẩu: lưu và tự điền", TestPasswords);
             await Step("Đồng bộ dấu trang, mật khẩu", TestSync);
@@ -89,6 +88,7 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
             await Step("Chặn web đồi trụy, cá cược, lừa đảo", TestWebFilter);
             await Step("Đăng nhập Google, Claude: trang không bị sửa", TestLoginSites);
             await Step("Trang sập tự tải lại, cửa sổ không đơ", TestCrashAndFreeze);
+            await Step("Bỏ bộ gõ tiếng Việt có sẵn", TestNoVietTyping);
         }
         catch (Exception ex)
         {

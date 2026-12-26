@@ -22,19 +22,6 @@ static class EmbeddedScripts
     }
 }
 
-/// <summary>Bộ gõ tiếng Việt có sẵn (Telex / VNI) chạy ngay trong trang, không cần Unikey.</summary>
-public static class VietTyping
-{
-    public static string Mode => App.Settings.VnTypingOn ? (App.Settings.VnTypingMethod == "vni" ? "vni" : "telex") : "off";
-
-    public static string Script() => EmbeddedScripts.Get("vietime.js")
-        .Replace("'__HD_VN_MODE__'", "'" + Mode + "'")
-        .Replace("__HD_VN_NEWSTYLE__", App.Settings.VnToneNewStyle ? "true" : "false");
-
-    public static string SetScript() =>
-        $"window.__hdVn && window.__hdVn.set('{Mode}', {(App.Settings.VnToneNewStyle ? "true" : "false")})";
-}
-
 /// <summary>
 /// Dịch cả trang sang tiếng Việt bằng dịch vụ dịch trang web miễn phí của Google (translate.goog):
 /// không cần khoá API, không tốn phí. Trang cần đăng nhập thì bản dịch có thể không thấy nội dung riêng.

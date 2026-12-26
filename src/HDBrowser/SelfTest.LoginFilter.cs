@@ -159,6 +159,25 @@ public sealed partial class SelfTest
         Check("Không có công tắc tắt chặn web", typeof(AppSettings).GetProperties().All(p => !p.Name.Contains("WebFilter", StringComparison.OrdinalIgnoreCase)));
     }
 
+    async Task TestNoVietTyping()
+    {
+        // Bộ gõ tiếng Việt có sẵn đã bỏ (máy khách đều có Unikey/EVKey): không còn nút, không chèn mã vào trang.
+        Check("Không còn nút bộ gõ E/V trên thanh công cụ", w.FindName("VnButton") == null);
+        var tab = w.Active!;
+        await NavigateAndWait(tab, _server!.Base + "page.html?novn", 20);
+        await Task.Delay(500);
+        var vn = await Eval(tab.Core!, "typeof window.__hdVn");
+        Check("Trang không còn bị chèn mã bộ gõ", vn == "\"undefined\"", vn);
+        // Máy nâng cấp đang bật bộ gõ (cài đặt cũ còn các mục bộ gõ): mở lên bình thường, cài đặt khác giữ nguyên.
+        const string oldJson = """{ "VnTypingOn": true, "VnTypingMethod": "vni", "VnToneNewStyle": true, "VnTypingUsed": true, "AiService": "claude", "SleepMinutes": 25, "DarkTheme": false }""";
+        AppSettings? s = null;
+        string err = "";
+        try { s = System.Text.Json.JsonSerializer.Deserialize(oldJson, AppSettingsJson.Default.AppSettings); }
+        catch (Exception ex) { err = ex.Message; }
+        Check("Nâng cấp từ máy đang bật bộ gõ: đọc cài đặt cũ bình thường", s != null && s.AiService == "claude" && s.SleepMinutes == 25 && !s.DarkTheme,
+            err.Length > 0 ? err : $"AI {s?.AiService}, ngủ {s?.SleepMinutes} phút, giao diện tối {s?.DarkTheme}");
+    }
+
     async Task TestLoginSites()
     {
         Check("Nhận đúng trang đăng nhập / kiểm tra người thật",

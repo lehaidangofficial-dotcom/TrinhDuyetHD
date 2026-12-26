@@ -107,10 +107,6 @@
                         </StackPanel>
                     </Button>
                     <Button x:Name="TranslateButton" Style="{StaticResource IconButton}" Content="&#xF2B7;" ToolTip="Dịch trang sang tiếng Việt" Click="Translate_Click"/>
-                    <Button x:Name="VnButton" Style="{StaticResource IconButton}" Width="Auto" Padding="8,0" Click="Vn_Click" MouseRightButtonUp="Vn_RightClick"
-                            ToolTip="Bộ gõ tiếng Việt có sẵn (bấm để bật/tắt, chuột phải để chọn Telex/VNI)">
-                        <TextBlock x:Name="VnButtonText" Text="E" FontFamily="{StaticResource UiFont}" FontWeight="Bold" FontSize="13" VerticalAlignment="Center"/>
-                    </Button>
                     <Button x:Name="VolumeButton" Style="{StaticResource IconButton}" Content="&#xE767;" ToolTip="Âm lượng của tab này" Click="Volume_Click"/>
                     <Button x:Name="VideoButton" Style="{StaticResource IconButton}" Content="&#xE714;" ToolTip="Tải video từ trang này (yt-dlp)" Click="Video_Click"/>
                     <Button x:Name="DownloadsButton" Style="{StaticResource IconButton}" Content="&#xE896;" ToolTip="Tải xuống (Ctrl+J)" Click="Downloads_Click"/>

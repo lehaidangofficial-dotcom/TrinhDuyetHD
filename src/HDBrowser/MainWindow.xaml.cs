@@ -84,7 +84,6 @@ public partial class MainWindow : Window
         StartupTrace.Mark("đặt vị trí cửa sổ xong");
         BuildAiServiceButtons();
         RenderBookmarks();
-        UpdateVnButton();
         StartupTrace.Mark("nút AI xong");
         // Bắt đầu tạo tab ngay khi cửa sổ có HWND, không chờ vẽ xong khung hình đầu tiên.
         SourceInitialized += (s, _) => OnLoaded(s, new RoutedEventArgs());
@@ -691,7 +690,7 @@ public partial class MainWindow : Window
 
     void Address_GotFocus(object sender, KeyboardFocusChangedEventArgs e) => AddressBox.SelectAll();
 
-    // Dòng gợi ý ẩn ngay khi ô có chữ (kể cả khi đang gõ, dán, hay bộ gõ tiếng Việt đang soạn chữ).
+    // Dòng gợi ý ẩn ngay khi ô có chữ (kể cả khi đang gõ, dán, hay bộ gõ của máy đang soạn chữ).
     void Address_TextChanged(object sender, TextChangedEventArgs e) =>
         AddressHint.Visibility = AddressBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
 

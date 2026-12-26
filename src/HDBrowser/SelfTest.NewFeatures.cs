@@ -9,7 +9,7 @@ using Microsoft.Web.WebView2.Core;
 
 namespace HDBrowser;
 
-// Tự kiểm tra 5 tính năng mới (1.0.19): nhập từ Chrome/Cốc Cốc, bộ gõ tiếng Việt, dịch trang,
+// Tự kiểm tra 5 tính năng mới (1.0.19): nhập từ Chrome/Cốc Cốc, dịch trang,
 // lưu/tự điền mật khẩu, đồng bộ, cài tiện ích Chrome Web Store.
 public sealed partial class SelfTest
 {
@@ -191,7 +191,7 @@ public sealed partial class SelfTest
             $"đọc được {items.Count}, chưa đọc được {unreadable}, lỗi {err}");
     }
 
-    // ------------------------------------------------------------------ 1) Bộ gõ tiếng Việt
+    // ------------------------------------------------------------------ Gõ phím như người dùng (dùng cho bài mật khẩu)
 
     static async Task TypeKeys(CoreWebView2 core, string text)
     {
@@ -202,94 +202,6 @@ public sealed partial class SelfTest
             await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", JsonSerializer.Serialize(new { type = "keyDown", key = k, text = k, unmodifiedText = k, windowsVirtualKeyCode = vk }));
             await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", JsonSerializer.Serialize(new { type = "keyUp", key = k, windowsVirtualKeyCode = vk }));
             await Task.Delay(15);
-        }
-    }
-
-    async Task TestVietTyping()
-    {
-        var saved = (App.Settings.VnTypingOn, App.Settings.VnTypingMethod, App.Settings.VnToneNewStyle, App.Settings.VnTypingUsed);
-        try
-        {
-            var tab = w.Active!;
-            Check("Bộ gõ mặc định tắt (không đụng Unikey/EVKey)", !new AppSettings().VnTypingOn);
-            App.Settings.VnTypingOn = true;
-            App.Settings.VnTypingMethod = "telex";
-            App.Settings.VnToneNewStyle = false;
-            await MainWindow.ApplyVietTypingEverywhereAsync();
-            var (ok, _) = await NavigateAndWait(tab, _server!.Base + "type.html", 20);
-            var core = tab.Core!;
-            Check("Mở trang thử gõ", ok);
-
-            // Lõi bộ gõ: gõ từng phím như người dùng (không trạng thái, đọc lại từ trước con trỏ).
-            var cases = new (string Keys, string Want, string Method, bool NewStyle)[]
-            {
-                ("Tieengs Vieetj", "Tiếng Việt", "telex", false), ("dduowcj", "được", "telex", false), ("nguwowif", "người", "telex", false),
-                ("hoaf", "hòa", "telex", false), ("hoaf", "hoà", "telex", true), ("thuyr", "thủy", "telex", false), ("quas", "quá", "telex", false),
-                ("gif", "gì", "telex", false), ("class", "class", "telex", false), ("ass", "as", "telex", false), ("hoafn", "hoàn", "telex", false),
-                ("tiengse", "tiếng", "telex", false), ("DDUWOWCJ", "ĐƯỢC", "telex", false), ("facebook", "facebook", "telex", false), ("cacf", "cacf", "telex", false),
-                ("Tie61ng Vie65t", "Tiếng Việt", "vni", false), ("d9u7o75c", "được", "vni", false), ("abc123", "abc123", "vni", false),
-            };
-            var js = new StringBuilder("(() => { const r = []; const t = (keys, m, ns) => { let s = ''; for (const k of keys) { const w = (s.match(/[a-zA-ZđĐ\\u00C0-\\u1EF9]*$/) || [''])[0]; const x = (w || (m === 'telex' && (k === 'w' || k === 'W'))) ? __hdVn.transform(w, k, m, ns) : null; s = x == null ? s + k : s.slice(0, s.length - w.length) + x; } return s; };");
-            foreach (var c in cases)
-                js.Append($"r.push(t({JsStr(c.Keys)}, '{c.Method}', {(c.NewStyle ? "true" : "false")}));");
-            js.Append("return JSON.stringify(r); })()");
-            var got = JsonSerializer.Deserialize<string[]>(Unq(await Eval(core, js.ToString()))) ?? [];
-            var bad = cases.Select((c, i) => (c, g: i < got.Length ? got[i] : "?")).Where(x => x.g != x.c.Want).Select(x => $"{x.c.Keys}→{x.g} (cần {x.c.Want})").ToList();
-            Check($"Lõi Telex/VNI: {cases.Length} ca gõ đúng", bad.Count == 0, string.Join("; ", bad));
-
-            // Gõ phím thật (sự kiện bàn phím qua DevTools) vào ô chữ, ô nhiều dòng, ô soạn thảo.
-            foreach (var (sel, getter) in new[] { ("#t", "document.querySelector('#t').value"), ("#a", "document.querySelector('#a').value"), ("#c", "document.querySelector('#c').innerText") })
-            {
-                await RealClick(core, sel);
-                await Task.Delay(200);
-                await TypeKeys(core, "Tieengs Vieetj ddepj quas");
-                await Task.Delay(300);
-                var v = Unq(await Eval(core, getter)).Trim();
-                Check($"Gõ Telex bằng bàn phím vào {sel} ra \"Tiếng Việt đẹp quá\"", v == "Tiếng Việt đẹp quá", v);
-            }
-            var inputs = Unq(await Eval(core, "String(window.__inputEvents||0)"));
-            Check("Trang nhận được sự kiện input khi bộ gõ đổi chữ (React/Vue thấy chữ mới)", int.TryParse(inputs, out var ie) && ie > 10, "số sự kiện input: " + inputs);
-            await RealClick(core, "#pw");
-            await TypeKeys(core, "aas");
-            var pwv = Unq(await Eval(core, "document.querySelector('#pw').value"));
-            await RealClick(core, "#em");
-            await TypeKeys(core, "ddaa");
-            var emv = Unq(await Eval(core, "document.querySelector('#em').value"));
-            Check("Ô mật khẩu và ô email không bị bộ gõ đổi chữ", pwv == "aas" && emv == "ddaa", $"mật khẩu \"{pwv}\", email \"{emv}\"");
-            await Shot("21-bo-go");
-
-            App.Settings.VnTypingMethod = "vni";
-            await MainWindow.ApplyVietTypingEverywhereAsync();
-            await Eval(core, "document.querySelector('#t').value=''");
-            await RealClick(core, "#t");
-            await TypeKeys(core, "Vie65t Nam");
-            var vni = Unq(await Eval(core, "document.querySelector('#t').value"));
-            Check("Đổi sang VNI ngay trên trang đang mở", vni == "Việt Nam", vni);
-
-            App.Settings.VnTypingOn = false;
-            await MainWindow.ApplyVietTypingEverywhereAsync();
-            await Eval(core, "document.querySelector('#t').value=''");
-            await RealClick(core, "#t");
-            await TypeKeys(core, "Tieengs");
-            var off = Unq(await Eval(core, "document.querySelector('#t').value"));
-            Check("Tắt bộ gõ thì gõ chữ thường", off == "Tieengs", off);
-            Check("Nút bộ gõ trên thanh công cụ hiện E khi tắt", w.VnButtonText.Text == "E", w.VnButtonText.Text);
-
-            // Trang mở sau khi bật: bộ gõ có sẵn ngay từ đầu trang (mã chạy đầu trang đã được thay).
-            App.Settings.VnTypingOn = true;
-            App.Settings.VnTypingMethod = "telex";
-            await MainWindow.ApplyVietTypingEverywhereAsync();
-            await NavigateAndWait(tab, _server.Base + "type.html?lan2", 20);
-            await RealClick(core, "#t");
-            await TypeKeys(core, "Chaof");
-            var fresh = Unq(await Eval(core, "document.querySelector('#t').value"));
-            Check("Trang mở sau khi bật bộ gõ: gõ được ngay", fresh == "Chào" && w.VnButtonText.Text == "V", fresh);
-        }
-        finally
-        {
-            (App.Settings.VnTypingOn, App.Settings.VnTypingMethod, App.Settings.VnToneNewStyle, App.Settings.VnTypingUsed) = saved;
-            App.Settings.Save();
-            await MainWindow.ApplyVietTypingEverywhereAsync();
         }
     }
 

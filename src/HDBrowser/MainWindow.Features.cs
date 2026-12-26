@@ -5,7 +5,7 @@ using System.Windows.Threading;
 
 namespace HDBrowser;
 
-// Dấu trang có thư mục, bộ gõ tiếng Việt, dịch trang, hỏi lưu mật khẩu, tiện ích Chrome Web Store.
+// Dấu trang có thư mục, dịch trang, hỏi lưu mật khẩu, tiện ích Chrome Web Store.
 public partial class MainWindow
 {
     // ---------------------------------------------------------------- Dấu trang
@@ -149,69 +149,6 @@ public partial class MainWindow
             items.Add(new MenuItem { Header = $"(còn {marks.Count - 500} dấu trang nữa)", IsEnabled = false });
         if (subs.Count == 0 && marks.Count == 0)
             items.Add(new MenuItem { Header = "(trống)", IsEnabled = false });
-    }
-
-    // ---------------------------------------------------------------- Bộ gõ tiếng Việt
-
-    void UpdateVnButton()
-    {
-        var on = App.Settings.VnTypingOn;
-        VnButtonText.Text = on ? "V" : "E";
-        VnButtonText.SetResourceReference(TextBlock.ForegroundProperty, on ? "AccentBrush" : "SubTextBrush");
-        VnButton.ToolTip = (on ? $"Đang gõ tiếng Việt ({(App.Settings.VnTypingMethod == "vni" ? "VNI" : "Telex")})" : "Đang gõ tiếng Anh") +
-            ". Bấm để bật/tắt" + (App.Settings.VnTypingUsed ? " (hoặc Ctrl+Shift)" : "") + ", chuột phải để chọn kiểu gõ.";
-    }
-
-    public void ToggleVietTyping(bool fromShortcut = false)
-    {
-        if (fromShortcut && !App.Settings.VnTypingUsed)
-            return; // chưa từng bật bộ gõ HD: Ctrl+Shift là của Unikey/EVKey, đừng đụng vào
-        App.Settings.VnTypingOn = !App.Settings.VnTypingOn;
-        if (App.Settings.VnTypingOn) App.Settings.VnTypingUsed = true;
-        App.Settings.Save();
-        _ = ApplyVietTypingEverywhereAsync();
-        StatusText.Text = App.Settings.VnTypingOn ? "Bộ gõ tiếng Việt: bật" : "Bộ gõ tiếng Việt: tắt";
-    }
-
-    public static async Task ApplyVietTypingEverywhereAsync()
-    {
-        foreach (Window win in Application.Current.Windows)
-            if (win is MainWindow m)
-            {
-                m.UpdateVnButton();
-                foreach (var t in m.Tabs.ToList())
-                    await t.ApplyVietTypingAsync();
-            }
-    }
-
-    void Vn_Click(object sender, RoutedEventArgs e) => ToggleVietTyping();
-
-    void Vn_RightClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        e.Handled = true;
-        var m = new ContextMenu { PlacementTarget = VnButton, Placement = PlacementMode.Bottom };
-        MenuItem Opt(string header, bool check, Action act)
-        {
-            var mi = new MenuItem { Header = header, IsCheckable = true, IsChecked = check };
-            mi.Click += (_, _) => { act(); App.Settings.Save(); _ = ApplyVietTypingEverywhereAsync(); };
-            return mi;
-        }
-        m.Items.Add(Opt("Bật gõ tiếng Việt", App.Settings.VnTypingOn, () =>
-        {
-            App.Settings.VnTypingOn = !App.Settings.VnTypingOn;
-            if (App.Settings.VnTypingOn) App.Settings.VnTypingUsed = true;
-        }));
-        m.Items.Add(new Separator());
-        m.Items.Add(Opt("Kiểu gõ Telex (aa → â, s → sắc)", App.Settings.VnTypingMethod != "vni", () => { App.Settings.VnTypingMethod = "telex"; App.Settings.VnTypingOn = true; App.Settings.VnTypingUsed = true; }));
-        m.Items.Add(Opt("Kiểu gõ VNI (a6 → â, 1 → sắc)", App.Settings.VnTypingMethod == "vni", () => { App.Settings.VnTypingMethod = "vni"; App.Settings.VnTypingOn = true; App.Settings.VnTypingUsed = true; }));
-        m.Items.Add(new Separator());
-        m.Items.Add(Opt("Đặt dấu kiểu mới (hoà, thuỷ)", App.Settings.VnToneNewStyle, () => App.Settings.VnToneNewStyle = !App.Settings.VnToneNewStyle));
-        m.Items.Add(new MenuItem
-        {
-            Header = "Nếu máy đang bật Unikey/EVKey, hãy tắt một trong hai để không bị gõ chồng dấu.",
-            IsEnabled = false,
-        });
-        m.IsOpen = true;
     }
 
     // ---------------------------------------------------------------- Dịch trang

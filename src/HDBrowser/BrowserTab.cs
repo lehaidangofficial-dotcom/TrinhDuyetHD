@@ -128,7 +128,6 @@ public sealed class BrowserTab
             try { await core.AddScriptToExecuteOnDocumentCreatedAsync(SecurityShield.AntiFingerprintScript); } catch { }
         }
         try { await core.AddScriptToExecuteOnDocumentCreatedAsync(SecurityShield.MouseGesturesScript); } catch { }
-        try { _vnScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(VietTyping.Script()); } catch { }
         if (!_owner.IsIncognito)
         {
             try { await core.AddScriptToExecuteOnDocumentCreatedAsync(EmbeddedScripts.Get("pwmgr.js")); } catch { }
@@ -137,33 +136,10 @@ public sealed class BrowserTab
         DownloadService.Attach(core, _owner.IsIncognito);
     }
 
-    string? _vnScriptId;
     readonly List<CoreWebView2Frame> _frames = [];
 
     /// <summary>Ngôn ngữ trang (thẻ lang), để gợi ý dịch.</summary>
     public string PageLang { get; private set; } = "";
-
-    /// <summary>Đổi chế độ bộ gõ tiếng Việt cho trang đang mở và các trang mở sau trong tab này.</summary>
-    public async Task ApplyVietTypingAsync()
-    {
-        var core = Core;
-        if (core == null)
-            return;
-        try
-        {
-            if (_vnScriptId != null)
-                core.RemoveScriptToExecuteOnDocumentCreated(_vnScriptId);
-            _vnScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(VietTyping.Script());
-            await core.ExecuteScriptAsync(VietTyping.SetScript());
-            foreach (var f in _frames.ToList())
-            {
-                try { await f.ExecuteScriptAsync(VietTyping.SetScript()); } catch { }
-            }
-        }
-        catch
-        {
-        }
-    }
 
     /// <summary>Gửi mật khẩu đã lưu cho trang, chỉ khi trang vẫn đúng tên miền vừa hỏi.</summary>
     void SendPasswords(CoreWebView2 core, Uri src)
@@ -359,11 +335,6 @@ public sealed class BrowserTab
                 var root = doc.RootElement;
                 if (root.ValueKind != System.Text.Json.JsonValueKind.Object)
                     return;
-                if (root.TryGetProperty("__hdVnToggle", out System.Text.Json.JsonElement _))
-                {
-                    _owner.ToggleVietTyping(fromShortcut: true);
-                    return;
-                }
                 if (root.TryGetProperty("__hdPwReq", out System.Text.Json.JsonElement _))
                 {
                     SendPasswords(core, src);
