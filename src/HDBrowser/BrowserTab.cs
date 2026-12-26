@@ -487,12 +487,31 @@ public sealed class BrowserTab
         }
     }
 
+    /// <summary>
+    /// Mở trang báo chặn sau khi điều hướng vừa huỷ kết thúc, rồi kiểm tra lại: gọi Navigate ngay trong lúc điều hướng
+    /// trước chưa xong thì WebView2 có lúc bỏ qua, tab đứng yên ở trang cũ.
+    /// </summary>
+    async Task NavigateToBlockPageAsync(CoreWebView2 core, string page)
+    {
+        await Task.Yield();
+        for (var i = 0; i < 3; i++)
+        {
+            if (Core != core || _userNavigateUrl != page)
+                return; // người dùng đã đi trang khác
+            try { core.Navigate(page); } catch { return; }
+            await Task.Delay(1500);
+            if ((core.Source ?? "").StartsWith(page.Split('#')[0], StringComparison.OrdinalIgnoreCase))
+                return;
+            WebFilter.DebugLog?.Invoke($"trang báo chặn chưa hiện (đang ở {core.Source}), mở lại");
+        }
+    }
+
     void ShowBlockedPage(CoreWebView2 core, string blockedUrl, WebFilter.Category cat)
     {
         var page = WebFilter.BlockPageUrl(blockedUrl, cat);
         WebFilter.DebugLog?.Invoke($"chặn {blockedUrl} → {page}");
         _userNavigateUrl = page;
-        try { core.Navigate(page); } catch { }
+        _ = NavigateToBlockPageAsync(core, page);
         StatusText = "Đã chặn trang " + (Uri.TryCreate(blockedUrl, UriKind.Absolute, out var u) ? u.IdnHost : "");
         Raise();
     }
