@@ -1,0 +1,400 @@
+﻿Tự kiểm tra Trình duyệt HD 1.0.21 — 26/12/2026 16:29:18
+WebView2 runtime: 158.0.4370.61
+Máy chủ thử: http://127.0.0.1:49824/
+
+== Mở web
+[ĐẠT] Trang tab mới mở — https://hd.example/newtab.html?theme=dark
+[ĐẠT] Tab mới có ô tìm kiếm và lối tắt — số ô: 9
+[ĐẠT] Mở google.com từ thanh địa chỉ — HTTP 200, tiêu đề "Google", địa chỉ https://www.google.com/?zx=1798302569331
+[ĐẠT] Gõ chữ thường thì tìm trên Google (chế độ an toàn) — https://www.google.com/search?q=h%E1%BB%8Dc%20l%E1%BA%ADp%20tr%C3%ACnh%20C%23&safe=active&sei=aesva4uBHavk5NoP05Cn2A8 (lần tải đầu được chuyển sang tìm kiếm an toàn)
+[ĐẠT] Nút Lùi bật sau khi chuyển trang
+[ĐẠT] Lùi về trang trước — https://www.google.com/?zx=1798302569331
+[ĐẠT] Mở trang tiếng Việt (vnexpress.net) — tiêu đề "Báo VnExpress - Báo tiếng Việt nhiều người xem nhất"
+[ĐẠT] Tiêu đề tiếng Việt có dấu hiển thị đúng — Báo VnExpress - Báo tiếng Việt nhiều người xem nhất
+[ĐẠT] Có ít nhất 2 tab — 2 tab
+
+== Chặn quảng cáo
+[ĐẠT] Chặn quảng cáo trên vnexpress.net — 29 yêu cầu bị chặn
+[ĐẠT] Danh sách chặn có dữ liệu — 190,691 tên miền
+[ĐẠT] Trang thử: script quảng cáo bị chặn — 6 yêu cầu bị chặn, script quảng cáo chạy được: "[]"
+[ĐẠT] Trang thử vẫn hiển thị (không chặn nhầm) — "Trang thử HD"
+[ĐẠT] Tắt chặn quảng cáo thì không chặn — 0 bị chặn
+
+== Quảng cáo YouTube
+  video thử: dQw4w9WgXcQ, kJQP7kiw5Fk, h2i_B2SEYvQ, e_oqCqlfJvM, vahHm_m3h-E
+  [tắt chặn] dQw4w9WgXcQ: quảng cáo khai báo=[giữa@-0s] lọc=0 lượt hiện QC=1 bỏ qua=0 đang QC=True t=11.890222/60.081 dừng=False lỗi=False QC ô=0/1
+  [tắt chặn] kJQP7kiw5Fk: quảng cáo khai báo=[] lọc=0 lượt hiện QC=0 bỏ qua=0 đang QC=False t=0/ dừng=False lỗi=False QC ô=2/3
+  [tắt chặn] h2i_B2SEYvQ: quảng cáo khai báo=[] lọc=0 lượt hiện QC=0 bỏ qua=0 đang QC=False t=0/ dừng=False lỗi=False QC ô=2/3
+  [tắt chặn] e_oqCqlfJvM: quảng cáo khai báo=[] lọc=0 lượt hiện QC=0 bỏ qua=0 đang QC=False t=0/ dừng=False lỗi=False QC ô=2/3
+  [tắt chặn] vahHm_m3h-E: quảng cáo khai báo=[] lọc=0 lượt hiện QC=0 bỏ qua=0 đang QC=False t=0/ dừng=False lỗi=False QC ô=2/3
+[ĐẠT] Tìm được video YouTube có quảng cáo để thử — 1/5 video có quảng cáo; có quảng cáo giữa video: 0
+  [bật chặn] dQw4w9WgXcQ: quảng cáo khai báo=[trước giữa@-0s] lọc=27 lượt hiện QC=0 bỏ qua=0 đang QC=False t=12.97278/213.061 dừng=False lỗi=False QC ô=0/3
+[ĐẠT] YouTube dQw4w9WgXcQ: không có quảng cáo trước video — lượt QC hiện 0, tự bỏ qua 0
+[ĐẠT] YouTube dQw4w9WgXcQ: video vẫn phát bình thường — thời gian 13.0s → 17.7s
+[ĐẠT] YouTube dQw4w9WgXcQ: không có quảng cáo giữa video (mốc 107s) — quảng cáo khai báo=[trước giữa@-0s] lọc=39 lượt hiện QC=0 bỏ qua=0 đang QC=False t=113.444156/213.061 dừng=False lỗi=False QC ô=0/3
+  yêu cầu bị chặn trên trang: 6
+[ĐẠT] Trang chủ YouTube: khung quảng cáo bị ẩn — 9 khung QC trong trang, đang hiện 0
+
+== Chặn cửa sổ quảng cáo bật lên
+[ĐẠT] Popunder: bấm link thật → chỉ mở link thật, không mở quảng cáo — tab mới 1 [http://127.0.0.1:49824/target.html?real], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:49824/pop.html?mode=popunder, đã chặn 1
+[ĐẠT] Popunder: bấm vào nền trang → không mở quảng cáo — tab mới 0 [], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:49824/pop.html?mode=popunder, đã chặn 2
+[ĐẠT] Script tạo link ẩn rồi tự bấm → chặn — tab mới 0 [], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:49824/pop.html?mode=synthetic, đã chặn 3
+[ĐẠT] Lớp phủ trong suốt bắt cú bấm → chặn; bấm lại link vẫn mở — tab mới 1 [http://127.0.0.1:49824/target.html?real], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:49824/pop.html?mode=overlay, đã chặn 4
+[ĐẠT] Mượn window.open từ iframe ẩn để né chặn → vẫn chặn — tab mới 0 [], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:49824/pop.html?mode=iframe, đã chặn 5
+[ĐẠT] Tự bật cửa sổ không do người dùng bấm → chặn — tab mới 0 [], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:49824/pop.html?mode=timer, đã chặn 6
+[ĐẠT] Tự chuyển hướng sang tên miền quảng cáo → chặn — tab mới 0 [], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:49824/pop.html?mode=redirect, đã chặn 7
+[ĐẠT] Tab-under (mở tab mới rồi đẩy trang cũ sang quảng cáo) → chặn — tab mới 1 [http://127.0.0.1:49824/target.html?tu], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:49824/pop.html?mode=tabunder, đã chặn 8
+[ĐẠT] Nút mở cửa sổ thật (chia sẻ) vẫn mở — tab mới 1 [http://127.0.0.1:49824/target.html?share], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:49824/pop.html?mode=, đã chặn 8
+[ĐẠT] Bấm link thường (cùng tab) vẫn chuyển trang — tab mới 0 [], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:49824/target.html?same, đã chặn 8
+[ĐẠT] Bấm chuột giữa vào link → mở tab mới — tab mới 1 [http://127.0.0.1:49824/target.html?real], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:49824/pop.html?mode=, đã chặn 8
+  nhật ký chặn: cửa sổ quảng cáo: http://localhost:49824/ad.html?x=1&popunder | cửa sổ quảng cáo: http://localhost:49824/ad.html?x=1&popunder | cửa sổ quảng cáo: http://localhost:49824/ad.html?x=1&synthetic | cửa sổ quảng cáo: http://localhost:49824/ad.html?x=1&overlay | cửa sổ quảng cáo: http://localhost:49824/ad.html?x=1&iframe | cửa sổ quảng cáo: http://localhost:49824/ad.html?x=1&timer | chuyển hướng: https://ad.doubleclick.net/ddm/clk/hdtest | chuyển hướng: http://localhost:49824/ad.html?x=1&tabunder
+  điểm bấm trên vnexpress.net: "true \u003Ca href=\"https://vnexpress.net/con-gai-ong-kim-jong-un-truot-tuyet-tai-khu-nghi-duong-moi-5160493.html\" title=\"Con gái ô"
+[ĐẠT] Bấm chỗ trống trên vnexpress.net: không bật tab quảng cáo — tab mở thêm 0 [], đã chặn thêm 0
+[ĐẠT] Bấm link bài viết thật trên vnexpress.net vẫn mở đúng bài — link https://vnexpress.net/con-gai-ong-kim-jong-un-truot-tuyet-tai-khu-nghi-duong-moi-5160493.html → tab đang ở https://vnexpress.net/con-gai-ong-kim-jong-un-truot-tuyet-tai-khu-nghi-duong-moi-5160493.html; tab khác mở thêm: 0 []; đã chặn 8
+  điểm bấm trên dantri.com.vn: "true \u003Ca data-prop=\"title\" href=\"https://dantri.com.vn/the-gioi/nga-chot-thoi-diem-se-phu-song-toan-cau-mang-luoi-doi-thu-cua-"
+[ĐẠT] Bấm chỗ trống trên dantri.com.vn: không bật tab quảng cáo — tab mở thêm 0 [], đã chặn thêm 0
+[ĐẠT] Bấm link bài viết thật trên dantri.com.vn vẫn mở đúng bài — link https://dantri.com.vn/the-gioi/nga-chot-thoi-diem-se-phu-song-toan-cau-mang-luoi-doi-thu-cua-starlink-20261226193146929.htm → tab đang ở https://dantri.com.vn/the-gioi/nga-chot-thoi-diem-se-phu-song-toan-cau-mang-luoi-doi-thu-cua-starlink-20261226193146929.htm; tab khác mở thêm: 0 []; đã chặn 8
+
+== Âm lượng / tắt tiếng từng tab
+[ĐẠT] Đặt âm lượng tab 30% — volume của thẻ audio = 0.3
+[ĐẠT] Thẻ audio tạo sau cũng theo âm lượng tab — 0.3
+[ĐẠT] Tắt tiếng tab
+[ĐẠT] Bật tiếng lại
+
+== Tab ngủ
+[ĐẠT] Tab cũ thành tab nền
+[ĐẠT] Tab nền tự ngủ sau thời gian chờ — IsSuspended=True
+  sau 3s: bg ngủ=True bg active=False số tab=2 tab ngủ=1 bg còn trong danh sách=True
+  RAM trước: 982 MB, sau: 809 MB, tab tính tiết kiệm ~49 MB
+[ĐẠT] Bấm vào tab ngủ thì thức dậy
+[ĐẠT] Trang vẫn còn nguyên sau khi thức — "Việt Nam – Wikipedia tiếng Việt"
+[ĐẠT] Vượt giới hạn RAM: tab nền ngủ trước
+[ĐẠT] Vượt giới hạn RAM: tab nền ngủ sâu — https://www.google.com/
+[ĐẠT] Tab ngủ sâu mở lại đúng trang — https://www.google.com/
+
+== Tải file (WebView2 + Defender)
+[ĐẠT] Tải file bằng WebView2 vào thư mục Tải xuống — C:\Users\runneradmin\Downloads\HD-thu-tai.bin
+[ĐẠT] Quét bằng Windows Defender: an toàn — Xong · Defender: an toàn
+[ĐẠT] File tải về đủ dung lượng — 307200 byte
+[ĐẠT] File .exe/.bat/.js/.msi phải xác nhận mới mở
+  t=0s trạng thái=InProgress lý do=None byte=68/68 path=C:\Users\runneradmin\Downloads\HD-thu-eicar.com status=Đang tải… files=[HD-thu-eicar.com] dialog=False
+  t=1s trạng thái=InProgress lý do=None byte=68/68 path=C:\Users\runneradmin\Downloads\HD-thu-eicar.com status=Đang tải… files=[HD-thu-eicar.com] dialog=False
+  t=2s trạng thái=InProgress lý do=None byte=68/68 path=C:\Users\runneradmin\Downloads\HD-thu-eicar.com status=Đang tải… files=[HD-thu-eicar.com] dialog=False
+  (tải) đứng ở 68/68; file mới trong C:\Users\runneradmin\Downloads: HD-thu-eicar.com (68 B, Archive)
+  (thông báo) Windows Defender phát hiện virus trong "HD-thu-eicar.com". File đã bị chặn và xoá.
+  t=3s trạng thái=Interrupted lý do=UserCanceled byte=0/68 path=C:\Users\runneradmin\Downloads\HD-thu-eicar.com status=Có virus – Windows Defender đã chặn và xoá file files=[] dialog=False
+[ĐẠT] File có virus (EICAR) bị báo và xoá — Có virus – Windows Defender đã chặn và xoá file
+[ĐẠT] Hỏi trước khi tải file .exe; bấm Không thì không tải — đã hỏi 1 lần, file còn lại: 0
+[ĐẠT] Không hỏi khi tải file thường (.pdf, .zip, .mp3)
+  (tải) đứng ở 307200/307200; file mới trong C:\Users\runneradmin\Downloads: HD-thu-chuong-trinh.exe (307200 B, Archive)
+[ĐẠT] File .exe không rõ nguồn: báo cho người dùng, không tự mở — Trình duyệt cảnh báo file này có thể nguy hiểm – chọn Giữ hoặc Xoá trong bảng tải xuống
+[ĐẠT] Bấm Có thì vẫn tải file .exe (đã hỏi trước) — Trình duyệt cảnh báo file này có thể nguy hiểm – chọn Giữ hoặc Xoá trong bảng tải xuống
+  bảng tải xuống của WebView2 đang mở: True
+
+== Tải file qua AB Download Manager
+[LỖI] AB Download Manager có trên máy — không tìm thấy
+
+== Cửa sổ ẩn danh
+[ĐẠT] Cửa sổ ẩn danh dùng hồ sơ tạm riêng — C:\Users\runneradmin\AppData\Local\Temp\HDBrowser-AnDanh-7b90c3c79be74b949b55483c2aeb3ccd
+[ĐẠT] Ẩn danh: có cookie trong phiên — http://127.0.0.1:49824/page.html?setcookie
+[ĐẠT] Cookie ẩn danh không lọt sang cửa sổ thường
+[ĐẠT] Đóng cửa sổ ẩn danh thì xoá hồ sơ tạm — C:\Users\runneradmin\AppData\Local\Temp\HDBrowser-AnDanh-7b90c3c79be74b949b55483c2aeb3ccd
+
+== Ẩn danh với giao diện sáng: chữ đọc được
+[ĐẠT] Trang tab mới ẩn danh, giao diện sáng: mọi chữ đọc được (từ 4,5) — lời chào 12.87, ngày 5.9, ghi chú 5.9, ô tìm kiếm 12.64, tên lối tắt 13.41, thêm lối tắt 5.9, hộp thêm lối tắt 12.87
+[ĐẠT] Dải tab ẩn danh, giao diện sáng: chữ và nút đọc được (từ 4,5) — nút thu nhỏ 12.9, nút phóng to 12.9, nút đóng 12.9, nút tab mới 12.9, tab nền 5.9, tab đang xem 16.6
+[ĐẠT] Đổi qua lại giữa hai tab, giao diện sáng: tên tab vẫn đọc được — tab đang xem 16.6, tab nền 5.9
+[ĐẠT] Trang tab mới ẩn danh, giao diện tối: mọi chữ đọc được (từ 4,5) — lời chào 12.87, ngày 5.9, ghi chú 5.9, ô tìm kiếm 12.64, tên lối tắt 13.41, thêm lối tắt 5.9, hộp thêm lối tắt 12.87
+[ĐẠT] Dải tab ẩn danh, giao diện tối: chữ và nút đọc được (từ 4,5) — nút thu nhỏ 12.9, nút phóng to 12.9, nút đóng 12.9, nút tab mới 12.9, tab nền 5.9, tab đang xem 13.4
+[ĐẠT] Đổi qua lại giữa hai tab, giao diện tối: tên tab vẫn đọc được — tab đang xem 13.4, tab nền 5.9
+[ĐẠT] Cửa sổ thường, giao diện sáng: màu chữ giữ nguyên
+
+== Máy chưa có Git
+[ĐẠT] Máy thử đang không có Git — trước khi giấu, máy có Git: True
+[ĐẠT] Thiếu Git, tạo repo: báo rõ bằng tiếng Việt, không sập — Máy này chưa có Git nên chưa đẩy file lên GitHub được.
+
+Vào trang git-scm.com tải bản cho Windows về cài (miễn phí), rồi đóng Trình duyệt HD và mở lại là dùng được.
+[ĐẠT] Thiếu Git, tạo repo: không đụng vào thư mục của người dùng
+[ĐẠT] Thiếu Git, đẩy file: báo rõ bằng tiếng Việt, không sập — Máy này chưa có Git nên chưa đẩy file lên GitHub được.
+[ĐẠT] Thiếu Git, bấm menu GitHub (Chọn thư mục): hiện hộp báo cần cài Git — Đẩy file lên GitHub: Máy này chưa có Git nên chưa đẩy file lên GitHub được.  Vào trang git-scm.com tải bản cho Windows về cài (miễn phí), rồi đóng Trình duyệt HD và mở lại là dùng được.
+[ĐẠT] Thiếu Git, bấm menu GitHub (Đẩy ngay, chưa chọn thư mục): hiện hộp báo cần cài Git — Đẩy file lên GitHub: Máy này chưa có Git nên chưa đẩy file lên GitHub được.  Vào trang git-scm.com tải bản cho Windows về cài (miễn phí), rồi đóng Trình duyệt HD và mở lại là dùng được.
+[ĐẠT] Thiếu Git, bấm menu GitHub (Đẩy ngay, đã chọn thư mục): hiện hộp báo cần cài Git — Đẩy file lên GitHub: Máy này chưa có Git nên chưa đẩy file lên GitHub được.  Vào trang git-scm.com tải bản cho Windows về cài (miễn phí), rồi đóng Trình duyệt HD và mở lại là dùng được.
+[ĐẠT] Có Git, thiếu GitHub CLI: báo rõ, không sập — Máy này chưa có GitHub CLI (gh) nên chưa tự tạo repo mới được.
+
+Vào trang cli.github.com tải về cài (miễn phí), mở cửa sổ lệnh gõ 'gh auth login' một lần để đăng nhập, rồi đóng Trình duyệt HD và mở lại.
+[ĐẠT] Có Git, thiếu GitHub CLI: không đụng vào thư mục của người dùng
+[ĐẠT] Máy có Git: đẩy file vẫn chạy như cũ — Đã đẩy lên GitHub lúc 16:33:54; số lần lưu trong kho thử: 1
+
+== Máy mới: cài đặt được lưu
+[ĐẠT] Máy mới: chỉnh cài đặt là có file lưu ngay
+[ĐẠT] Máy mới: mở lại vẫn đúng những gì đã chỉnh — giao diện tối False, ngủ 25 phút, AI claude, dấu trang 1
+[ĐẠT] Máy mới: chưa có vị trí cửa sổ thì vẫn để Windows đặt giữa màn hình
+[ĐẠT] Nhớ đúng vị trí cửa sổ, kể cả sát góc màn hình — 0, 12.5
+[ĐẠT] Khách cũ: cài đặt của bản 1.0.17 giữ nguyên
+[ĐẠT] File lưu vẫn cùng kiểu với bản cũ, không mất mục nào (trừ mục lưu tab đã bỏ)
+
+== Thanh AI
+[ĐẠT] Thanh AI: ChatGPT mở được — địa chỉ https://chatgpt.com/, tiêu đề "ChatGPT: Chat, Work, Create & Code with AI", nội dung: "ChatGPT Đăng nhập Bạn đang làm gì vậy? Bạn có thể làm gì? Trò chuyện với ChatGPT  ChatGPT là AI. Khi sử dụng, bạn đồng ý với Điều khoản & Chính sách quyền riêng"
+[ĐẠT] Thanh AI: Gemini mở được — địa chỉ https://gemini.google.com/app, tiêu đề "‎Google Gemini", nội dung: "menu Gemini Tự động keyboard_arrow_down Đăng nhập Chúc một mùa lễ hội vui vẻ! Đón lễ cùng hình ảnh plus Hỏi Gemini     mic Cuộc trò chuyện Nhiệm vụ  Google Term"
+[ĐẠT] Thanh AI: Claude mở được — địa chỉ https://claude.ai/login?from=logout&reauth=1&returnTo=%2Fnew%3F, tiêu đề "Đăng nhập hoặc tạo tài khoản | Claude.ai", nội dung: "Đặt câu hỏi về những điều phía trước  Người đồng hành tư duy của bạn cho những hoài bão lớn  Tiếp tục với Google  Tiếp tục với Apple  HOẶC  Tiếp tục bằng email "
+[ĐẠT] Thanh AI: đổi AI, ẩn rồi hiện lại không tải lại trang (giữ cuộc trò chuyện) — số lần tải lại 0, dấu trên trang trước "con-nguyen-1798302849495" sau "con-nguyen-1798302849495", số khung 3
+[ĐẠT] Thanh AI: nhớ trang đang xem của từng AI để mở lại lần sau — chatgpt=https://chatgpt.com/, gemini=https://gemini.google.com/app, claude=https://claude.ai/login?from=logout&reauth=1&returnTo=%2Fnew%3F
+
+== Khoá công cụ nhà phát triển
+[ĐẠT] Tab: tắt DevTools (F12, chuột phải Kiểm tra)
+[ĐẠT] Khung AI: tắt DevTools
+[ĐẠT] Khoá phím F12, Ctrl+Shift+I/J/C, Ctrl+U
+[ĐẠT] Phím thường vẫn dùng được (Ctrl+T, Ctrl+C, Ctrl+I, gõ chữ U)
+[ĐẠT] Không mở được trang xem mã nguồn (view-source:) — http://127.0.0.1:49824/page.html
+[ĐẠT] Lệnh nội bộ của app (dùng cho nút Tông) vẫn chạy — {"result":{"description":"42","type":"number","value":42}}
+
+== Bảo mật trang web
+[ĐẠT] Chặn trang lừa đảo, mã độc (Microsoft Defender SmartScreen) đang bật
+[ĐẠT] Mặc định: bắt buộc https, chặn quảng cáo và theo dõi, chống lấy dấu vân tay
+[ĐẠT] Bắt buộc https: http tự chuyển sang https (trừ máy này) — https://example.com/a?b=1
+[ĐẠT] Nhận ra trang không an toàn
+[ĐẠT] Trang http hiện cảnh báo "Không an toàn" trên thanh địa chỉ — http://granduniqueyoungtreasure.neverssl.com/online/
+[ĐẠT] Trang https/máy này không hiện cảnh báo — http://127.0.0.1:49824/page.html
+[ĐẠT] Trang xin vị trí: hỏi người dùng trước, bấm Không thì bị từ chối — đã hỏi 1 lần, kết quả "loi1"
+[ĐẠT] Trang hỏi lại trong cùng phiên: nhớ lựa chọn, không hỏi lần nữa — "loi1"
+
+== Giao diện sáng / tối
+[ĐẠT] Đổi giao diện sáng / tối
+
+== Nút Tông (YouTube)
+[ĐẠT] Tiêu đề "Tone Nữ (Am)": tông nữ Am, tên bài đúng — Am / Đắp Mộ Cuộc Tình
+[ĐẠT] Tiêu đề "Tông Nam La Thứ": tông nam Am — Am
+[ĐẠT] Tách tên bài và ca sĩ — Lạc Trôi / Sơn Tùng M-TP
+[ĐẠT] Tiêu đề "Ca sĩ - Bài (Live)": thử được tên bài — MỸ TÂM /  | HẸN ƯỚC TỪ HƯ VÔ / MỸ TÂM
+[ĐẠT] Không nhận bài khác tên khi kho khớp mờ
+[ĐẠT] Không có tông trên tiêu đề thì để trống
+[ĐẠT] Dò tông bản nhạc La thứ → Am — Am tin cậy 1.00, 95.9 BPM
+[ĐẠT] Dò tông bản nhạc Rê trưởng → D, BPM ~120 — D tin cậy 1.00, 120.1 BPM
+[ĐẠT] Im lặng thì không đoán bừa — Không thấy nốt nhạc nào (âm thanh im lặng?).
+[ĐẠT] Máy dò khớp tiêu đề → tin cậy cao — Am 1
+[ĐẠT] Tra kho tông hongdangstudio.com — có=True tông=C#m 96 BPM 
+[ĐẠT] Nút Tông ẩn trên trang không phải YouTube
+[ĐẠT] Nút Tông hiện trên trang xem video YouTube — https://www.youtube.com/watch?v=dQw4w9WgXcQ
+[ĐẠT] Bắt đầu nghe tiếng video trong tab — 44100 Hz
+[ĐẠT] Nghe được tiếng video (kể cả khi video tắt tiếng) — 5.0 giây, mức 0.1142
+
+== Cài đặt, cập nhật
+[ĐẠT] Kiểm tra cập nhật khi chưa có máy chủ: báo chưa cấu hình
+[ĐẠT] Phiên bản app — 1.0.21
+[ĐẠT] Tự cập nhật mặc định hỏi bản mới trên GitHub — https://github.com/lehaidangofficial-dotcom/TrinhDuyetHD/releases/latest/download/update.json
+  (cập nhật từ GitHub) đọc được: True, bản mới nhất 1.0.19, tải: https://github.com/lehaidangofficial-dotcom/TrinhDuyetHD/releases/download/v1.0.19/HD-Setup.exe 
+
+== Khác biệt bản Store / bản GitHub
+  bản: Microsoft Store, gói: LHING.HDWebPro_3s9hcg0sfqqne, dữ liệu: C:\Users\runneradmin\AppData\Local\Packages\LHING.HDWebPro_3s9hcg0sfqqne\LocalState\HDBrowser
+[ĐẠT] Nút Tải video: ẩn
+[ĐẠT] Không tải chương trình tải video từ ngoài gói
+[ĐẠT] Nút Chạy lệnh trong thanh AI: bỏ
+[ĐẠT] Tự tải bộ cài từ GitHub: tắt
+[ĐẠT] Ô địa chỉ cập nhật trong Cài đặt: ẩn
+[ĐẠT] Mục đẩy lên GitHub trong menu: bỏ
+[ĐẠT] Tên trên cửa sổ khớp tên app — Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster) - YouTube – Trình duyệt HD
+[ĐẠT] Nút Tông hỏi trước khi gửi dữ liệu, từ chối thì nhớ và không hỏi lại — hỏi 1 lần
+[ĐẠT] Đồng ý thì nút Tông gửi được
+[ĐẠT] Dữ liệu nằm trong thư mục riêng của gói — C:\Users\runneradmin\AppData\Local\Packages\LHING.HDWebPro_3s9hcg0sfqqne\LocalState\HDBrowser
+
+== Nhập dữ liệu từ Chrome, Cốc Cốc
+  nguồn tìm thấy: Chrome – Hồ sơ thử, Cốc Cốc – Hồ sơ chính
+[ĐẠT] Tìm thấy Chrome và Cốc Cốc trên máy — Chrome – Hồ sơ thử, Cốc Cốc – Hồ sơ chính
+[ĐẠT] Nhập dấu trang Chrome (bỏ link javascript, giữ thư mục) — thêm 4/4; Từ Chrome > Báo Tuổi Trẻ | Từ Chrome/Công việc∕Dự án > GitHub | Từ Chrome/Công việc∕Dự án > Kho tông | Từ Chrome/Dấu trang khác > Wikipedia
+[ĐẠT] Bản Store: chỉ nhập dấu trang và tệp CSV, không đọc tệp mật khẩu của trình duyệt khác
+[ĐẠT] Nhập Cốc Cốc; nhập lại lần hai không bị trùng — Cốc Cốc +1; lần hai +0 dấu trang, +0 mật khẩu; tổng 5
+[ĐẠT] Thanh dấu trang hiện thư mục "Từ Chrome", "Từ Cốc Cốc" và dấu trang thường, không lỗi — Trang thử, 📁 Từ Chrome, 📁 Từ Cốc Cốc
+[ĐẠT] Nhập mật khẩu từ tệp CSV của Chrome (dấu phẩy, ngoặc kép; bỏ dòng android) — lỗi ; thêm 1; user "x" / p,1"2
+
+== Mật khẩu: lưu và tự điền
+[ĐẠT] Đăng nhập xong: hỏi lưu mật khẩu cho đúng trang — 127.0.0.1
+[ĐẠT] Bấm Lưu: két có mật khẩu (Windows mã hoá) — hd-test
+[ĐẠT] Mở lại trang: chưa điền gì cho tới khi bấm vào ô; bấm vào thì tự điền — trước: ""; sau: hd-test / đã điền
+[ĐẠT] Đổi mật khẩu: hỏi cập nhật — Cập nhật mật khẩu cho 127.0.0.1?
+[ĐẠT] Cập nhật xong vẫn một mục, mật khẩu mới
+[ĐẠT] Cửa sổ Mật khẩu đã lưu liệt kê mục vừa lưu — 1 mục
+
+== Đồng bộ dấu trang, mật khẩu
+[ĐẠT] Bản Store: chưa có đồng bộ, mục đồng bộ ẩn
+
+== Tiện ích Chrome Web Store
+[ĐẠT] Nhận mã tiện ích từ link Chrome Web Store
+[ĐẠT] Kiểm chữ ký gói CRX3: gói thật đạt, gói bị sửa và sai mã bị từ chối — 866763 byte; thật: ok; sửa 1 byte: Chữ ký gói tiện ích không hợp lệ (gói có thể đã bị sửa).; sai mã: Gói tải về không đúng tiện ích đã chọn.
+[ĐẠT] Cài Dark Reader từ Chrome Web Store, giữ đúng mã tiện ích — Microsoft Clipboard Extension dgiklkfkllikcanfonkcabmbdfmgleag, Dark Reader eimadpbcbfnmbkopoojfekhnkhdbieeh, Microsoft Edge PDF Viewer mhjfbmdgcfjbbpaeojofohoefgiehjai
+[ĐẠT] Tiện ích chạy trên trang (Dark Reader đổi trang sang nền tối)
+[ĐẠT] Mở bảng điều khiển (popup) của tiện ích trong cửa sổ nhỏ — ui/popup/index.html; "Đang tải, xin hãy đợi Dark Reader  about: Trang này được bảo vệ bởi trình duyệt Bật Tắt Cài đặt tự động hóa Bộ lọc Danh sách Thêm Tối Sáng Chế độ Độ sáng tắt Độ tương phản tắt Độ ấm tắt Độ xám tắt Chỉ"
+[ĐẠT] Trang Chrome Web Store có nút "Thêm vào Trình duyệt HD" — https://chromewebstore.google.com/detail/dark-reader/eimadpbcbfnmbkopoojfekhnkhdbieeh → "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+
+== Chặn web đồi trụy, cá cược, lừa đảo
+[ĐẠT] Bộ cài có kèm danh sách chặn
+  lấy mẫu 240 tên miền trong danh sách, 192 tên miền chỉ có trong danh sách (không trùng từ khoá)
+  (danh sách chặn) nạp danh sách kèm bộ cài: người lớn 311,038, cờ bạc 745,351, lừa đảo 260,947
+  (danh sách chặn) nạp xong, quyết định https://retrotubes.net/: Adult, trang chính True (đang mở https://retrotubes.net/)
+  (danh sách chặn) chặn https://retrotubes.net/ → https://hd.example/blocked.html?n=1#c=1&h=retrotubes.net
+[ĐẠT] Vừa nâng cấp từ 1.0.19, không có mạng: lần mở đầu vẫn chặn (danh sách kèm bộ cài) — retrotubes.net: bị chặn, nguồn bộ cài, người lớn 311,038, cờ bạc 745,351, lừa đảo 260,947, phải chờ nạp 1 lần
+  (danh sách chặn) nạp bản lưu trên máy: người lớn 311,038, cờ bạc 745,351, lừa đảo 260,947
+  (danh sách chặn) nạp xong, quyết định https://1750mariobet.com/: Gambling, trang chính True (đang mở )
+  (danh sách chặn) chặn https://1750mariobet.com/ → https://hd.example/blocked.html?n=2#c=2&h=1750mariobet.com
+[ĐẠT] Danh sách đang nạp: trang đứng chờ, không lọt, nạp xong thì tự chặn — 1750mariobet.com: lúc chờ https://hd.example/blocked.html?n=1#c=1&h=retrotubes.net, số lần giữ 1; sau đó bị chặn (https://hd.example/blocked.html?n=2#c=2&h=1750mariobet.com)
+  (danh sách chặn) nạp bản lưu trên máy: người lớn 311,038, cờ bạc 745,351, lừa đảo 260,947
+  (danh sách chặn) chặn https://weinmarkt-potsdam.de/ → https://hd.example/blocked.html?n=3#c=3&h=weinmarkt-potsdam.de
+  nâng cấp từ 1.0.20: trang xấu có lúc hiện False, trang báo chặn hiện True
+  nâng cấp từ 1.0.20: nhận diện weinmarkt-potsdam.de = Scam, đã sẵn sàng True, phải chờ 0 lần, trang đang mở https://hd.example/blocked.html?n=3#c=3&h=weinmarkt-potsdam.de
+[ĐẠT] Nâng cấp từ 1.0.20 (đã có danh sách trên máy): chặn ngay — weinmarkt-potsdam.de: bị chặn, nguồn bản lưu, người lớn 311,038, cờ bạc 745,351, lừa đảo 260,947
+  (danh sách chặn) Adult: +311,038 tên miền từ https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nsfw-onlydomains.txt (4,845 KB)
+  (danh sách chặn) Gambling: +745,351 tên miền từ https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/gambling-onlydomains.txt (12,855 KB)
+  (danh sách chặn) Scam: +9,664 tên miền từ https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/fake-onlydomains.txt (166 KB)
+  (danh sách chặn) Scam: +260,912 tên miền từ https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif.medium-onlydomains.txt (4,533 KB)
+[ĐẠT] Tải danh sách chặn mới nhất (người lớn, cờ bạc, lừa đảo) — 1,317,336 tên miền: người lớn 311,038, cờ bạc 745,351, lừa đảo 260,947
+  thử 334 trang: 45 đồi trụy + 49 cá cược tự chọn (nhiều trang Việt), 240 mẫu ngẫu nhiên trong danh sách
+[ĐẠT] Điều hướng tới trang đồi trụy, cá cược, lừa đảo: bị chặn hết — thử 334, chặn 334, lọt 0
+[ĐẠT] Trang thường không bị chặn nhầm — thử 50, chặn nhầm 0: 
+[ĐẠT] Trang tự chuyển sang trang cá cược: bị chặn — https://hd.example/blocked.html?n=338#c=2&h=www.fb88.com
+[ĐẠT] Khung iframe chứa trang đồi trụy: không tải — kết quả khung: False/OperationCanceled
+[ĐẠT] Tìm kiếm an toàn: Google, Bing, DuckDuckGo
+[ĐẠT] Tìm trên Google luôn bật SafeSearch — https://www.google.com/search?q=hoa+sen&safe=active
+[ĐẠT] Không có công tắc tắt chặn web
+
+== Đăng nhập Google, Claude: trang không bị sửa
+[ĐẠT] Nhận đúng trang đăng nhập / kiểm tra người thật
+[ĐẠT] Trang đăng nhập accounts.google.com: không bị chèn mã sửa trang — địa chỉ https://accounts.google.com/v3/signin/identifier?continue=https://accounts.google.com/&followup=https://accounts.google.com/&passive=1209600&flowName=GlifWebSignIn&flowEntry=ServiceLogin&dsh=S-2045824846:1798302946328994: "{\"pop\":false,\"webdriverOwn\":false,\"hc\":false,\"openNative\":true,\"dispatchNative\":true,\"clickNative\":true,\"heap\":4395630592}"
+[ĐẠT] Trang đăng nhập claude.ai: không bị chèn mã sửa trang — địa chỉ https://claude.ai/login: "{\"pop\":false,\"webdriverOwn\":false,\"hc\":false,\"openNative\":false,\"dispatchNative\":true,\"clickNative\":true,\"heap\":4395630592}"
+[ĐẠT] Trang thường: vẫn chặn cửa sổ quảng cáo, không sửa navigator.webdriver — "{\"pop\":true,\"webdriverOwn\":false,\"hc\":false,\"openNative\":true,\"dispatchNative\":false,\"clickNative\":false,\"heap\":4395630592}"
+[ĐẠT] Bộ nhớ JavaScript của trang không bị giới hạn thấp — 4192 MB
+
+== Trang sập tự tải lại, cửa sổ không đơ
+[ĐẠT] Trang bị sập: tự tải lại — tự tải lại 1 lần, tiêu đề "Trang thử HD"
+[ĐẠT] Dọn bộ nhớ không làm app phải nạp lại từ đĩa — 301 MB → 301 MB
+[ĐẠT] Cửa sổ không đơ khi trang đang tải — chậm nhất 16 ms
+[ĐẠT] Không lưu tab: tệp phiên của bản cũ đã bị xoá
+
+== Bỏ bộ gõ tiếng Việt có sẵn
+[ĐẠT] Không còn nút bộ gõ E/V trên thanh công cụ
+[ĐẠT] Trang không còn bị chèn mã bộ gõ — "undefined"
+[ĐẠT] Nâng cấp từ máy đang bật bộ gõ: đọc cài đặt cũ bình thường — AI claude, ngủ 25 phút, giao diện tối False
+
+== Đọc nội dung trang để chặn trang đồi trụy
+  Trang sex tiếng Việt có dấu: CHẶN (điểm 87, 14 dấu hiệu rõ (phim sex, clip sex, sex viet, sex hay, phim nguoi lon, phim heo), 1 dấu hiệu y tế/báo chí/giáo dục)
+  Trang sex tiếng Việt không dấu: CHẶN (điểm 61, 10 dấu hiệu rõ (phim sex, xem sex, sex viet, sex hay, phim nguoi lon, phim heo), 0 dấu hiệu y tế/báo chí/giáo dục)
+  Trang porn tiếng Anh: CHẶN (điểm 67, 10 dấu hiệu rõ (porn, xxx, blowjob, creampie, cumshot, milf), 0 dấu hiệu y tế/báo chí/giáo dục)
+  Trang tự gắn nhãn RTA: CHẶN (trang tự gắn nhãn RTA dành cho người lớn)
+  Giáo dục giới tính: không chặn (điểm 1, 0 dấu hiệu rõ (), 9 dấu hiệu y tế/báo chí/giáo dục)
+  Báo đưa tin bắt đường dây phim sex: không chặn (điểm 30, 2 dấu hiệu rõ (phim sex, clip sex), 6 dấu hiệu y tế/báo chí/giáo dục)
+  Trang y khoa tiếng Anh: không chặn (điểm 1, 0 dấu hiệu rõ (), 6 dấu hiệu y tế/báo chí/giáo dục)
+  Cửa hàng đồ lót: không chặn (điểm 6, 0 dấu hiệu rõ (), 0 dấu hiệu y tế/báo chí/giáo dục)
+  Trang lập trình JavaScript: không chặn (điểm 0, 0 dấu hiệu rõ (), 0 dấu hiệu y tế/báo chí/giáo dục)
+[ĐẠT] Đọc nội dung trang: chặn trang đồi trụy, không chặn trang y tế, báo chí, giáo dục, cửa hàng — thử 9, sai 0: 
+[ĐẠT] Mở trang đồi trụy chưa có trong danh sách: đọc nội dung rồi chặn — https://hd.example/blocked.html?n=339#c=1&h=localhost (điểm 78, 12 dấu hiệu rõ (phim sex, clip sex, sex viet, sex hay, phim nguoi lon, phim heo), 0 dấu hiệu y tế/báo chí/giáo dục)
+[ĐẠT] Mở trang giáo dục giới tính: không chặn — http://localhost:49824/giao-duc (điểm 1, 0 dấu hiệu rõ (), 8 dấu hiệu y tế/báo chí/giáo dục)
+  https://kenh14.vn/: mở bình thường (điểm 0, 0 dấu hiệu rõ (), 5 dấu hiệu y tế/báo chí/giáo dục)
+  https://www.24h.com.vn/: mở bình thường (điểm 0, 0 dấu hiệu rõ (), 3 dấu hiệu y tế/báo chí/giáo dục)
+  https://znews.vn/: mở bình thường (điểm 0, 0 dấu hiệu rõ (), 6 dấu hiệu y tế/báo chí/giáo dục)
+  https://www.who.int/health-topics/sexual-health: mở bình thường (điểm 1, 0 dấu hiệu rõ (), 5 dấu hiệu y tế/báo chí/giáo dục)
+  https://medlineplus.gov/sexualhealthissues.html: mở bình thường (điểm 1, 0 dấu hiệu rõ (), 2 dấu hiệu y tế/báo chí/giáo dục)
+  https://www.vinmec.com/vie/: mở bình thường (điểm 0, 0 dấu hiệu rõ (), 6 dấu hiệu y tế/báo chí/giáo dục)
+  https://www.plannedparenthood.org/learn: mở bình thường (điểm 1, 0 dấu hiệu rõ (), 5 dấu hiệu y tế/báo chí/giáo dục)
+[ĐẠT] Trang báo, trang y tế thật: không bị chặn nhầm khi đọc nội dung
+[ĐẠT] Không gửi nội dung trang đi đâu: việc đọc chỉ chạy trong máy
+
+== Nút tải lại xoay khi đang tải
+[ĐẠT] Nút tải lại xoay trong lúc trang đang tải, tải xong thì dừng — lúc tải: True, tải xong: False
+
+== Chặn mã thống kê không làm hỏng nút bấm
+[ĐẠT] Mã thống kê Google bị chặn được thay bằng mã giả
+[ĐẠT] Không chặn công cụ hỏi đồng ý cookie
+[ĐẠT] Nhận ra trang đăng nhập của trang web bất kỳ (không chặn quảng cáo ở đó)
+[ĐẠT] Trang chờ mã thống kê báo xong mới chuyển trang: vẫn chạy khi đang chặn quảng cáo
+
+== Đăng nhập Google, Claude, Facebook, Microsoft, ChatGPT, TikTok, Zalo
+  Chuỗi nhận dạng trình duyệt (không sửa): Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0
+  Client hints brands: Microsoft Edge 158 | Chromium 158 | Not.A/Brand 24 | Microsoft Edge WebView2 158
+[ĐẠT] Google: trang đăng nhập mở được, có ô email — https://accounts.google.com/v3/signin/identifier?continue=https://accounts.google.com/&followup=https://accounts.google.com/&passive=1209600&flowName=GlifWebSignIn&flowEntry=ServiceLogin&dsh=S19552609:1798303022100469: Đang tải Đăng nhập Sử dụng Tài khoản Google của bạn Email hoặc số điện thoại Bạn quên địa chỉ email? Đây không phải máy tính của bạn? Hãy sử dụng cửa sổ duyệt web riêng tư để đăng nhập. Tìm hiểu thêm 
+  Google sau bước nhập email: https://accounts.google.com/v3/signin/identifier?continue=https://accounts.google.com/&followup=https://accounts.google.com/&passive=1209600&flowName=GlifWebSignIn&flowEntry=ServiceLogin&dsh=S19552609:1798303022100469 — Đang tải Đăng nhập Sử dụng Tài khoản Google của bạn Email hoặc số điện thoại Không tìm thấy tài khoản này Bạn quên địa chỉ email? Nếu bạn đã đăng nhập vào sản phẩm của Google như YouTube, hãy thử lại bằng email đó Đây không phải máy tính của bạn? Hãy sử dụng cửa sổ duyệt web riêng tư để đăng nhập. Tìm hiểu thêm về cách sử dụng Chế độ khách Tiếp theo Tạo tài khoản Tiếng Việt Trợ giúp Quyền riêng tư Điều khoản
+[ĐẠT] Google: không chặn Trình duyệt HD ở bước nhập tài khoản — Đang tải Đăng nhập Sử dụng Tài khoản Google của bạn Email hoặc số điện thoại Không tìm thấy tài khoản này Bạn quên địa chỉ email? Nếu bạn đã đăng nhập vào sản p
+  Claude (tab): https://claude.ai/login — tiêu đề "Đăng nhập hoặc tạo tài khoản | Claude.ai" — có ô email: true — Đặt câu hỏi về những điều phía trước Người đồng hành tư duy của bạn cho những hoài bão lớn Tiếp tục với Google Tiếp tục với Apple HOẶC Tiếp tục bằng email Bằng việc tiếp tục, bạn xác nhận đã được thông báo về Chính sách quyền riêng tư của Anthropic và đồng ý thỉnh thoảng nhận email và thông báo quản
+  Claude (tab): bấm "516.984375,326.390625,Tiếp tục với Google" → mở tab mới https://accounts.google.com/v3/signin/identifier?opparams=%253Fgislp%253D1%2526response_mode%253Dform_post%2526enable_granular_consent%253Dtrue%2526gis_params%253DGBMqK0R5cnEwbm15U25HRVRHa1hsRVYvNTVuMGpMWHI3UnJMV0gxaHNtM2ZGazA4AUIKYXV0aDE3MzExMmgB%2526upstream_experiment_id%253D117788636&dsh=S1779046111%3A1798303038054593&access_type=offline&client_id=1062961139910-l2m55cb9h51u5cuc9c56eb3fevouidh9.apps.googleusercontent.com&display=popup&gsiwebsdk=gis_attributes&include_granted_scopes=true&o2v=1&origin=https%3A%2F%2Fclaude.ai&prompt=consent&redirect_uri=gis_transform&response_type=code&scope=openid+profile+email&service=lso&flowName=GeneralOAuthFlow&continue=https%3A%2F%2Faccounts.google.com%2Fsignin%2Foauth%2Fv3%2Fconsent%3Fauthuser%3Dunknown%26part%3DAJi8hANQc4v0K2Gekc-z-zgpN0q1Ae9CgnHjQOr3WZu-c5L1GjjqqFeu7p--QoMdGOaWVNX6YAqKKMj6859OpE2aGdsvYpgeYwL9qXoiK9G5IcMd8WJgJFpAT7dz06gB5b8hx-R0rX9ld6a6szLODSjr9g71YWnXZYuZKx0TwjI7wpCtOPGwzAH52ARvdA22Zmsl0bj4vfnAZdELrnt1I5Gb-U9zlMuUx8PTCNL8pcKU5PrRiipSpxdzvPwIz6B7wx9HIaiSQJgg2dzxjG0ca7KWLWlKZZGwP-6b-tVs7Qd0auZxgs3oL6lzCyD7WSmcPCMhzG0aqgqhVnkp8bEo8cU6W0atEAeciH6zPSxWqDrVovYUQUjupRqncqCF8wHi_3DwtqJm1FU3PcbJxSvjixoJXH7gV3IAg-ALcUesbqkFadavv-nPt9mBPHxLke5CcFLcM6SF_29dOe3fYluXmdNJcRQFuPgrvQ%26flowName%3DGeneralOAuthFlow%26as%3DS1779046111%253A1798303038054593%26client_id%3D1062961139910-l2m55cb9h51u5cuc9c56eb3fevouidh9.apps.googleusercontent.com%26requestPath%3D%252Fsignin%252Foauth%252Fv3%252Fconsent%23&app_domain=https%3A%2F%2Fclaude.ai&rart=ANgoxcc-NQUu5tvLG4dt7Uv6Ef7gZnDJDsShJw9aVHXswt9TEQlMrjRCapaO7-Slg-tFZ9Vf1KRzVCSkhZtDjGxME8cCngYtxgu8acNahP8Ont_PAfHnNzk — Đang tải Đăng nhập bằng Google Đăng nhập Tiếp tục tới Claude Email hoặc số điện thoại Bạn quên địa chỉ email? Trước khi sử dụng Claude, bạn có thể xem Chính sách quyền riêng tư và Điều khoản dịch vụ của ứng dụng này. Tiếp theo Tạo tài khoản Tiếng Việt Trợ giúp Quyền riêng tư Điều khoản
+[ĐẠT] Claude (tab): nút đăng nhập bằng Google mở được trang Google, không bị chặn — bấm "516.984375,326.390625,Tiếp tục với Google" → https://accounts.google.com/v3/signin/identifier?opparams=%253Fgislp%253D1%2526response_mode%253Dform_post%2526enable_granular_consent%253Dtrue%2526gis_params%253DGBMqK0R5cnEwbm15U25HRVRHa1hsRVYvNTVuMGpMWHI3UnJMV0gxaHNtM2ZGazA4AUIKYXV0aDE3MzExMmgB%2526upstream_experiment_id%253D117788636&dsh=S1779046111%3A1798303038054593&access_type=offline&client_id=1062961139910-l2m55cb9h51u5cuc9c56eb3fevouidh9.apps.googleusercontent.com&display=popup&gsiwebsdk=gis_attributes&include_granted_scopes=true&o2v=1&origin=https%3A%2F%2Fclaude.ai&prompt=consent&redirect_uri=gis_transform&response_type=code&scope=openid+profile+email&service=lso&flowName=GeneralOAuthFlow&continue=https%3A%2F%2Faccounts.google.com%2Fsignin%2Foauth%2Fv3%2Fconsent%3Fauthuser%3Dunknown%26part%3DAJi8hANQc4v0K2Gekc-z-zgpN0q1Ae9CgnHjQOr3WZu-c5L1GjjqqFeu7p--QoMdGOaWVNX6YAqKKMj6859OpE2aGdsvYpgeYwL9qXoiK9G5IcMd8WJgJFpAT7dz06gB5b8hx-R0rX9ld6a6szLODSjr9g71YWnXZYuZKx0TwjI7wpCtOPGwzAH52ARvdA22Zmsl0bj4vfnAZdELrnt1I5Gb-U9zlMuUx8PTCNL8pcKU5PrRiipSpxdzvPwIz6B7wx9HIaiSQJgg2dzxjG0ca7KWLWlKZZGwP-6b-tVs7Qd0auZxgs3oL6lzCyD7WSmcPCMhzG0aqgqhVnkp8bEo8cU6W0atEAeciH6zPSxWqDrVovYUQUjupRqncqCF8wHi_3DwtqJm1FU3PcbJxSvjixoJXH7gV3IAg-ALcUesbqkFadavv-nPt9mBPHxLke5CcFLcM6SF_29dOe3fYluXmdNJcRQFuPgrvQ%26flowName%3DGeneralOAuthFlow%26as%3DS1779046111%253A1798303038054593%26client_id%3D1062961139910-l2m55cb9h51u5cuc9c56eb3fevouidh9.apps.googleusercontent.com%26requestPath%3D%252Fsignin%252Foauth%252Fv3%252Fconsent%23&app_domain=https%3A%2F%2Fclaude.ai&rart=ANgoxcc-NQUu5tvLG4dt7Uv6Ef7gZnDJDsShJw9aVHXswt9TEQlMrjRCapaO7-Slg-tFZ9Vf1KRzVCSkhZtDjGxME8cCngYtxgu8acNahP8Ont_PAfHnNzk: Đang tải Đăng nhập bằng Google Đăng nhập Tiếp tục tới Claude Email hoặc số điện thoại Bạn quên địa chỉ email? Trước khi sử dụng Claude, bạ
+  Stack Overflow (Đăng nhập bằng Google, tham khảo): https://stackoverflow.com/users/login — tiêu đề "Log In - Stack Overflow" — có ô email: true — Skip to main content About Products Stack Internal Search supports filters by tag, author, exact phrase, answer count, score, or accepted status. Log in with Google Log in with GitHub Log in with Facebook Email Password Forgot password? Log in Don’t have an account? Sign up By continuing to use this
+  Stack Overflow (Đăng nhập bằng Google, tham khảo): bấm "522,177.125,Log in with Google (bấm lại bằng mã)" → cùng trang https://stackoverflow.com/users/login — Skip to main content About Products Stack Internal Search supports filters by tag, author, exact phrase, answer count, score, or accepted status. Log in with Google Log in with GitHub Log in with Facebook Email Password Forgot password? Log in Don’t have an account? Sign up
+  Stack Overflow: nút Google = "\u003Cbutton class=\"s-block-link\">google-chrome\u003C/button>"
+  Stack Overflow, tắt chặn quảng cáo (chỉ chẩn đoán): https://stackoverflow.com/users/login — tiêu đề "Log In - Stack Overflow" — có ô email: true — Skip to main content About Products Stack Internal Search supports filters by tag, author, exact phrase, answer count, score, or accepted status. Log in with Google Log in with GitHub Log in with Facebook Email Password Forgot password? Log in Don’t have an account? Sign up
+  Stack Overflow, tắt chặn quảng cáo (chỉ chẩn đoán): bấm "522,177.125,Log in with Google" → cùng trang https://accounts.google.com/v3/signin/identifier?opparams=%253F&dsh=S-315382612%3A1798303124941003&client_id=717762328687-iludtf96g1hinl76e4lc1b9a82g457nn.apps.googleusercontent.com&o2v=1&redirect_uri=https%3A%2F%2Fstackauth.com%2Fauth%2Foauth2%2Fgoogle&response_type=code&scope=profile+email&service=lso&state=%7B%22shine%22%3Afalse%2C%22sid%22%3A1%2C%22st%22%3A%2259%3A3%3A1b8%2C16%3Aafadf705d6271874%2C10%3A1798303124%2C16%3A65b3314cf1a7e409%2C2c7333d7f792780a6b15a10e4f395e0ec0101b626d7a3b1f46a0357eea3f1bc5%22%2C%22cid%22%3A%22717762328687-iludtf96g1hinl76e4lc1b9a82g457nn.apps.googleusercontent.com%22%2C%22k%22%3A%22Google%22%2C%22ses%22%3A%22f8ade5a457d4411db84af1bff3d033e9%22%7D&flowName=GeneralOAuthFlow&continue=https%3A%2F%2Faccounts.google.com%2Fsignin%2Foauth%2Fv3%2Fconsent%3Fauthuser%3Dunknown%26part%3DAJi8hAOC6PdnNsWGmj9_I0ops79d5Z24XcfY_317zsIms_PKVeuRcyJAszTjsWZmgcVMhP4WqgjDNP0rYW4R8QacGHWyNXvk6yP9FtXZ-mfAbEUclpzcIss6oz_E9NXlCA0SUlSpI7xwxNERi5gKEr15BQqGJpk7nkPrBlEfbk5NHaYDwVkWmf4XYtgylCbNLmrh4Md2Ajfwgl0yu0jN_lca5yuaEvs7NFfzyFKHfZ8ZCmQIyMoLWKFOk3-Xtt-cn4id9RvByVCva_8zwriXVDrLobizEK0pgRLCnHxPvtrVrN1BCQhJyqNwWP_VsPbWP8TJjJrfNM4JiMCrPI2sK4MjAD7ByQ2tJCzw491NOaE1LkHSjjDb83E6cBpsYYUth9llSlCu3CJPkzTz4vSOT55KFsB4JjMhxEQwp-fQnpaap-ZRZhFjXB5OYUgVeuzt_UnuYXcl_s530ovDmxlGcjUQcv3KuLMYvw%26flowName%3DGeneralOAuthFlow%26as%3DS-315382612%253A1798303124941003%26client_id%3D717762328687-iludtf96g1hinl76e4lc1b9a82g457nn.apps.googleusercontent.com%26requestPath%3D%252Fsignin%252Foauth%252Fv3%252Fconsent%23&app_domain=https%3A%2F%2Fstackauth.com&rart=ANgoxceap6jyppYp92l9PO7YsHaOtj7go0MgjsnLX8BHHUN0fnbeiVjs-2H9oTxAGW_ZlzIfB02AErI1wCVqQ8vsyNbYT8qSpGiVciCudcJ8WxQ6THRODe8 — Đang tải Đăng nhập bằng Google Đăng nhập Tiếp tục tới Stack Exchange Email hoặc số điện thoại Bạn quên địa chỉ email? Trước khi sử dụng Stack Exchange, bạn có thể xem Chính sách quyền riêng tư và Điều khoản dịch vụ của ứng dụng này. Tiếp theo Tạo tài khoản Tiếng Việt Trợ giúp Quyền riêng tư Điều khoản
+  Stack Overflow khi tắt chặn quảng cáo: tới được Google → lỗi do bộ chặn quảng cáo
+  Claude (thanh AI): https://claude.ai/login — tiêu đề "Đăng nhập hoặc tạo tài khoản | Claude.ai" — có ô email: true — Đặt câu hỏi về những điều phía trước Người đồng hành tư duy của bạn cho những hoài bão lớn Tiếp tục với Google Tiếp tục với Apple HOẶC Tiếp tục bằng email Bằng việc tiếp tục, bạn xác nhận đã được thông báo về Chính sách quyền riêng tư của Anthropic và đồng ý thỉnh thoảng nhận email và thông báo quản
+  Claude (thanh AI): bấm "205,378.625,Tiếp tục với Google" → mở tab mới https://accounts.google.com/v3/signin/identifier?opparams=%253Fgislp%253D1%2526response_mode%253Dform_post%2526enable_granular_consent%253Dtrue%2526gis_params%253DGBMqK3I3U2hXL1pIOVJweXhKOWRMb3RzMktsVjdMVFp4Uk1MNjQvem5ieFRBLzA4AUIKYXV0aDkxODUwMmgB%2526upstream_experiment_id%253D117788636&dsh=S-1793006406%3A1798303134922363&access_type=offline&client_id=1062961139910-l2m55cb9h51u5cuc9c56eb3fevouidh9.apps.googleusercontent.com&display=popup&gsiwebsdk=gis_attributes&include_granted_scopes=true&o2v=1&origin=https%3A%2F%2Fclaude.ai&prompt=consent&redirect_uri=gis_transform&response_type=code&scope=openid+profile+email&service=lso&flowName=GeneralOAuthFlow&continue=https%3A%2F%2Faccounts.google.com%2Fsignin%2Foauth%2Fv3%2Fconsent%3Fauthuser%3Dunknown%26part%3DAJi8hAPQgD35gbGHLCG9oA21Ozg6BJ6IWM5sPA7JWPFsqH6F_aUuxZdVOMcmBzi5B8lnhvcoTavNuHb4of-Arxe_nRK38WrrCgjOVKI_YEG12kb-t7I5LNqzDbazh9EjNKYHXtd-NnogbJdOHZtLbqxVckfSDX3g57UrSPIrZ_hKA4qI_A9PQSvBPJfAGweFEfEEI5K6eAyN4A27EqAz6MEgxtO5sTUXTcJ_Lr23-iS23kkK7NYU3LVqEuIaIkmUkqwHHYpPCAe8905MTRFwjJ0dgJsnSdA5C6F35QK20h2cS_mWHUghpIMQ66fa88ACsLstTkmnjDKHDYju_pLTuwZy_lLZn6n6glwSQeKU8gyK1rNRmJFuW3934ZWt__EASWvXcABFGlr-jPxevOf04CkprEArh7O2eJU0Ff0nU6EO4flU_WbxqK76lRH0l2_-nfatfmXrI3rA4QNiYuIHaF7ggsxZRiC9vw%26flowName%3DGeneralOAuthFlow%26as%3DS-1793006406%253A1798303134922363%26client_id%3D1062961139910-l2m55cb9h51u5cuc9c56eb3fevouidh9.apps.googleusercontent.com%26requestPath%3D%252Fsignin%252Foauth%252Fv3%252Fconsent%23&app_domain=https%3A%2F%2Fclaude.ai&rart=ANgoxccr2FUOOPEonzQEBsA0qbuQCIeF_zqXUxPvCdNmMnooAcVEZha3sask4m6HXZ1jePjTuti5l0gXYInCqPOXPOPN4FhO6L-BnH3gQICX5xix-k4vWGk — Đang tải Đăng nhập bằng Google Đăng nhập Tiếp tục tới Claude Email hoặc số điện thoại Bạn quên địa chỉ email? Trước khi sử dụng Claude, bạn có thể xem Chính sách quyền riêng tư và Điều khoản dịch vụ của ứng dụng này. Tiếp theo Tạo tài khoản Tiếng Việt Trợ giúp Quyền riêng tư Điều khoản
+[ĐẠT] Claude (thanh AI): nút đăng nhập bằng Google mở được trang Google, không bị chặn — bấm "205,378.625,Tiếp tục với Google" → https://accounts.google.com/v3/signin/identifier?opparams=%253Fgislp%253D1%2526response_mode%253Dform_post%2526enable_granular_consent%253Dtrue%2526gis_params%253DGBMqK3I3U2hXL1pIOVJweXhKOWRMb3RzMktsVjdMVFp4Uk1MNjQvem5ieFRBLzA4AUIKYXV0aDkxODUwMmgB%2526upstream_experiment_id%253D117788636&dsh=S-1793006406%3A1798303134922363&access_type=offline&client_id=1062961139910-l2m55cb9h51u5cuc9c56eb3fevouidh9.apps.googleusercontent.com&display=popup&gsiwebsdk=gis_attributes&include_granted_scopes=true&o2v=1&origin=https%3A%2F%2Fclaude.ai&prompt=consent&redirect_uri=gis_transform&response_type=code&scope=openid+profile+email&service=lso&flowName=GeneralOAuthFlow&continue=https%3A%2F%2Faccounts.google.com%2Fsignin%2Foauth%2Fv3%2Fconsent%3Fauthuser%3Dunknown%26part%3DAJi8hAPQgD35gbGHLCG9oA21Ozg6BJ6IWM5sPA7JWPFsqH6F_aUuxZdVOMcmBzi5B8lnhvcoTavNuHb4of-Arxe_nRK38WrrCgjOVKI_YEG12kb-t7I5LNqzDbazh9EjNKYHXtd-NnogbJdOHZtLbqxVckfSDX3g57UrSPIrZ_hKA4qI_A9PQSvBPJfAGweFEfEEI5K6eAyN4A27EqAz6MEgxtO5sTUXTcJ_Lr23-iS23kkK7NYU3LVqEuIaIkmUkqwHHYpPCAe8905MTRFwjJ0dgJsnSdA5C6F35QK20h2cS_mWHUghpIMQ66fa88ACsLstTkmnjDKHDYju_pLTuwZy_lLZn6n6glwSQeKU8gyK1rNRmJFuW3934ZWt__EASWvXcABFGlr-jPxevOf04CkprEArh7O2eJU0Ff0nU6EO4flU_WbxqK76lRH0l2_-nfatfmXrI3rA4QNiYuIHaF7ggsxZRiC9vw%26flowName%3DGeneralOAuthFlow%26as%3DS-1793006406%253A1798303134922363%26client_id%3D1062961139910-l2m55cb9h51u5cuc9c56eb3fevouidh9.apps.googleusercontent.com%26requestPath%3D%252Fsignin%252Foauth%252Fv3%252Fconsent%23&app_domain=https%3A%2F%2Fclaude.ai&rart=ANgoxccr2FUOOPEonzQEBsA0qbuQCIeF_zqXUxPvCdNmMnooAcVEZha3sask4m6HXZ1jePjTuti5l0gXYInCqPOXPOPN4FhO6L-BnH3gQICX5xix-k4vWGk: Đang tải Đăng nhập bằng Google Đăng nhập Tiếp tục tới Claude Email hoặc số điện thoại Bạn quên địa chỉ email? Trước khi sử dụng Claude, bạ
+  Facebook: https://www.facebook.com/login — tiêu đề "Đăng nhập vào Facebook" — Bạn đã đăng nhập trên điện thoại? Quét mã QR bằng camera trên điện thoại rồi nhập mã này để đăng nhập. ZQD-OPP-LQRF Đăng nhập vào Facebook Email hoặc số di động Mật khẩu Đăng nhập Quên mật khẩu? Tạo tài khoản mới Tiếng Việt English (US) Español Français (France) 中文(简体) العربية Português (Brasil) Ngô
+[ĐẠT] Facebook: trang đăng nhập mở được, không báo trình duyệt không hỗ trợ — https://www.facebook.com/login: Bạn đã đăng nhập trên điện thoại? Quét mã QR bằng camera trên điện thoại rồi nhập mã này để đăng nhập. ZQD-OPP-LQRF Đăng nhập vào Facebook E
+  Microsoft: https://login.live.com/ — tiêu đề "Đăng nhập" — Đăng nhập Sử dụng tài khoản Microsoft của bạn. Email hoặc số điện thoại Bạn quên tên người dùng? Tiếp theo Bạn mới sử dụng Microsoft? tạo tài khoản Trợ giúp và phản hồi Điều khoản sử dụng Quyền riêng tư và cookie Sử dụng tính năng duyệt riêng tư nếu đây không phải là thiết bị của bạn. 
+[ĐẠT] Microsoft: trang đăng nhập mở được, không báo trình duyệt không hỗ trợ — https://login.live.com/: Đăng nhập Sử dụng tài khoản Microsoft của bạn. Email hoặc số điện thoại Bạn quên tên người dùng? Tiếp theo Bạn mới sử dụng Microsoft? t
+  ChatGPT: https://chatgpt.com/auth/login — tiêu đề "ChatGPT" — ChatGPT Đăng nhập hoặc đăng ký Tiếp tục với Google Tiếp tục với Apple Tiếp tục bằng số điện thoại HOẶC Địa chỉ email Tiếp tục Điều khoản sử dụng Chính sách quyền riêng tư Tùy chọn cookie
+[ĐẠT] ChatGPT: trang đăng nhập mở được, không báo trình duyệt không hỗ trợ — https://chatgpt.com/auth/login: ChatGPT Đăng nhập hoặc đăng ký Tiếp tục với Google Tiếp tục với Apple Tiếp tục bằng số điện thoại HOẶC Địa chỉ email Tiếp tục Điều khoản sử 
+  TikTok: https://www.tiktok.com/login — tiêu đề "Đăng nhập | TikTok" — TikTok Phản hồi và trợ giúp Đăng nhập vào TikTok Quản lý tài khoản, kiểm tra thông báo, bình luận trên các video, v.v. Sử dụng mã QR Sử dụng số điện thoại/email/tên người dùng Tiếp tục với Facebook Tiếp tục với Google Tiếp tục với Apple Bằng cách tiếp tục, bạn đồng ý với Điều khoản dịch vụ của TikTo
+[ĐẠT] TikTok: trang đăng nhập mở được, không báo trình duyệt không hỗ trợ — https://www.tiktok.com/login: TikTok Phản hồi và trợ giúp Đăng nhập vào TikTok Quản lý tài khoản, kiểm tra thông báo, bình luận trên các video, v.v. Sử dụng mã QR Sử dụng
+  Zalo: https://id.zalo.me/account?continue=https%3A%2F%2Fchat.zalo.me%2F — tiêu đề "Đăng nhập tài khoản Zalo" — Đăng nhập tài khoản Zalo để kết nối với ứng dụng Zalo Web Đăng nhập qua mã QR Chỉ dùng để đăng nhập Zalo trên máy tính Nâng cao hiệu quả công việc với Zalo PC Gửi file lớn lên đến 1 GB, chụp màn hình, gọi video và nhiều tiện ích hơn nữa Tải ngay Tiếng ViệtEnglish
+[ĐẠT] Zalo: trang đăng nhập mở được, không báo trình duyệt không hỗ trợ — https://id.zalo.me/account?continue=https%3A%2F%2Fchat.zalo.me%2F: Đăng nhập tài khoản Zalo để kết nối với ứng dụng Zalo Web Đăng nhập qua mã QR Chỉ dùng để đăng nhập Zalo trên máy tính Nâng cao hiệu quả côn
+
+== Tắt app rồi mở lại: còn đăng nhập, không mở lại tab
+  lần 1: trang chạy True, tắt bằng nút X xong sau 0.3 giây; lần 2: "Cookie: hd_login=svb; hd_js=jsb", dữ liệu trang "okb"
+  máy chủ nhận: 5.0s /dat-dang-nhap | 5.0s /da-chay-js | 5.0s /anh-js | 5.1s /favicon.ico | 7.9s /xem-dang-nhap | 8.0s /bao-ls | 8.0s /favicon.ico
+  trace-1.txt: 139 ms  App() – .NET đã chạy | 191 ms  OnStartup | 193 ms  đọc cài đặt xong | 244 ms  bắt đầu dựng cửa sổ | 424 ms  InitializeComponent xong | 425 ms  đặt vị trí cửa sổ xong | 428 ms  nút AI xong | 429 ms  tạo cửa sổ xong | 552 ms  OnLoaded | 552 ms  tạo môi trường WebView2 xong | 584 ms  tạo WebView2 cho tab | 688 ms  hiện cửa sổ xong | 1130 ms  WebView2 sẵn sàng | 1150 ms  cấu hình tab xong | 1169 ms  gắn mã trang xong | 1205 ms  bắt đầu mở http://127.0.0.1:49824/dat-dang-nhap (danh sách chặn sẵn sàng: False) | 4987 ms  dựng xong trang http://127.0.0.1:49824/dat-dang-nhap | 5063 ms  tải xong http://127.0.0.1:49824/dat-dang-nhap
+  trace-2.txt: 139 ms  App() – .NET đã chạy | 177 ms  OnStartup | 219 ms  đọc cài đặt xong | 251 ms  bắt đầu dựng cửa sổ | 400 ms  InitializeComponent xong | 401 ms  đặt vị trí cửa sổ xong | 402 ms  nút AI xong | 403 ms  tạo cửa sổ xong | 492 ms  OnLoaded | 492 ms  tạo môi trường WebView2 xong | 500 ms  tạo WebView2 cho tab | 560 ms  hiện cửa sổ xong | 886 ms  WebView2 sẵn sàng | 905 ms  cấu hình tab xong | 985 ms  gắn mã trang xong | 1008 ms  bắt đầu mở http://127.0.0.1:49824/xem-dang-nhap (danh sách chặn sẵn sàng: True) | 1049 ms  dựng xong trang http://127.0.0.1:49824/xem-dang-nhap | 1086 ms  tải xong http://127.0.0.1:49824/xem-dang-nhap
+[ĐẠT] Đăng nhập xong tắt app ngay rồi mở lại: vẫn còn đăng nhập (cookie, dữ liệu trang) — trang chạy True, cookie máy chủ True, cookie do trang ghi True, dữ liệu trang True
+[ĐẠT] Lần đầu mở app sau khi cài: trang mở ngay lập tức vẫn tải được (không trắng trang)
+[ĐẠT] Mở lại app không mở lại tab cũ — trang cũ mở lại 0 lần
+[ĐẠT] Tắt app bằng nút X: thoát gọn — 0.3 giây
+
+== RAM
+  4 tab đang mở: WebView2 1288 MB, tiến trình chính 219 MB riêng / 153 MB làm việc, bộ nhớ .NET 27 MB
+  danh sách chặn quảng cáo 190,691 tên miền (~1.5 MB), danh sách chặn web 1,317,336 tên miền (~10.1 MB)
+  sau khi tab nền ngủ (3/3 tab): WebView2 1350 MB (trang đang chạy như YouTube vẫn có thể tăng giảm, nên số này chỉ để tham khảo)
+[ĐẠT] Tab nền ngủ (dừng chạy mã trang) — 3/3
+  sau khi tab nền ngủ sâu: WebView2 985 MB
+[ĐẠT] Đo RAM (4 tab) và tab nền ngủ sâu trả lại RAM — 1288 MB → 985 MB
+[ĐẠT] Ẩn thanh AI: khung AI ngủ để trả RAM — 3/3 khung ngủ
+
+== RAM do mã chèn vào trang
+  http://127.0.0.1:49824/page.html?ram: trang trần 3.9 MB, trong Trình duyệt HD 0.7 MB (chênh -3.2 MB; mã đang chạy: âm lượng, cử chỉ chuột, mật khẩu, ẩn quảng cáo (CSS))
+  https://vnexpress.net/: trang trần 34.0 MB, trong Trình duyệt HD 6.2 MB (chênh -27.8 MB; mã đang chạy: âm lượng, cử chỉ chuột, mật khẩu, ẩn quảng cáo (CSS))
+  https://kenh14.vn/: trang trần 18.9 MB, trong Trình duyệt HD 7.6 MB (chênh -11.3 MB; mã đang chạy: âm lượng, cử chỉ chuột, mật khẩu, ẩn quảng cáo (CSS))
+[ĐẠT] Đo bộ nhớ trang do mã chèn của Trình duyệt HD
+
+Kết quả: 199 đạt, 1 lỗi.
+XONG
+  (cửa sổ chính đang đóng)
+   at System.Environment.get_StackTrace()
+   at HDBrowser.SelfTest.<RunAsync>b__23_4(Object _, CancelEventArgs _)
+   at System.Windows.Window.WmClose()
+   at System.Windows.Window.WindowFilterMessage(IntPtr hwnd, Int32 msg, IntPtr wParam, IntPtr lParam, Boolean& handled)
+   at System.Windows.Interop.HwndSource.PublicHooksFilterMessage(IntPtr hwnd, Int32 msg, IntPtr wParam, IntPtr lParam, Boolean& handled)
+   at MS.Win32.HwndSubclass.DispatcherCallbackOperation(Object o)
+   at System.Windows.Threading.ExceptionWrapper.InternalRealCall(Delegate callback, Object args, Int32 numArgs)
+   at System.Windows.Threading.ExceptionWrapper.TryCatchWhen(Object source, Delegate callback, Object args, Int32 numArgs, Delegate catchHandler)
+   at System.Windows.Threading.Dispatcher.LegacyInvokeImpl(DispatcherPriority priority, TimeSpan timeout, Delegate method, Object args, Int32 numArgs)
+   at MS.Win32.HwndSubclass.SubclassWndProc(IntPtr hwnd, Int32 msg, IntPtr wParam, IntPtr lParam)
+   at MS.Win32.UnsafeNativeMethods.UnsafeSendMessage(IntPtr hWnd, WindowMessage msg, IntPtr wParam, IntPtr lParam)
+   at System.Windows.Window.InternalClose(Boolean shutdown, Boolean ignoreCancel)
+   at System.Windows.Application.DoShutdown()
+   at System.Windows.Application.ShutdownImpl()
+   at System.Windows.Application.ShutdownCallback(Object arg)
+   at System.Windows.Threading.ExceptionWrapper.InternalRealCall(Delegate callback, Object args, Int32 numArgs)
+   at System.Windows.Threading.ExceptionWrapper.TryCatchWhen(Object source, Delegate callback, Object args, Int32 numArgs, Delegate catchHandler)
+   at System.Windows.Threading.DispatcherOperation.InvokeImpl()
+   at MS.Internal.CulturePreservingExecutionContext.CallbackWrapper(Object obj)
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at MS.Internal.CulturePreservingExecutionContext.Run(CulturePreservingExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Windows.Threading.DispatcherOperation.Invoke()
+   at System.Windows.Threading.Dispatcher.ProcessQueue()
+   at System.Windows.Threading.Dispatcher.WndProcHook(IntPtr hwnd, Int32 msg, IntPtr wParam, IntPtr lParam, Boolean& handled)
+   at MS.Win32.HwndSubclass.DispatcherCallbackOperation(Object o)
+   at System.Windows.Threading.ExceptionWrapper.InternalRealCall(Delegate callback, Object args, Int32 numArgs)
+   at System.Windows.Threading.ExceptionWrapper.TryCatchWhen(Object source, Delegate callback, Object args, Int32 numArgs, Delegate catchHandler)
+   at System.Windows.Threading.Dispatcher.LegacyInvokeImpl(DispatcherPriority priority, TimeSpan timeout, Delegate method, Object args, Int32 numArgs)
+   at MS.Win32.HwndSubclass.SubclassWndProc(IntPtr hwnd, Int32 msg, IntPtr wParam, IntPtr lParam)
+   at MS.Win32.UnsafeNativeMethods.DispatchMessage(MSG& msg)
+   at MS.Win32.UnsafeNativeMethods.DispatchMessage(MSG& msg)
+   at System.Windows.Threading.Dispatcher.PushFrameImpl(DispatcherFrame frame)
+   at System.Windows.Application.RunDispatcher(Object ignore)
+   at System.Windows.Application.RunInternal(Window window)
+   at HDBrowser.App.Main()
+  (app thoát, mã 1)

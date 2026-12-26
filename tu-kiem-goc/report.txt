@@ -1,0 +1,339 @@
+﻿Tự kiểm tra Trình duyệt HD 1.0.19 — 26/12/2026 16:29:02
+WebView2 runtime: 158.0.4370.61
+Máy chủ thử: http://127.0.0.1:50025/
+
+== Mở web
+[ĐẠT] Trang tab mới mở — https://hd.example/newtab.html?theme=dark
+[ĐẠT] Tab mới có ô tìm kiếm và lối tắt — số ô: 9
+[ĐẠT] Mở google.com từ thanh địa chỉ — HTTP 200, tiêu đề "Google", địa chỉ https://www.google.com/
+[ĐẠT] Gõ chữ thường thì tìm trên Google — https://www.google.com/search?q=h%E1%BB%8Dc%20l%E1%BA%ADp%20tr%C3%ACnh%20C%23&sei=WOsva5TKAsXk5NoPhe6TmAk
+[ĐẠT] Nút Lùi bật sau khi chuyển trang
+[ĐẠT] Lùi về trang trước — https://www.google.com/?zx=1798302552075
+[ĐẠT] Mở trang tiếng Việt (vnexpress.net) — tiêu đề "Báo VnExpress - Báo tiếng Việt nhiều người xem nhất"
+[ĐẠT] Tiêu đề tiếng Việt có dấu hiển thị đúng — Báo VnExpress - Báo tiếng Việt nhiều người xem nhất
+[ĐẠT] Có ít nhất 2 tab — 2 tab
+
+== Chặn quảng cáo
+[ĐẠT] Chặn quảng cáo trên vnexpress.net — 29 yêu cầu bị chặn
+[ĐẠT] Danh sách chặn có dữ liệu — 190,691 tên miền
+[ĐẠT] Trang thử: script quảng cáo bị chặn — 6 yêu cầu bị chặn, script quảng cáo chạy được: "[]"
+[ĐẠT] Trang thử vẫn hiển thị (không chặn nhầm) — "Trang thử HD"
+[ĐẠT] Tắt chặn quảng cáo thì không chặn — 0 bị chặn
+
+== Quảng cáo YouTube
+  video thử: dQw4w9WgXcQ, kJQP7kiw5Fk, h2i_B2SEYvQ, orEVZ_l4FlM, e_oqCqlfJvM
+  [tắt chặn] dQw4w9WgXcQ: quảng cáo khai báo=[giữa@-0s] lọc=0 lượt hiện QC=1 bỏ qua=0 đang QC=True t=11.840089/30.061 dừng=False lỗi=False QC ô=1/1
+  [tắt chặn] kJQP7kiw5Fk: quảng cáo khai báo=[] lọc=0 lượt hiện QC=0 bỏ qua=0 đang QC=False t=0/ dừng=False lỗi=False QC ô=2/3
+  [tắt chặn] h2i_B2SEYvQ: quảng cáo khai báo=[] lọc=0 lượt hiện QC=0 bỏ qua=0 đang QC=False t=0/ dừng=False lỗi=False QC ô=2/3
+  [tắt chặn] orEVZ_l4FlM: quảng cáo khai báo=[] lọc=0 lượt hiện QC=0 bỏ qua=0 đang QC=False t=0/ dừng=False lỗi=False QC ô=2/3
+  [tắt chặn] e_oqCqlfJvM: quảng cáo khai báo=[] lọc=0 lượt hiện QC=0 bỏ qua=0 đang QC=False t=0/ dừng=False lỗi=False QC ô=2/3
+[ĐẠT] Tìm được video YouTube có quảng cáo để thử — 1/5 video có quảng cáo; có quảng cáo giữa video: 0
+  [bật chặn] dQw4w9WgXcQ: quảng cáo khai báo=[trước giữa@-0s] lọc=27 lượt hiện QC=0 bỏ qua=0 đang QC=False t=12.687201/213.061 dừng=False lỗi=False QC ô=0/3
+[ĐẠT] YouTube dQw4w9WgXcQ: không có quảng cáo trước video — lượt QC hiện 0, tự bỏ qua 0
+[ĐẠT] YouTube dQw4w9WgXcQ: video vẫn phát bình thường — thời gian 12.7s → 17.4s
+[ĐẠT] YouTube dQw4w9WgXcQ: không có quảng cáo giữa video (mốc 107s) — quảng cáo khai báo=[trước giữa@-0s] lọc=39 lượt hiện QC=0 bỏ qua=0 đang QC=False t=113.448309/213.061 dừng=False lỗi=False QC ô=0/3
+  yêu cầu bị chặn trên trang: 6
+[ĐẠT] Trang chủ YouTube: khung quảng cáo bị ẩn — 9 khung QC trong trang, đang hiện 0
+
+== Chặn cửa sổ quảng cáo bật lên
+[ĐẠT] Popunder: bấm link thật → chỉ mở link thật, không mở quảng cáo — tab mới 1 [http://127.0.0.1:50025/target.html?real], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:50025/pop.html?mode=popunder, đã chặn 1
+[ĐẠT] Popunder: bấm vào nền trang → không mở quảng cáo — tab mới 0 [], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:50025/pop.html?mode=popunder, đã chặn 2
+[ĐẠT] Script tạo link ẩn rồi tự bấm → chặn — tab mới 0 [], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:50025/pop.html?mode=synthetic, đã chặn 3
+[ĐẠT] Lớp phủ trong suốt bắt cú bấm → chặn; bấm lại link vẫn mở — tab mới 1 [http://127.0.0.1:50025/target.html?real], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:50025/pop.html?mode=overlay, đã chặn 4
+[ĐẠT] Mượn window.open từ iframe ẩn để né chặn → vẫn chặn — tab mới 0 [], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:50025/pop.html?mode=iframe, đã chặn 5
+[ĐẠT] Tự bật cửa sổ không do người dùng bấm → chặn — tab mới 0 [], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:50025/pop.html?mode=timer, đã chặn 6
+[ĐẠT] Tự chuyển hướng sang tên miền quảng cáo → chặn — tab mới 0 [], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:50025/pop.html?mode=redirect, đã chặn 7
+[ĐẠT] Tab-under (mở tab mới rồi đẩy trang cũ sang quảng cáo) → chặn — tab mới 1 [http://127.0.0.1:50025/target.html?tu], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:50025/pop.html?mode=tabunder, đã chặn 8
+[ĐẠT] Nút mở cửa sổ thật (chia sẻ) vẫn mở — tab mới 1 [http://127.0.0.1:50025/target.html?share], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:50025/pop.html?mode=, đã chặn 8
+[ĐẠT] Bấm link thường (cùng tab) vẫn chuyển trang — tab mới 0 [], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:50025/target.html?same, đã chặn 8
+[ĐẠT] Bấm chuột giữa vào link → mở tab mới — tab mới 1 [http://127.0.0.1:50025/target.html?real], trang QC được mở 0 lần, tab hiện tại: http://127.0.0.1:50025/pop.html?mode=, đã chặn 8
+  nhật ký chặn: cửa sổ quảng cáo: http://localhost:50025/ad.html?x=1&popunder | cửa sổ quảng cáo: http://localhost:50025/ad.html?x=1&popunder | cửa sổ quảng cáo: http://localhost:50025/ad.html?x=1&synthetic | cửa sổ quảng cáo: http://localhost:50025/ad.html?x=1&overlay | cửa sổ quảng cáo: http://localhost:50025/ad.html?x=1&iframe | cửa sổ quảng cáo: http://localhost:50025/ad.html?x=1&timer | chuyển hướng: https://ad.doubleclick.net/ddm/clk/hdtest | chuyển hướng: http://localhost:50025/ad.html?x=1&tabunder
+  điểm bấm trên vnexpress.net: "true \u003Ca href=\"https://vnexpress.net/bang-phu-kin-dinh-fansipan-5160551.html\" title=\"Băng phủ kín đỉnh Fansipan\" data-medium=\""
+[ĐẠT] Bấm chỗ trống trên vnexpress.net: không bật tab quảng cáo — tab mở thêm 0 [], đã chặn thêm 0
+[ĐẠT] Bấm link bài viết thật trên vnexpress.net vẫn mở đúng bài — link https://vnexpress.net/bang-phu-kin-dinh-fansipan-5160551.html → tab đang ở https://vnexpress.net/bang-phu-kin-dinh-fansipan-5160551.html; tab khác mở thêm: 0 []; đã chặn 8
+  điểm bấm trên dantri.com.vn: "true \u003Ca data-prop=\"title\" href=\"https://dantri.com.vn/the-gioi/nga-chot-thoi-diem-se-phu-song-toan-cau-mang-luoi-doi-thu-cua-"
+[ĐẠT] Bấm chỗ trống trên dantri.com.vn: không bật tab quảng cáo — tab mở thêm 0 [], đã chặn thêm 0
+[ĐẠT] Bấm link bài viết thật trên dantri.com.vn vẫn mở đúng bài — link https://dantri.com.vn/the-gioi/nga-chot-thoi-diem-se-phu-song-toan-cau-mang-luoi-doi-thu-cua-starlink-20261226193146929.htm → tab đang ở https://dantri.com.vn/the-gioi/nga-chot-thoi-diem-se-phu-song-toan-cau-mang-luoi-doi-thu-cua-starlink-20261226193146929.htm; tab khác mở thêm: 0 []; đã chặn 8
+
+== Âm lượng / tắt tiếng từng tab
+[ĐẠT] Đặt âm lượng tab 30% — volume của thẻ audio = 0.3
+[ĐẠT] Thẻ audio tạo sau cũng theo âm lượng tab — 0.3
+[ĐẠT] Tắt tiếng tab
+[ĐẠT] Bật tiếng lại
+
+== Tab ngủ
+[ĐẠT] Tab cũ thành tab nền
+[ĐẠT] Tab nền tự ngủ sau thời gian chờ — IsSuspended=True
+  sau 3s: bg ngủ=True bg active=False số tab=2 tab ngủ=1 bg còn trong danh sách=True
+  RAM trước: 995 MB, sau: 812 MB, tab tính tiết kiệm ~42 MB
+[ĐẠT] Hiện RAM đang tiết kiệm trên thanh trạng thái — RAM 812 MB · 1 tab đang ngủ · tiết kiệm ~42 MB
+[ĐẠT] Bấm vào tab ngủ thì thức dậy
+[ĐẠT] Trang vẫn còn nguyên sau khi thức — "Việt Nam – Wikipedia tiếng Việt"
+[ĐẠT] Vượt giới hạn RAM: tab nền ngủ trước
+[ĐẠT] Vượt giới hạn RAM: tab nền ngủ sâu — https://www.google.com/
+[ĐẠT] Tab ngủ sâu mở lại đúng trang — https://www.google.com/
+
+== Tải file (WebView2 + Defender)
+[ĐẠT] Tải file bằng WebView2 vào thư mục Tải xuống — C:\Users\runneradmin\Downloads\HD-thu-tai.bin
+[ĐẠT] Quét bằng Windows Defender: an toàn — Xong · Defender: an toàn
+[ĐẠT] File tải về đủ dung lượng — 307200 byte
+[ĐẠT] File .exe/.bat/.js/.msi phải xác nhận mới mở
+  t=0s trạng thái=InProgress lý do=None byte=68/68 path=C:\Users\runneradmin\Downloads\HD-thu-eicar.com status=Đang tải… files=[HD-thu-eicar.com] dialog=False
+  t=1s trạng thái=InProgress lý do=None byte=68/68 path=C:\Users\runneradmin\Downloads\HD-thu-eicar.com status=Đang tải… files=[HD-thu-eicar.com] dialog=False
+  t=2s trạng thái=InProgress lý do=None byte=68/68 path=C:\Users\runneradmin\Downloads\HD-thu-eicar.com status=Đang tải… files=[HD-thu-eicar.com] dialog=False
+  (tải) đứng ở 68/68; file mới trong C:\Users\runneradmin\Downloads: HD-thu-eicar.com (68 B, Archive)
+  (thông báo) Windows Defender phát hiện virus trong "HD-thu-eicar.com". File đã bị chặn và xoá.
+  t=3s trạng thái=Interrupted lý do=UserCanceled byte=0/68 path=C:\Users\runneradmin\Downloads\HD-thu-eicar.com status=Có virus – Windows Defender đã chặn và xoá file files=[] dialog=False
+[ĐẠT] File có virus (EICAR) bị báo và xoá — Có virus – Windows Defender đã chặn và xoá file
+[ĐẠT] Hỏi trước khi tải file .exe; bấm Không thì không tải — đã hỏi 1 lần, file còn lại: 0
+[ĐẠT] Không hỏi khi tải file thường (.pdf, .zip, .mp3)
+  (tải) đứng ở 307200/307200; file mới trong C:\Users\runneradmin\Downloads: HD-thu-chuong-trinh.exe (307200 B, Archive)
+[ĐẠT] File .exe không rõ nguồn: báo cho người dùng, không tự mở — Trình duyệt cảnh báo file này có thể nguy hiểm – chọn Giữ hoặc Xoá trong bảng tải xuống
+[ĐẠT] Bấm Có thì vẫn tải file .exe (đã hỏi trước) — Trình duyệt cảnh báo file này có thể nguy hiểm – chọn Giữ hoặc Xoá trong bảng tải xuống
+  bảng tải xuống của WebView2 đang mở: True
+
+== Tải file qua AB Download Manager
+[LỖI] AB Download Manager có trên máy — không tìm thấy
+
+== Tải video: máy chưa có công cụ
+  công cụ sẵn có trên máy này: yt-dlp=(không) ffmpeg=(không) deno=(không)
+[ĐẠT] Máy trống: nhận ra thiếu đủ 3 công cụ — yt-dlp, ffmpeg, deno
+[ĐẠT] Đọc mã kiểm tra: đúng dòng của đúng file
+[ĐẠT] Bấm Để sau thì không tải gì
+[ĐẠT] Mất mạng: báo rõ bằng tiếng Việt, không treo — Chưa cài được công cụ tải video. Không tải được công cụ vì mất mạng hoặc mạng đang chặn github.com. Kiểm tra mạng rồi bấm Tải video lại.
+[ĐẠT] GitHub báo lỗi 503: nói đúng lý do — Chưa cài được công cụ tải video. Trang phát hành công cụ (github.com) đang báo lỗi 503. Chờ ít phút rồi bấm Tải video lại.
+[ĐẠT] File sai mã kiểm tra: bỏ, không cài — Chưa cài được công cụ tải video. yt-dlp tải về không khớp mã kiểm tra của nhà phát hành nên đã bỏ, không cài. Thử lại sau ít phút.
+[ĐẠT] Mạng đứt giữa chừng: tải nối tiếp rồi cài được — nối tiếp 1 lần, 3 lần gọi
+[ĐẠT] yt-dlp tự cài: quá hạn thì tự lên bản mới, chưa tới hạn thì không hỏi mạng
+[ĐẠT] Hỏi bản mới mà mất mạng: vẫn giữ bản đang có
+[ĐẠT] Bấm Huỷ khi đang cài: dừng và dọn sạch — Đã huỷ tải video
+  cài xong sau 3 giây
+[ĐẠT] Tự cài đủ yt-dlp, ffmpeg, deno từ trang phát hành thật — yt-dlp: C:\Users\runneradmin\AppData\Local\Temp\hd công cụ Đặng 9762d092\yt-dlp\yt-dlp.exe; ffmpeg: C:\Users\runneradmin\AppData\Local\Temp\hd công cụ Đặng 9762d092\ffmpeg\ffmpeg.exe; deno: C:\Users\runneradmin\AppData\Local\Temp\hd công cụ Đặng 9762d092\deno\deno.exe | Đang cài công cụ tải video (deno): 163/163 MB…
+[ĐẠT] Cài xong tự tải tiếp video đang chọn, không phải bấm lại — Tải thành công · thu [thu].mp4 (không quét virus) · C:\Users\runneradmin\Downloads\thu [thu].mp4
+[ĐẠT] Lượt tải thứ hai bấm lúc đang cài: chờ chung, ra MP3 — Tải thành công · thu [thu].mp3 (không quét virus) · C:\Users\runneradmin\Downloads\thu [thu].mp3
+[ĐẠT] Chỉ hỏi người dùng một lần — 1 lần
+[ĐẠT] Ba công cụ vừa cài chạy được — yt-dlp 2026.12.12 · ffmpeg version N-130785-g19653953bc-20261225 Copyright (c) 2000-2026 the FFmpeg developers · deno 2.9.10 (stable, release, x86_64-pc-windows-msvc)
+[ĐẠT] yt-dlp nhận ra deno vừa cài (để đọc YouTube) — [debug] JS runtimes: deno-2.9.10
+[ĐẠT] Video HD tải về có cả hình lẫn tiếng (đã ghép) — video,1080 audio 
+[ĐẠT] Không để lại file tạm
+[ĐẠT] Bấm tải lần sau: chạy ngay, không hỏi lại — Tải thành công · thu [thu].mp4 (không quét virus)
+[ĐẠT] Hỏi bản mới thật trên GitHub: đang mới nhất thì không tải lại — Đang kiểm tra bản mới của yt-dlp…
+  (YouTube thật, chỉ ghi lại) Lỗi: Video yêu cầu đăng nhập để tải.
+    [2026-12-26 16:33:49.258] ERR: WARNING: [generic] Falling back on generic information extractor
+    [2026-12-26 16:33:49.258] OUT: [generic] thu: Downloading webpage
+    [2026-12-26 16:33:49.259] OUT: [generic] thu: Extracting information
+    [2026-12-26 16:33:49.265] OUT: [info] thu: Downloading 1 format(s): 0+1
+    [2026-12-26 16:33:49.297] OUT: [dashsegments] Total fragments: 3
+    [2026-12-26 16:33:49.297] OUT: [download] Destination: C:\Users\runneradmin\Downloads\thu [thu].f0.mp4
+    [2026-12-26 16:33:49.330] OUT: [dashsegments] Total fragments: 3
+    [2026-12-26 16:33:49.330] OUT: [download] Destination: C:\Users\runneradmin\Downloads\thu [thu].f1.m4a
+    [2026-12-26 16:33:49.356] OUT: [Merger] Merging formats into "C:\Users\runneradmin\Downloads\thu [thu].mp4"
+    [2026-12-26 16:33:49.418] OUT: Deleting original file C:\Users\runneradmin\Downloads\thu [thu].f1.m4a (pass -k to keep)
+    [2026-12-26 16:33:49.418] OUT: Deleting original file C:\Users\runneradmin\Downloads\thu [thu].f0.mp4 (pass -k to keep)
+    [2026-12-26 16:33:49.420] OUT: HDFILE:C:\Users\runneradmin\Downloads\thu [thu].mp4
+    [2026-12-26 16:33:49.420] OUT: [info] Writing '%(filepath)s' to: C:\Users\runneradmin\AppData\Local\Temp\hd-yt-result-1711cabc680c4e8189d763fea50ca2c2.txt
+    [2026-12-26 16:33:49.868] === EXIT code=0 resultFile=C:\Users\runneradmin\Downloads\thu [thu].mp4 finalFile=C:\Users\runneradmin\Downloads\thu [thu].mp4 existingFile=(none)
+    [2026-12-26 16:33:50.096] === QUEUE https://www.youtube.com/watch?v=aqz-KE-bpKQ mode=Audio_Mp3 install=False missing=
+    [2026-12-26 16:33:50.097] === START https://www.youtube.com/watch?v=aqz-KE-bpKQ mode=Audio_Mp3 yt=C:\Users\runneradmin\AppData\Local\Temp\hd công cụ Đặng 9762d092\yt-dlp\yt-dlp.exe ff=C:\Users\runneradmin\AppData\Local\Temp\hd công cụ Đặng 9762d092\ffmpeg\ffmp…
+    [2026-12-26 16:33:51.840] OUT: [youtube] Extracting URL: https://www.youtube.com/watch?v=aqz-KE-bpKQ
+    [2026-12-26 16:33:51.853] OUT: [youtube] aqz-KE-bpKQ: Downloading webpage
+    [2026-12-26 16:33:52.501] OUT: [youtube] aqz-KE-bpKQ: Downloading tv samsung client config
+    [2026-12-26 16:33:52.574] OUT: [youtube] aqz-KE-bpKQ: Downloading player e03ac44d-tcl
+    [2026-12-26 16:33:52.623] OUT: [youtube] aqz-KE-bpKQ: Downloading tv samsung player API JSON
+    [2026-12-26 16:33:52.694] OUT: [youtube] aqz-KE-bpKQ: Downloading visionos player API JSON
+    [2026-12-26 16:33:52.768] ERR: WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+    [2026-12-26 16:33:52.770] ERR: ERROR: [youtube] aqz-KE-bpKQ: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-coo…
+    [2026-12-26 16:33:53.173] === EXIT code=1 resultFile=(none) finalFile=(none) existingFile=(none)
+
+== Cửa sổ ẩn danh
+[ĐẠT] Cửa sổ ẩn danh dùng hồ sơ tạm riêng — C:\Users\runneradmin\AppData\Local\Temp\HDBrowser-AnDanh-f2a2eb3dcd274cd999c489788d12262a
+[ĐẠT] Ẩn danh: có cookie trong phiên — http://127.0.0.1:50025/page.html?setcookie
+[ĐẠT] Cookie ẩn danh không lọt sang cửa sổ thường
+[ĐẠT] Đóng cửa sổ ẩn danh thì xoá hồ sơ tạm — C:\Users\runneradmin\AppData\Local\Temp\HDBrowser-AnDanh-f2a2eb3dcd274cd999c489788d12262a
+
+== Ẩn danh với giao diện sáng: chữ đọc được
+[ĐẠT] Trang tab mới ẩn danh, giao diện sáng: mọi chữ đọc được (từ 4,5) — lời chào 12.87, ngày 5.9, ghi chú 5.9, ô tìm kiếm 12.64, tên lối tắt 13.41, thêm lối tắt 5.9, hộp thêm lối tắt 12.87
+[ĐẠT] Dải tab ẩn danh, giao diện sáng: chữ và nút đọc được (từ 4,5) — nút thu nhỏ 12.9, nút phóng to 12.9, nút đóng 12.9, nút tab mới 12.9, tab nền 5.9, tab đang xem 16.6
+[ĐẠT] Đổi qua lại giữa hai tab, giao diện sáng: tên tab vẫn đọc được — tab đang xem 16.6, tab nền 5.9
+[ĐẠT] Trang tab mới ẩn danh, giao diện tối: mọi chữ đọc được (từ 4,5) — lời chào 12.87, ngày 5.9, ghi chú 5.9, ô tìm kiếm 12.64, tên lối tắt 13.41, thêm lối tắt 5.9, hộp thêm lối tắt 12.87
+[ĐẠT] Dải tab ẩn danh, giao diện tối: chữ và nút đọc được (từ 4,5) — nút thu nhỏ 12.9, nút phóng to 12.9, nút đóng 12.9, nút tab mới 12.9, tab nền 5.9, tab đang xem 13.4
+[ĐẠT] Đổi qua lại giữa hai tab, giao diện tối: tên tab vẫn đọc được — tab đang xem 13.4, tab nền 5.9
+[ĐẠT] Cửa sổ thường, giao diện sáng: màu chữ giữ nguyên
+
+== Máy chưa có Git
+[ĐẠT] Máy thử đang không có Git — trước khi giấu, máy có Git: True
+[ĐẠT] Thiếu Git, tạo repo: báo rõ bằng tiếng Việt, không sập — Máy này chưa có Git nên chưa đẩy file lên GitHub được.
+
+Vào trang git-scm.com tải bản cho Windows về cài (miễn phí), rồi đóng Trình duyệt HD và mở lại là dùng được.
+[ĐẠT] Thiếu Git, tạo repo: không đụng vào thư mục của người dùng
+[ĐẠT] Thiếu Git, đẩy file: báo rõ bằng tiếng Việt, không sập — Máy này chưa có Git nên chưa đẩy file lên GitHub được.
+[ĐẠT] Thiếu Git, bấm menu GitHub (Chọn thư mục): hiện hộp báo cần cài Git — Đẩy file lên GitHub: Máy này chưa có Git nên chưa đẩy file lên GitHub được.  Vào trang git-scm.com tải bản cho Windows về cài (miễn phí), rồi đóng Trình duyệt HD và mở lại là dùng được.
+[ĐẠT] Thiếu Git, bấm menu GitHub (Đẩy ngay, chưa chọn thư mục): hiện hộp báo cần cài Git — Đẩy file lên GitHub: Máy này chưa có Git nên chưa đẩy file lên GitHub được.  Vào trang git-scm.com tải bản cho Windows về cài (miễn phí), rồi đóng Trình duyệt HD và mở lại là dùng được.
+[ĐẠT] Thiếu Git, bấm menu GitHub (Đẩy ngay, đã chọn thư mục): hiện hộp báo cần cài Git — Đẩy file lên GitHub: Máy này chưa có Git nên chưa đẩy file lên GitHub được.  Vào trang git-scm.com tải bản cho Windows về cài (miễn phí), rồi đóng Trình duyệt HD và mở lại là dùng được.
+[ĐẠT] Có Git, thiếu GitHub CLI: báo rõ, không sập — Máy này chưa có GitHub CLI (gh) nên chưa tự tạo repo mới được.
+
+Vào trang cli.github.com tải về cài (miễn phí), mở cửa sổ lệnh gõ 'gh auth login' một lần để đăng nhập, rồi đóng Trình duyệt HD và mở lại.
+[ĐẠT] Có Git, thiếu GitHub CLI: không đụng vào thư mục của người dùng
+[ĐẠT] Máy có Git: đẩy file vẫn chạy như cũ — Đã đẩy lên GitHub lúc 16:34:16; số lần lưu trong kho thử: 1
+
+== Máy mới: cài đặt được lưu
+[ĐẠT] Máy mới: chỉnh cài đặt là có file lưu ngay
+[ĐẠT] Máy mới: mở lại vẫn đúng những gì đã chỉnh — giao diện tối False, ngủ 25 phút, AI claude, dấu trang 1
+[ĐẠT] Máy mới: chưa có vị trí cửa sổ thì vẫn để Windows đặt giữa màn hình
+[ĐẠT] Nhớ đúng vị trí cửa sổ, kể cả sát góc màn hình — 0, 12.5
+[ĐẠT] Khách cũ: cài đặt của bản 1.0.17 giữ nguyên
+[ĐẠT] File lưu vẫn cùng kiểu với bản cũ, không mất mục nào
+
+== Thanh AI
+[ĐẠT] Thanh AI: ChatGPT mở được — HTTP 200, địa chỉ https://chatgpt.com/, tiêu đề "ChatGPT: Chat, Work, Create & Code with AI", nội dung: "ChatGPT Đăng nhập Bạn đang làm gì vậy? Bạn có thể làm gì? Trò chuyện với ChatGPT  ChatGPT là AI. Khi sử dụng, bạn đồng ý với Điều khoản & Chính sách quyền riêng"
+[ĐẠT] Thanh AI: Gemini mở được — HTTP 200, địa chỉ https://gemini.google.com/app, tiêu đề "Google Gemini", nội dung: "Gemini Tự động Làm quen với Gemini, trợ lý AI cá nhân của bạn     Có áp dụng Các điều khoản của Google Mở trong cửa sổ mới  và Chính sách quyền riêng tư của Goo"
+[ĐẠT] Thanh AI: Claude mở được — HTTP 200, địa chỉ https://claude.ai/login?from=logout&reauth=1&returnTo=%2Fnew%3F, tiêu đề "Đăng nhập hoặc tạo tài khoản | Claude.ai", nội dung: "Đặt câu hỏi về những điều phía trước  Người đồng hành tư duy của bạn cho những hoài bão lớn  Tiếp tục với Google  Tiếp tục với Apple  HOẶC  Tiếp tục bằng email "
+
+== Khoá công cụ nhà phát triển
+[ĐẠT] Tab: tắt DevTools (F12, chuột phải Kiểm tra)
+[ĐẠT] Khung AI: tắt DevTools
+[ĐẠT] Khoá phím F12, Ctrl+Shift+I/J/C, Ctrl+U
+[ĐẠT] Phím thường vẫn dùng được (Ctrl+T, Ctrl+C, Ctrl+I, gõ chữ U)
+[ĐẠT] Không mở được trang xem mã nguồn (view-source:) — http://127.0.0.1:50025/page.html
+[ĐẠT] Lệnh nội bộ của app (dùng cho nút Tông) vẫn chạy — {"result":{"description":"42","type":"number","value":42}}
+
+== Bảo mật trang web
+[ĐẠT] Chặn trang lừa đảo, mã độc (Microsoft Defender SmartScreen) đang bật
+[ĐẠT] Mặc định: bắt buộc https, chặn quảng cáo và theo dõi, chống lấy dấu vân tay
+[ĐẠT] Bắt buộc https: http tự chuyển sang https (trừ máy này) — https://example.com/a?b=1
+[ĐẠT] Nhận ra trang không an toàn
+[ĐẠT] Trang http hiện cảnh báo "Không an toàn" trên thanh địa chỉ — http://finewonderousfreshstars.neverssl.com/online/
+[ĐẠT] Trang https/máy này không hiện cảnh báo — http://127.0.0.1:50025/page.html
+[ĐẠT] Trang xin vị trí: hỏi người dùng trước, bấm Không thì bị từ chối — đã hỏi 1 lần, kết quả "loi1"
+[ĐẠT] Trang hỏi lại trong cùng phiên: nhớ lựa chọn, không hỏi lần nữa — "loi1"
+
+== Giao diện sáng / tối
+[ĐẠT] Đổi giao diện sáng / tối
+
+== Nút Tông (YouTube)
+[ĐẠT] Tiêu đề "Tone Nữ (Am)": tông nữ Am, tên bài đúng — Am / Đắp Mộ Cuộc Tình
+[ĐẠT] Tiêu đề "Tông Nam La Thứ": tông nam Am — Am
+[ĐẠT] Tách tên bài và ca sĩ — Lạc Trôi / Sơn Tùng M-TP
+[ĐẠT] Tiêu đề "Ca sĩ - Bài (Live)": thử được tên bài — MỸ TÂM /  | HẸN ƯỚC TỪ HƯ VÔ / MỸ TÂM
+[ĐẠT] Không nhận bài khác tên khi kho khớp mờ
+[ĐẠT] Không có tông trên tiêu đề thì để trống
+[ĐẠT] Dò tông bản nhạc La thứ → Am — Am tin cậy 1.00, 95.9 BPM
+[ĐẠT] Dò tông bản nhạc Rê trưởng → D, BPM ~120 — D tin cậy 1.00, 120.1 BPM
+[ĐẠT] Im lặng thì không đoán bừa — Không thấy nốt nhạc nào (âm thanh im lặng?).
+[ĐẠT] Máy dò khớp tiêu đề → tin cậy cao — Am 1
+[ĐẠT] Tra kho tông hongdangstudio.com — có=True tông=C#m 96 BPM 
+[ĐẠT] Nút Tông ẩn trên trang không phải YouTube
+[ĐẠT] Nút Tông hiện trên trang xem video YouTube — https://www.youtube.com/watch?v=dQw4w9WgXcQ
+[ĐẠT] Bắt đầu nghe tiếng video trong tab — 44100 Hz
+[ĐẠT] Nghe được tiếng video (kể cả khi video tắt tiếng) — 5.0 giây, mức 0.1143
+
+== Cài đặt, cập nhật
+[ĐẠT] Kiểm tra cập nhật khi chưa có máy chủ: báo chưa cấu hình
+[ĐẠT] Phiên bản app — 1.0.19
+[ĐẠT] Tự cập nhật mặc định hỏi bản mới trên GitHub — https://github.com/lehaidangofficial-dotcom/TrinhDuyetHD/releases/latest/download/update.json
+  (cập nhật từ GitHub) đọc được: True, bản mới nhất 1.0.19, tải: https://github.com/lehaidangofficial-dotcom/TrinhDuyetHD/releases/download/v1.0.19/HD-Setup.exe 
+
+== Nhập dữ liệu từ Chrome, Cốc Cốc
+  nguồn tìm thấy: Chrome – Hồ sơ thử, Cốc Cốc – Hồ sơ chính
+[ĐẠT] Tìm thấy Chrome và Cốc Cốc trên máy — Chrome – Hồ sơ thử, Cốc Cốc – Hồ sơ chính
+[ĐẠT] Nhập dấu trang Chrome (bỏ link javascript, giữ thư mục) — thêm 4/4; Từ Chrome > Báo Tuổi Trẻ | Từ Chrome/Công việc∕Dự án > GitHub | Từ Chrome/Công việc∕Dự án > Kho tông | Từ Chrome/Dấu trang khác > Wikipedia
+[ĐẠT] Nhập mật khẩu Chrome (giải mã v10 đúng, dấu tiếng Việt) — thêm 1, chưa đọc được 1; 
+[ĐẠT] Mật khẩu khoá lớp Chrome (v20) được báo là chưa đọc được, mục "không bao giờ lưu" bị bỏ — chưa đọc được 1
+[ĐẠT] Nhập Cốc Cốc; nhập lại lần hai không bị trùng — Cốc Cốc +1; lần hai +0 dấu trang, +0 mật khẩu; tổng 5
+[ĐẠT] Thanh dấu trang hiện thư mục "Từ Chrome", "Từ Cốc Cốc" và dấu trang thường, không lỗi — Trang thử, 📁 Từ Chrome, 📁 Từ Cốc Cốc
+[ĐẠT] Nhập mật khẩu từ tệp CSV của Chrome (dấu phẩy, ngoặc kép; bỏ dòng android) — lỗi ; thêm 1; user "x" / p,1"2
+  Chrome thật 159.0.8154.59: Local State có, có khoá app-bound: False, Login Data có
+[ĐẠT] Đọc được khoá mật khẩu (os_crypt) do Chrome thật 159.0.8154.59 tạo — 32 byte
+[ĐẠT] Đọc mật khẩu từ tệp Login Data đúng lược đồ của Chrome thật — đọc được 1, chưa đọc được 0, lỗi 
+
+== Bộ gõ tiếng Việt
+[ĐẠT] Bộ gõ mặc định tắt (không đụng Unikey/EVKey)
+[ĐẠT] Mở trang thử gõ
+[ĐẠT] Lõi Telex/VNI: 18 ca gõ đúng
+[ĐẠT] Gõ Telex bằng bàn phím vào #t ra "Tiếng Việt đẹp quá" — Tiếng Việt đẹp quá
+[ĐẠT] Gõ Telex bằng bàn phím vào #a ra "Tiếng Việt đẹp quá" — Tiếng Việt đẹp quá
+[ĐẠT] Gõ Telex bằng bàn phím vào #c ra "Tiếng Việt đẹp quá" — Tiếng Việt đẹp quá
+[ĐẠT] Trang nhận được sự kiện input khi bộ gõ đổi chữ (React/Vue thấy chữ mới) — số sự kiện input: 75
+[ĐẠT] Ô mật khẩu và ô email không bị bộ gõ đổi chữ — mật khẩu "aas", email "ddaa"
+[ĐẠT] Đổi sang VNI ngay trên trang đang mở — Việt Nam
+[ĐẠT] Tắt bộ gõ thì gõ chữ thường — Tieengs
+[ĐẠT] Nút bộ gõ trên thanh công cụ hiện E khi tắt — E
+[ĐẠT] Trang mở sau khi bật bộ gõ: gõ được ngay — Chào
+
+== Dịch trang sang tiếng Việt
+[ĐẠT] Địa chỉ bản dịch đúng dạng translate.goog — https://example-com.translate.goog/a/b?x=1&_x_tr_sl=auto&_x_tr_tl=vi&_x_tr_hl=vi&_x_tr_pto=wapp#h
+[ĐẠT] Tên miền có gạch nối, http, trang nội bộ — https://my--site-co-uk.translate.goog/?_x_tr_sl=auto&_x_tr_tl=vi&_x_tr_hl=vi&_x_tr_pto=wapp
+[ĐẠT] Trang tiếng Anh: nút Dịch được tô sáng gợi ý — lang=en; Trang viết bằng tiếng nước ngoài (en). Bấm để dịch sang tiếng Việt
+[ĐẠT] Bấm Dịch: trang chuyển sang tiếng Việt (Google Dịch) — https://example-com.translate.goog/?_x_tr_sl=auto&_x_tr_tl=vi&_x_tr_hl=vi&_x_tr_pto=wapp — "Đây là một trong những điều tuyệt vời nhất mà bạn có thể làm được. Đây là một trong những cách tốt nhất để giúp bạn có được một công việc tuyệt vời.  该域名仅用于文档示例"
+[ĐẠT] Bấm lần nữa: về trang gốc — https://example.com/
+
+== Mật khẩu: lưu và tự điền
+[ĐẠT] Đăng nhập xong: hỏi lưu mật khẩu cho đúng trang — 127.0.0.1
+[ĐẠT] Bấm Lưu: két có mật khẩu (Windows mã hoá) — hd-test
+[ĐẠT] Mở lại trang: chưa điền gì cho tới khi bấm vào ô; bấm vào thì tự điền — trước: ""; sau: hd-test / đã điền
+[ĐẠT] Đổi mật khẩu: hỏi cập nhật — Cập nhật mật khẩu cho 127.0.0.1?
+[ĐẠT] Cập nhật xong vẫn một mục, mật khẩu mới
+[ĐẠT] Cửa sổ Mật khẩu đã lưu liệt kê mục vừa lưu — 1 mục
+
+== Đồng bộ dấu trang, mật khẩu
+[ĐẠT] Máy chủ có dịch vụ đồng bộ thì mục đồng bộ hiện
+[ĐẠT] Sai mật khẩu tài khoản: báo lỗi của máy chủ — Sai email hoặc mật khẩu.
+[ĐẠT] Đăng nhập tài khoản Hồng Đăng
+[ĐẠT] Mật khẩu đồng bộ quá ngắn bị từ chối
+[ĐẠT] Bật đồng bộ: máy chủ nhận dữ liệu đã mã hoá (không thấy mật khẩu, địa chỉ) — lỗi ; phiên bản 1; 416 ký tự
+[ĐẠT] Giải mã đúng bằng mật khẩu đồng bộ: đủ 2 mật khẩu, 2 dấu trang
+[ĐẠT] Máy khác nhập sai mật khẩu đồng bộ: báo không đúng, không ghi đè máy chủ — Mật khẩu đồng bộ không đúng với mật khẩu đã đặt ở máy khác.
+[ĐẠT] Máy khác nhập đúng: nhận đủ mật khẩu và dấu trang — lỗi ; 2 mật khẩu, 2 dấu trang
+[ĐẠT] Đồng bộ sau khi xoá
+[ĐẠT] Mục đã xoá ở máy này cũng mất ở máy kia (không bị bản cũ hồi sinh) — 1 mật khẩu, 1 dấu trang
+[ĐẠT] Hai máy cùng thêm: gộp đủ cả hai — 3 mật khẩu trên máy
+[ĐẠT] Cửa sổ mật khẩu hiện mục đồng bộ (đang đồng bộ với tài khoản) — Đang đồng bộ với hd@test.vn. Lần cuối: 16:35 26/12/2026.
+[ĐẠT] Máy chủ chưa có dịch vụ đồng bộ: ẩn hẳn mục đồng bộ
+
+== Tiện ích Chrome Web Store
+[ĐẠT] Nhận mã tiện ích từ link Chrome Web Store
+[ĐẠT] Kiểm chữ ký gói CRX3: gói thật đạt, gói bị sửa và sai mã bị từ chối — 866763 byte; thật: ok; sửa 1 byte: Chữ ký gói tiện ích không hợp lệ (gói có thể đã bị sửa).; sai mã: Gói tải về không đúng tiện ích đã chọn.
+[ĐẠT] Cài Dark Reader từ Chrome Web Store, giữ đúng mã tiện ích — Microsoft Clipboard Extension dgiklkfkllikcanfonkcabmbdfmgleag, Dark Reader eimadpbcbfnmbkopoojfekhnkhdbieeh, Microsoft Edge PDF Viewer mhjfbmdgcfjbbpaeojofohoefgiehjai
+[ĐẠT] Tiện ích chạy trên trang (Dark Reader đổi trang sang nền tối)
+[ĐẠT] Mở bảng điều khiển (popup) của tiện ích trong cửa sổ nhỏ — ui/popup/index.html; "Đang tải, xin hãy đợi Dark Reader  about: Trang này được bảo vệ bởi trình duyệt Bật Tắt Cài đặt tự động hóa Bộ lọc Danh sách Thêm Tối Sáng Chế độ Độ sáng tắt Độ tương phản tắt Độ ấm tắt Độ xám tắt Chỉ"
+[ĐẠT] Trang Chrome Web Store có nút "Thêm vào Trình duyệt HD" — https://chromewebstore.google.com/detail/dark-reader/eimadpbcbfnmbkopoojfekhnkhdbieeh → "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+
+Kết quả: 189 đạt, 1 lỗi.
+XONG
+  (cửa sổ chính đang đóng)
+   at System.Environment.get_StackTrace()
+   at HDBrowser.SelfTest.<RunAsync>b__13_4(Object _, CancelEventArgs _) in D:\a\TrinhDuyetHD\TrinhDuyetHD\goc\src\HDBrowser\SelfTest.cs:line 53
+   at System.Windows.Window.WmClose()
+   at System.Windows.Window.WindowFilterMessage(IntPtr hwnd, Int32 msg, IntPtr wParam, IntPtr lParam, Boolean& handled)
+   at System.Windows.Interop.HwndSource.PublicHooksFilterMessage(IntPtr hwnd, Int32 msg, IntPtr wParam, IntPtr lParam, Boolean& handled)
+   at MS.Win32.HwndSubclass.DispatcherCallbackOperation(Object o)
+   at System.Windows.Threading.ExceptionWrapper.InternalRealCall(Delegate callback, Object args, Int32 numArgs)
+   at System.Windows.Threading.ExceptionWrapper.TryCatchWhen(Object source, Delegate callback, Object args, Int32 numArgs, Delegate catchHandler)
+   at System.Windows.Threading.Dispatcher.LegacyInvokeImpl(DispatcherPriority priority, TimeSpan timeout, Delegate method, Object args, Int32 numArgs)
+   at MS.Win32.HwndSubclass.SubclassWndProc(IntPtr hwnd, Int32 msg, IntPtr wParam, IntPtr lParam)
+   at MS.Win32.UnsafeNativeMethods.UnsafeSendMessage(IntPtr hWnd, WindowMessage msg, IntPtr wParam, IntPtr lParam)
+   at System.Windows.Window.InternalClose(Boolean shutdown, Boolean ignoreCancel)
+   at System.Windows.Application.DoShutdown()
+   at System.Windows.Application.ShutdownImpl()
+   at System.Windows.Application.ShutdownCallback(Object arg)
+   at System.Windows.Threading.ExceptionWrapper.InternalRealCall(Delegate callback, Object args, Int32 numArgs)
+   at System.Windows.Threading.ExceptionWrapper.TryCatchWhen(Object source, Delegate callback, Object args, Int32 numArgs, Delegate catchHandler)
+   at System.Windows.Threading.DispatcherOperation.InvokeImpl()
+   at MS.Internal.CulturePreservingExecutionContext.CallbackWrapper(Object obj)
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at MS.Internal.CulturePreservingExecutionContext.Run(CulturePreservingExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Windows.Threading.DispatcherOperation.Invoke()
+   at System.Windows.Threading.Dispatcher.ProcessQueue()
+   at System.Windows.Threading.Dispatcher.WndProcHook(IntPtr hwnd, Int32 msg, IntPtr wParam, IntPtr lParam, Boolean& handled)
+   at MS.Win32.HwndSubclass.DispatcherCallbackOperation(Object o)
+   at System.Windows.Threading.ExceptionWrapper.InternalRealCall(Delegate callback, Object args, Int32 numArgs)
+   at System.Windows.Threading.ExceptionWrapper.TryCatchWhen(Object source, Delegate callback, Object args, Int32 numArgs, Delegate catchHandler)
+   at System.Windows.Threading.Dispatcher.LegacyInvokeImpl(DispatcherPriority priority, TimeSpan timeout, Delegate method, Object args, Int32 numArgs)
+   at MS.Win32.HwndSubclass.SubclassWndProc(IntPtr hwnd, Int32 msg, IntPtr wParam, IntPtr lParam)
+   at MS.Win32.UnsafeNativeMethods.DispatchMessage(MSG& msg)
+   at MS.Win32.UnsafeNativeMethods.DispatchMessage(MSG& msg)
+   at System.Windows.Threading.Dispatcher.PushFrameImpl(DispatcherFrame frame)
+   at System.Windows.Application.RunDispatcher(Object ignore)
+   at System.Windows.Application.RunInternal(Window window)
+   at HDBrowser.App.Main()
+  (app thoát, mã 1)
