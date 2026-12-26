@@ -401,9 +401,21 @@ public sealed class BrowserTab
             WebFilter.DebugLog?.Invoke($"nạp xong, quyết định {uri}: {cat}, trang chính {top} (đang mở {_pendingTopUrl})");
             if (cat != WebFilter.Category.None)
             {
-                e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
                 if (top)
-                    _ = ShowBlockedPageSoonAsync(core, uri, cat);
+                {
+                    // Trả về ngay một trang chuyển sang trang báo chặn (không mở thêm điều hướng thứ hai trong lúc
+                    // điều hướng cũ chưa xong: WebView2 có lúc để điều hướng cũ thắng, trang xấu vẫn hiện).
+                    var page = WebFilter.BlockPageUrl(uri, cat);
+                    _userNavigateUrl = page;
+                    var js = System.Text.Json.JsonSerializer.Serialize(page);
+                    var html = $"<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"refresh\" content=\"0;url={System.Net.WebUtility.HtmlEncode(page)}\"><title>Trang này đã bị chặn</title></head><body><script>location.replace({js});</script></body></html>";
+                    e.Response = core.Environment.CreateWebResourceResponse(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(html)), 200, "OK",
+                        "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store");
+                    WebFilter.DebugLog?.Invoke($"chặn {uri} → {page}");
+                    StatusText = "Đã chặn trang " + (Uri.TryCreate(uri, UriKind.Absolute, out var bu) ? bu.IdnHost : "");
+                }
+                else
+                    e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
                 return;
             }
             FilterRequest(core, e);
@@ -413,10 +425,8 @@ public sealed class BrowserTab
         {
             deferral.Complete();
             if (StatusText == "Đang nạp danh sách chặn trang xấu…")
-            {
                 StatusText = "";
-                Raise();
-            }
+            Raise();
         }
     }
 
@@ -424,15 +434,6 @@ public sealed class BrowserTab
         _pendingTopUrl == null || uri == _pendingTopUrl ||
         (Uri.TryCreate(uri, UriKind.Absolute, out var a) && Uri.TryCreate(_pendingTopUrl, UriKind.Absolute, out var b) &&
          a.IdnHost.Equals(b.IdnHost, StringComparison.OrdinalIgnoreCase));
-
-    async Task ShowBlockedPageSoonAsync(CoreWebView2 core, string uri, WebFilter.Category cat)
-    {
-        // Để yêu cầu đang giữ kết thúc (trả lỗi) trước, rồi mới mở trang báo chặn.
-        await Task.Yield();
-        await Task.Delay(50);
-        if (Core == core)
-            ShowBlockedPage(core, uri, cat);
-    }
 
     void FilterRequest(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)
     {
