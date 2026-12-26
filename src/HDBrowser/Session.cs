@@ -29,17 +29,35 @@ public sealed class Session
         return null;
     }
 
-    public void Save()
+    static readonly object Gate = new();
+    static string? _lastJson;
+
+    public void Save() => Write(JsonSerializer.Serialize(this, SessionJson.Default.Session));
+
+    /// <summary>Lưu ở luồng nền (mỗi 30 giây): ghi đĩa chậm hoặc bị phần mềm diệt virus giữ thì cửa sổ không đơ.</summary>
+    public void SaveInBackground()
     {
-        try
+        var json = JsonSerializer.Serialize(this, SessionJson.Default.Session);
+        if (json == _lastJson)
+            return; // không đổi gì: khỏi ghi
+        _ = Task.Run(() => Write(json));
+    }
+
+    static void Write(string json)
+    {
+        lock (Gate)
         {
-            Directory.CreateDirectory(AppSettings.DataDir);
-            var tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(this, SessionJson.Default.Session));
-            File.Move(tmp, FilePath, true);
-        }
-        catch
-        {
+            try
+            {
+                Directory.CreateDirectory(AppSettings.DataDir);
+                var tmp = FilePath + ".tmp";
+                File.WriteAllText(tmp, json);
+                File.Move(tmp, FilePath, true);
+                _lastJson = json;
+            }
+            catch
+            {
+            }
         }
     }
 }

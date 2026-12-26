@@ -585,8 +585,8 @@ public sealed class AdBlocker
         if (!Uri.TryCreate(requestUri, UriKind.Absolute, out var u) || (u.Scheme != "http" && u.Scheme != "https"))
             return false;
         var host = u.IdnHost;
-        if (!_ready.IsCompleted)
-            _ready.Wait(1500); // chỉ xảy ra với vài yêu cầu đầu tiên ngay lúc mở app
+        // Danh sách chưa nạp xong (vài giây đầu lúc mở app): dùng tạm phần đã có, KHÔNG chờ.
+        // Hàm này chạy trên luồng giao diện cho từng yêu cầu của trang; chờ ở đây làm cửa sổ đơ.
 
         // Kiểm tra đường dẫn quảng cáo rõ ràng trên tài nguyên con (kể cả cùng tên miền).
         if (!isDocument)
