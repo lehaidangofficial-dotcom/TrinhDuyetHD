@@ -494,15 +494,19 @@ public sealed class BrowserTab
     async Task NavigateToBlockPageAsync(CoreWebView2 core, string page)
     {
         await Task.Yield();
+        var basePage = page.Split('#')[0];
         for (var i = 0; i < 3; i++)
         {
             if (Core != core || _userNavigateUrl != page)
+            {
+                WebFilter.DebugLog?.Invoke($"thôi mở trang báo chặn: người dùng đã mở {_userNavigateUrl}");
                 return; // người dùng đã đi trang khác
-            try { core.Navigate(page); } catch { return; }
+            }
+            try { core.Navigate(page); } catch (Exception ex) { WebFilter.DebugLog?.Invoke("không mở được trang báo chặn: " + ex.Message); return; }
             await Task.Delay(1500);
-            if ((core.Source ?? "").StartsWith(page.Split('#')[0], StringComparison.OrdinalIgnoreCase))
+            if ((core.Source ?? "").StartsWith(basePage, StringComparison.OrdinalIgnoreCase) && Url.StartsWith(basePage, StringComparison.OrdinalIgnoreCase))
                 return;
-            WebFilter.DebugLog?.Invoke($"trang báo chặn chưa hiện (đang ở {core.Source}), mở lại");
+            WebFilter.DebugLog?.Invoke($"trang báo chặn chưa hiện (Source {core.Source}, tab {Url}), mở lại");
         }
     }
 
