@@ -408,7 +408,7 @@ public sealed class BrowserTab
                     var page = WebFilter.BlockPageUrl(uri, cat);
                     _userNavigateUrl = page;
                     var js = System.Text.Json.JsonSerializer.Serialize(page);
-                    var html = $"<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"refresh\" content=\"0;url={System.Net.WebUtility.HtmlEncode(page)}\"><title>Trang này đã bị chặn</title></head><body><script>location.replace({js});</script></body></html>";
+                    var html = $"<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"refresh\" content=\"0;url={System.Net.WebUtility.HtmlEncode(page)}\"><title>Trang này đã bị chặn</title></head><body style=\"font-family:Segoe UI,sans-serif;text-align:center;padding-top:20vh\"><h1>Trang này đã bị chặn</h1><script>location.replace({js});</script></body></html>";
                     e.Response = core.Environment.CreateWebResourceResponse(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(html)), 200, "OK",
                         "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store");
                     WebFilter.DebugLog?.Invoke($"chặn {uri} → {page}");
