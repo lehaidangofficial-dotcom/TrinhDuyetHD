@@ -16,7 +16,11 @@ public static class Surrogates
             try {
               if (!o || typeof o !== 'object') return;
               fire(o.eventCallback); fire(o.event_callback);
-              if (typeof o.length === 'number') for (var i = 0; i < o.length; i++) if (o[i] && typeof o[i] === 'object') { fire(o[i].eventCallback); fire(o[i].event_callback); }
+              if (typeof o.length === 'number') {
+                // gtag('get', id, 'client_id', callback): trang chờ hàm này được gọi (không có giá trị thật).
+                if (o[0] === 'get' && typeof o[3] === 'function') { var g = o[3]; setTimeout(function(){ try { g(undefined); } catch (e) {} }, 1); }
+                for (var i = 0; i < o.length; i++) if (o[i] && typeof o[i] === 'object') { fire(o[i].eventCallback); fire(o[i].event_callback); }
+              }
             } catch (e) {}
           }
           for (var i = 0; i < dl.length; i++) scan(dl[i]);
