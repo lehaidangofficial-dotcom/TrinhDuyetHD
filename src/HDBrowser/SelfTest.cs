@@ -88,6 +88,9 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
             await Step("Mật khẩu: lưu và tự điền", TestPasswords);
             await Step("Đồng bộ dấu trang, mật khẩu", TestSync);
             await Step("Tiện ích Chrome Web Store", TestChromeStore);
+            await Step("Chặn web đồi trụy, cá cược, lừa đảo", TestWebFilter);
+            await Step("Đăng nhập Google, Claude: trang không bị sửa", TestLoginSites);
+            await Step("Trang sập tự tải lại, cửa sổ không đơ", TestCrashAndFreeze);
         }
         catch (Exception ex)
         {
@@ -499,28 +502,62 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
             await Task.WhenAny(w.AiReady, Task.Delay(30000));
         foreach (var (key, name, _) in MainWindow.AiServicesList)
         {
+            w.SelectAiService(key);
+            if (w.AiReady != null)
+                await Task.WhenAny(w.AiReady, Task.Delay(30000));
             var core = w.AiView?.CoreWebView2;
             if (core == null)
             {
                 Check($"Thanh AI: {name}", false, "khung AI chưa sẵn sàng");
                 continue;
             }
-            var tcs = new TaskCompletionSource<(bool, int)>();
-            void Done(object? s, CoreWebView2NavigationCompletedEventArgs e) => tcs.TrySetResult((e.IsSuccess, e.HttpStatusCode));
-            core.NavigationCompleted += Done;
-            w.SelectAiService(key);
-            var r = await Task.WhenAny(tcs.Task, Task.Delay(40000));
-            core.NavigationCompleted -= Done;
+            var hostWord = key == "chatgpt" ? "chatgpt" : key == "gemini" ? "google" : "claude";
+            await WaitUntil(() => Uri.TryCreate(core.Source, UriKind.Absolute, out var s0) && s0.Host.Contains(hostWord), 40);
             await Task.Delay(4000);
-            var (ok, status) = r == tcs.Task ? tcs.Task.Result : (false, 0);
             var title = core.DocumentTitle;
             var body = await Eval(core, "document.body ? document.body.innerText.slice(0, 160) : ''");
-            var loaded = Uri.TryCreate(core.Source, UriKind.Absolute, out var src)
-                && src.Host.Contains(key == "chatgpt" ? "chatgpt" : key == "gemini" ? "google" : "claude")
-                && body.Trim('"').Length > 40;
-            Check($"Thanh AI: {name} mở được", ok || status is 200 or 403 || loaded, $"HTTP {status}, địa chỉ {core.Source}, tiêu đề \"{title}\", nội dung: {body.Replace("\\n", " ")}");
+            var loaded = Uri.TryCreate(core.Source, UriKind.Absolute, out var src) && src.Host.Contains(hostWord) && body.Trim('"').Length > 40;
+            var onHost = src != null && src.Host.Contains(hostWord);
+            Check($"Thanh AI: {name} mở được", loaded || (onHost && title.Length > 0), $"địa chỉ {core.Source}, tiêu đề \"{title}\", nội dung: {body.Replace("\\n", " ")}");
             await Shot($"07-ai-{key}");
         }
+
+        // Đổi qua lại giữa các AI, ẩn rồi hiện thanh AI: giữ nguyên khung và trang, không tải lại.
+        var first = MainWindow.AiServicesList[0].Key;
+        var last = MainWindow.AiServicesList[^1].Key;
+        w.SelectAiService(first);
+        var firstView = w.AiView;
+        var firstCore = firstView?.CoreWebView2;
+        if (firstCore != null)
+        {
+            var marker = await Eval(firstCore, "window.__hdKeep = 'con-nguyen-' + Date.now(); window.__hdKeep");
+            var navs = 0;
+            void Count(object? s0, CoreWebView2NavigationStartingEventArgs e0) => navs++;
+            firstCore.NavigationStarting += Count;
+            w.SelectAiService(last);
+            await Task.Delay(800);
+            w.SelectAiService(first);
+            await Task.Delay(800);
+            w.ShowAiPanel(false);
+            await Task.Delay(500);
+            w.ShowAiPanel(true);
+            await Task.Delay(800);
+            w.SelectAiService(first); // bấm lại đúng AI đang mở
+            await Task.Delay(800);
+            firstCore.NavigationStarting -= Count;
+            var still = await Eval(firstCore, "window.__hdKeep || ''");
+            Check("Thanh AI: đổi AI, ẩn rồi hiện lại không tải lại trang (giữ cuộc trò chuyện)",
+                navs == 0 && still == marker && w.AiView == firstView && w.AiViewCount == MainWindow.AiServicesList.Length,
+                $"số lần tải lại {navs}, dấu trên trang trước {marker} sau {still}, số khung {w.AiViewCount}");
+        }
+        else
+            Check("Thanh AI: đổi AI không tải lại trang", false, "khung AI chưa sẵn sàng");
+
+        // Lần sau mở app: mở lại đúng trang AI lần trước (cùng trang AI, https).
+        var lastUrls = App.Settings.AiLastUrls;
+        Check("Thanh AI: nhớ trang đang xem của từng AI để mở lại lần sau",
+            MainWindow.AiServicesList.Any(a => lastUrls.ContainsKey(a.Key)),
+            string.Join(", ", lastUrls.Select(kv => kv.Key + "=" + kv.Value)));
         w.ShowAiPanel(false);
     }
 

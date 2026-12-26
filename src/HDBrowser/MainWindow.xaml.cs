@@ -29,6 +29,12 @@ public partial class MainWindow : Window
     readonly string? _startUrl;
     FileStream? _incognitoLock;
     WebView2? _aiView;
+    /// <summary>
+    /// Mỗi AI (ChatGPT, Gemini, Claude) và khung xem song song có khung riêng, giữ sống khi ẩn hoặc đổi AI:
+    /// quay lại đúng cuộc trò chuyện đang dở, không tải lại trang từ đầu.
+    /// </summary>
+    readonly Dictionary<string, (WebView2 View, Task Ready)> _aiViews = [];
+    const string SplitViewKey = "split";
     string _aiService;
     bool _fullScreen;
     WindowState _stateBeforeFullScreen;
@@ -91,9 +97,9 @@ public partial class MainWindow : Window
         UpdateMaxButton();
         SleepTimer.Tick += async (_, _) =>
         {
-            SaveSession();
+            SaveSession(background: true);
             await SleepIdleTabsAsync();
-            // Cứ ~5 phút, khi cửa sổ không phải đang dùng: dọn bộ nhớ làm việc thừa của tiến trình chính.
+            // Cứ ~5 phút, khi cửa sổ không phải đang dùng: dọn rác bộ nhớ .NET (không chặn giao diện).
             if (++_trimTicks >= 10)
             {
                 _trimTicks = 0;
@@ -170,7 +176,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Ghi lại các tab đang mở (gọi định kỳ và khi đóng cửa sổ).</summary>
-    public void SaveSession()
+    public void SaveSession(bool background = false)
     {
         if (IsIncognito || Tabs.Count == 0)
             return;
@@ -183,7 +189,10 @@ public partial class MainWindow : Window
                 Volume = t.Volume,
                 Muted = t.IsMuted,
             });
-        s.Save();
+        if (background)
+            s.SaveInBackground();
+        else
+            s.Save();
     }
 
     void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
@@ -217,7 +226,11 @@ public partial class MainWindow : Window
             t.Close();
         }
         Tabs.Clear();
-        _aiView?.Dispose();
+        foreach (var (view, _) in _aiViews.Values)
+        {
+            try { view.Dispose(); } catch { }
+        }
+        _aiViews.Clear();
         _aiView = null;
 
         if (IsIncognito && IncognitoFolder != null)
@@ -861,21 +874,25 @@ public partial class MainWindow : Window
     public bool AddressWarningShown => AddressWarn.Visibility == Visibility.Visible;
     public string AiService => _aiService;
 
-    public void ShowAiPanel(bool show)
+    public void ShowAiPanel(bool show) => ShowAiPanel(show, null, null);
+
+    /// <summary>Hiện/ẩn thanh AI. Ẩn thì các khung AI vẫn giữ nguyên (không tải lại khi hiện lại).</summary>
+    void ShowAiPanel(bool show, string? viewKey, string? url)
     {
         if (show)
         {
             SplitterColumn.Width = new GridLength(5);
             AiColumn.Width = new GridLength(Math.Clamp(App.Settings.AiPanelWidth, 300, 900));
             AiPanel.Visibility = Visibility.Visible;
-            if (_aiView == null)
-                _ = CreateAiViewAsync();
+            ShowAiView(viewKey ?? _aiService, url);
         }
         else
         {
             SplitterColumn.Width = new GridLength(0);
             AiColumn.Width = new GridLength(0);
             AiPanel.Visibility = Visibility.Collapsed;
+            foreach (var (view, _) in _aiViews.Values)
+                SetAiViewLow(view, true);
         }
         AiButton.SetResourceReference(ForegroundProperty, show ? "AccentBrush" : "TextBrush");
         if (!IsIncognito)
@@ -887,15 +904,63 @@ public partial class MainWindow : Window
 
     public Task? AiReady { get; private set; }
 
-    Task CreateAiViewAsync()
+    /// <summary>Số khung AI đang giữ (tự kiểm tra đọc).</summary>
+    public int AiViewCount => _aiViews.Count;
+
+    /// <summary>Đưa khung của một AI lên trước; chưa có thì tạo (mở lại đúng trang lần trước). Không tải lại khung đã có.</summary>
+    void ShowAiView(string key, string? url = null)
     {
-        _aiView = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.Transparent };
-        AiHost.Children.Add(_aiView);
-        AiReady = InitAiAsync(_aiView);
-        return AiReady;
+        if (!_aiViews.TryGetValue(key, out var entry))
+        {
+            var view = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.Transparent };
+            AiHost.Children.Add(view);
+            entry = (view, InitAiAsync(view, key, url));
+            _aiViews[key] = entry;
+        }
+        else if (url != null && entry.View.CoreWebView2 != null)
+        {
+            try { entry.View.CoreWebView2.Navigate(url); } catch { }
+        }
+        foreach (var (k, (view, _)) in _aiViews)
+        {
+            if (k == key)
+                continue;
+            view.Visibility = Visibility.Hidden;
+            SetAiViewLow(view, true);
+        }
+        entry.View.Visibility = Visibility.Visible;
+        SetAiViewLow(entry.View, false);
+        _aiView = entry.View;
+        AiReady = entry.Ready;
+        AiHint.Visibility = entry.View.CoreWebView2 == null ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    async Task InitAiAsync(WebView2 view)
+    static void SetAiViewLow(WebView2 view, bool low)
+    {
+        try
+        {
+            if (view.CoreWebView2 != null)
+                view.CoreWebView2.MemoryUsageTargetLevel = low ? CoreWebView2MemoryUsageTargetLevel.Low : CoreWebView2MemoryUsageTargetLevel.Normal;
+        }
+        catch
+        {
+        }
+    }
+
+    /// <summary>Trang mở đầu của một AI: trang lần trước đang xem (cùng trang AI đó), không có thì trang chủ của AI.</summary>
+    string AiStartUrl(string key)
+    {
+        var home = AiServicesList.FirstOrDefault(a => a.Key == key).Url ?? AiServicesList[0].Url;
+        if (!IsIncognito && App.Settings.AiLastUrls.TryGetValue(key, out var last) && IsSameAiSite(last, home))
+            return last;
+        return home;
+    }
+
+    static bool IsSameAiSite(string? url, string home) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == "https" &&
+        Uri.TryCreate(home, UriKind.Absolute, out var h) && AdBlocker.SameSite(u.IdnHost, h.IdnHost);
+
+    async Task InitAiAsync(WebView2 view, string key, string? url)
     {
         await view.EnsureCoreWebView2Async(await Environment);
         var core = view.CoreWebView2;
@@ -905,7 +970,17 @@ public partial class MainWindow : Window
         core.Settings.IsWebMessageEnabled = true;
         DevToolsLock.Apply(core);
         SitePermissions.Attach(core, this, IsIncognito);
-        core.NavigationStarting += (_, e) => { if (DevToolsLock.IsBlockedUrl(e.Uri)) e.Cancel = true; };
+        core.NavigationStarting += (_, e) =>
+        {
+            if (DevToolsLock.IsBlockedUrl(e.Uri))
+                e.Cancel = true;
+            else if (WebFilter.Check(e.Uri) is var cat && cat != WebFilter.Category.None)
+            {
+                e.Cancel = true;
+                try { core.Navigate(WebFilter.BlockPageUrl(e.Uri, cat)); } catch { }
+            }
+        };
+        core.SetVirtualHostNameToFolderMapping(App.NewTabHost, App.NewTabFolder, CoreWebView2HostResourceAccessKind.DenyCors);
         core.WebMessageReceived += OnAiWebMessageReceived;
         await core.AddScriptToExecuteOnDocumentCreatedAsync(AiPageScript);
         core.NewWindowRequested += (_, e) =>
@@ -913,6 +988,12 @@ public partial class MainWindow : Window
             if (!e.IsUserInitiated || !Uri.TryCreate(e.Uri, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
             {
                 e.Handled = true;
+                return;
+            }
+            if (WebFilter.Check(e.Uri) is var wcat && wcat != WebFilter.Category.None)
+            {
+                e.Handled = true;
+                _ = NewTabAsync(WebFilter.BlockPageUrl(e.Uri, wcat));
                 return;
             }
             // Cửa sổ đăng nhập (Google, Microsoft...) mở thành tab, vẫn liên kết với khung AI.
@@ -923,9 +1004,32 @@ public partial class MainWindow : Window
                 finally { deferral.Complete(); }
             });
         };
-        core.NavigationCompleted += (_, _) => AiHint.Visibility = Visibility.Collapsed;
+        core.NavigationCompleted += (_, _) =>
+        {
+            if (view == _aiView)
+                AiHint.Visibility = Visibility.Collapsed;
+        };
+        // Nhớ trang đang xem của từng AI (cuộc trò chuyện đang dở) để lần sau mở app quay lại đúng chỗ.
+        if (key != SplitViewKey)
+        {
+            var home = AiServicesList.FirstOrDefault(a => a.Key == key).Url ?? AiServicesList[0].Url;
+            core.SourceChanged += (_, _) =>
+            {
+                var src = core.Source;
+                if (IsIncognito || !IsSameAiSite(src, home) || src.Length > 2048)
+                    return;
+                if (App.Settings.AiLastUrls.TryGetValue(key, out var old) && old == src)
+                    return;
+                App.Settings.AiLastUrls[key] = src;
+                App.Settings.Save();
+            };
+        }
         DownloadService.Attach(core, IsIncognito);
-        SelectAiService(_aiService);
+        if (view == _aiView)
+            AiHint.Visibility = Visibility.Visible;
+        if (!_aiViews.ContainsKey(key) || _aiViews[key].View == view)
+            core.Navigate(url ?? AiStartUrl(key));
+        SetAiViewLow(view, view != _aiView);
     }
 
     /// <summary>Nút "Chạy lệnh" trong <see cref="AiBridgeScript"/>; bản Store bỏ ra.</summary>
@@ -1138,12 +1242,13 @@ public partial class MainWindow : Window
             ShowAiPanel(false);
             return;
         }
-        ShowAiPanel(true);
+        // Xem song song trang đang mở: dùng khung riêng, không đè lên cuộc trò chuyện của khung AI.
+        var url = Active != null && Uri.TryCreate(Active.Url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" ? Active.Url : null;
+        ShowAiPanel(true, url != null ? SplitViewKey : null, url);
         await (AiReady ?? Task.CompletedTask);
-        if (_aiView?.CoreWebView2 != null && Active != null && !string.IsNullOrWhiteSpace(Active.Url))
-            _aiView.CoreWebView2.Navigate(Active.Url);
     }
 
+    /// <summary>Chọn AI. Khung của AI đó (nếu đã mở) hiện lại nguyên trạng, không tải lại trang.</summary>
     public void SelectAiService(string key)
     {
         var match = AiServicesList.FirstOrDefault(a => a.Key == key);
@@ -1156,11 +1261,8 @@ public partial class MainWindow : Window
             App.Settings.AiService = _aiService;
             App.Settings.Save();
         }
-        if (_aiView?.CoreWebView2 != null)
-        {
-            AiHint.Visibility = Visibility.Visible;
-            _aiView.CoreWebView2.Navigate(match.Url);
-        }
+        if (AiPanel.Visibility == Visibility.Visible)
+            ShowAiView(_aiService);
     }
 
     void Ai_Click(object s, RoutedEventArgs e) => ShowAiPanel(AiColumn.Width.Value <= 0);

@@ -58,8 +58,10 @@ public partial class App : Application
                 "--enable-quic --enable-gpu-rasterization --enable-zero-copy --ignore-gpu-blocklist " +
                 // Cho phép video tự phát khi mở tab mới (kể cả khi đã lọc quảng cáo, không còn quảng cáo mở màn).
                 "--autoplay-policy=no-user-gesture-required " +
-                // Đừng giữ trang cũ trong bộ nhớ đệm tiến/lùi; giới hạn heap JS và cache đĩa để đỡ RAM.
-                "--disable-features=BackForwardCache --js-flags=--max-old-space-size=384 --disk-cache-size=134217728 " +
+                // Đừng giữ trang cũ trong bộ nhớ đệm tiến/lùi; giới hạn cache đĩa để đỡ chỗ.
+                // KHÔNG giới hạn bộ nhớ JavaScript (trước đây 384 MB): trang nặng như Claude, Gemini chạm trần
+                // thì giật liên tục rồi sập (khách thấy bị văng, cửa sổ đơ). Tab nền đã có chế độ ngủ để đỡ RAM.
+                "--disable-features=BackForwardCache --disk-cache-size=134217728 " +
                 "--force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-background-networking",
         };
         return CoreWebView2Environment.CreateAsync(null, userDataFolder, options);
@@ -94,6 +96,7 @@ public partial class App : Application
         if (!Settings.DarkTheme)
             ApplyTheme(false);
         AdBlocker.Shared.StartInBackground();
+        WebFilter.StartInBackground();
         _ = Task.Run(Incognito.CleanLeftovers);
 
         // Chỉ kiểm tra WebView2 Runtime khi tạo môi trường thất bại (đỡ tốn thời gian lúc mở app).

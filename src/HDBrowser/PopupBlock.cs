@@ -16,11 +16,16 @@ namespace HDBrowser;
 /// </summary>
 public static class PopupBlock
 {
-    public static string Script(bool block) => ScriptTemplate.Replace("__BLOCK__", block ? "true" : "false");
+    public static string Script(bool block) => ScriptTemplate
+        .Replace("__BLOCK__", block ? "true" : "false")
+        .Replace("__HD_LOGIN__", LoginSites.JsTest);
 
     const string ScriptTemplate = """
         (() => {
           if (window.__hdPop || !__BLOCK__) return;
+          // Trang đăng nhập / kiểm tra người thật (Google, Claude, Cloudflare...): không sửa gì trên trang,
+          // vì họ coi window.open, dispatchEvent... bị thay là máy tự động và từ chối đăng nhập.
+          if (__HD_LOGIN__) return;
           window.__hdPop = 1;
           // Hộp "hãy tắt chặn quảng cáo" của vnexpress che lên bài viết, chặn cú bấm của người dùng.
           // (Lúc tài liệu vừa tạo có thể chưa có <html>: chờ có rồi mới gắn; lỗi ở đây không được làm hỏng phần chặn bên dưới.)

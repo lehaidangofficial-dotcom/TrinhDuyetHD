@@ -23,6 +23,8 @@ public sealed class AppSettings
     public bool DarkTheme { get; set; } = true;
     public bool ShowAiPanel { get; set; }
     public string AiService { get; set; } = "chatgpt";
+    /// <summary>Trang đang xem lần trước của từng AI (cuộc trò chuyện đang dở), để mở lại đúng chỗ.</summary>
+    public Dictionary<string, string> AiLastUrls { get; set; } = [];
     public double AiPanelWidth { get; set; } = 420;
     public string AiProjectFolder { get; set; } = "";
     public string GitHubSyncFolder { get; set; } = "";

@@ -211,6 +211,14 @@ public sealed class BrowserTab
                 e.Cancel = true;
                 return;
             }
+            // Trang đồi trụy / cá cược / lừa đảo: chặn hẳn (kể cả chuyển hướng), hiện trang báo chặn.
+            var blockedCat = WebFilter.Check(e.Uri);
+            if (blockedCat != WebFilter.Category.None)
+            {
+                e.Cancel = true;
+                ShowBlockedPage(core, e.Uri, blockedCat);
+                return;
+            }
             if (SecurityShield.TryUpgradeToHttps(e.Uri, out var httpsUrl))
             {
                 e.Cancel = true;
@@ -253,6 +261,12 @@ public sealed class BrowserTab
             _ = ReadPageLangAsync(core);
         };
         core.HistoryChanged += (_, _) => Raise();
+        // Khung con (iframe) của trang bị chặn: không cho tải.
+        core.FrameNavigationStarting += (_, e) =>
+        {
+            if (WebFilter.Check(e.Uri) != WebFilter.Category.None)
+                e.Cancel = true;
+        };
         core.FrameCreated += (_, e) =>
         {
             var f = e.Frame;
@@ -270,7 +284,22 @@ public sealed class BrowserTab
                 e.Handled = true;
                 return;
             }
+            var popupCat = WebFilter.Check(e.Uri);
+            if (popupCat != WebFilter.Category.None)
+            {
+                e.Handled = true; // không mở trang bị chặn; người dùng tự bấm thì mở trang báo chặn
+                if (e.IsUserInitiated)
+                    _ = _owner.NewTabAsync(WebFilter.BlockPageUrl(e.Uri, popupCat));
+                return;
+            }
             if (!App.Settings.AdBlockEnabled)
+            {
+                _owner.OnNewWindowRequested(this, e);
+                return;
+            }
+            // Cửa sổ đăng nhập (Google, Microsoft, Apple...) người dùng vừa bấm mở: mở ngay, không qua
+            // bộ lọc quảng cáo (trước đây đôi khi bị chặn nhầm nên đăng nhập lúc được lúc không).
+            if (e.IsUserInitiated && LoginSites.IsLoginUrl(e.Uri))
             {
                 _owner.OnNewWindowRequested(this, e);
                 return;
@@ -384,15 +413,7 @@ public sealed class BrowserTab
         };
         core.ContainsFullScreenElementChanged += (_, _) => _owner.SetFullScreen(core.ContainsFullScreenElement);
         core.WindowCloseRequested += (_, _) => _owner.CloseTab(this);
-        core.ProcessFailed += (_, e) =>
-        {
-            if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited ||
-                e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
-            {
-                StatusText = "Trang bị treo hoặc dừng; bấm Tải lại.";
-                Raise();
-            }
-        };
+        core.ProcessFailed += (_, e) => OnProcessFailed(core, e);
 
         // Chặn quảng cáo theo tên miền.
 #if DEBUG || HD_BENCH
@@ -405,12 +426,21 @@ public sealed class BrowserTab
         core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
         core.WebResourceRequested += (_, e) =>
         {
-            if (!App.Settings.AdBlockEnabled)
-                return;
             var uri = e.Request.Uri;
             var isDoc = e.ResourceContext == CoreWebView2WebResourceContext.Document;
+            // Trang bị chặn nạp trong khung con hoặc qua đường khác: trả về lỗi, không tải nội dung.
+            if (isDoc && WebFilter.Check(uri) != WebFilter.Category.None)
+            {
+                e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
+                return;
+            }
+            if (!App.Settings.AdBlockEnabled)
+                return;
+            // Trang đăng nhập và trang kiểm tra "bạn có phải người thật" không bao giờ bị chặn.
+            if (LoginSites.IsLoginUrl(uri))
+                return;
             // Tab-under: yêu cầu trang mới ngay sau khi vừa bật tab mới (chặn cả ở mức mạng).
-            if (isDoc && uri != _userNavigateUrl &&
+            if (isDoc && uri != _userNavigateUrl && !WebFilter.IsBlockPage(uri) &&
                 (DateTime.UtcNow - _lastPopupAt).TotalSeconds < 2 &&
                 Uri.TryCreate(uri, UriKind.Absolute, out var nu) && Uri.TryCreate(core.Source, UriKind.Absolute, out var cu) &&
                 !AdBlocker.SameSite(nu.IdnHost, cu.IdnHost))
@@ -438,6 +468,51 @@ public sealed class BrowserTab
             try { core.IsMuted = true; } catch { }
         }
     }
+
+    void ShowBlockedPage(CoreWebView2 core, string blockedUrl, WebFilter.Category cat)
+    {
+        var page = WebFilter.BlockPageUrl(blockedUrl, cat);
+        _userNavigateUrl = page;
+        try { core.Navigate(page); } catch { }
+        StatusText = "Đã chặn trang " + (Uri.TryCreate(blockedUrl, UriKind.Absolute, out var u) ? u.IdnHost : "");
+        Raise();
+    }
+
+    DateTime _lastCrashReload = DateTime.MinValue;
+
+    /// <summary>
+    /// Trang bị sập (hết bộ nhớ, lỗi trình hiển thị): tự tải lại một lần thay vì để trang trắng
+    /// (khách thấy như "bị văng" khỏi Claude). Sập liên tục trong 1 phút thì chỉ báo, không tải lại vòng lặp.
+    /// </summary>
+    void OnProcessFailed(CoreWebView2 core, CoreWebView2ProcessFailedEventArgs e)
+    {
+        if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
+        {
+            StatusText = "Trang đang không phản hồi; chờ chút hoặc bấm Tải lại.";
+            Raise();
+            return;
+        }
+        if (e.ProcessFailedKind != CoreWebView2ProcessFailedKind.RenderProcessExited)
+            return;
+        if (WebView == null || Core != core || IsDiscarded)
+            return;
+        if ((DateTime.UtcNow - _lastCrashReload).TotalSeconds > 60)
+        {
+            _lastCrashReload = DateTime.UtcNow;
+            CrashReloads++;
+            StatusText = "Trang vừa bị dừng đột ngột, đã tự tải lại.";
+            Raise();
+            _ = _owner.Dispatcher.InvokeAsync(() => { try { core.Reload(); } catch { } });
+        }
+        else
+        {
+            StatusText = "Trang bị dừng nhiều lần; bấm Tải lại.";
+            Raise();
+        }
+    }
+
+    /// <summary>Số lần tự tải lại sau khi trang bị sập (tự kiểm tra đọc).</summary>
+    public int CrashReloads { get; private set; }
 
     DateTime _lastPopupAt = DateTime.MinValue;
 
@@ -484,6 +559,8 @@ public sealed class BrowserTab
     {
         if (e.Uri == _userNavigateUrl || e.NavigationKind != CoreWebView2NavigationKind.NewDocument)
             return false; // người dùng tự gõ, lùi/tới, tải lại
+        if (LoginSites.IsLoginUrl(e.Uri) || WebFilter.IsBlockPage(e.Uri))
+            return false; // chuyển sang trang đăng nhập (Google, Claude...) hoặc trang báo chặn
         var current = core.Source;
         if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var target) || (target.Scheme != "http" && target.Scheme != "https"))
             return false;
@@ -909,15 +986,15 @@ public sealed class MemoryMonitor
 /// <summary>Trả bộ nhớ làm việc thừa của tiến trình chính về hệ thống khi cửa sổ thu nhỏ / không dùng.</summary>
 public static class WorkingSetTrim
 {
-    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
-    [DllImport("kernel32.dll", SetLastError = true)] static extern bool SetProcessWorkingSetSize(IntPtr hProcess, IntPtr min, IntPtr max);
-
+    /// <summary>
+    /// Chỉ dọn rác .NET, không chặn giao diện. Trước đây còn ép Windows đẩy toàn bộ bộ nhớ của app ra đĩa
+    /// (SetProcessWorkingSetSize): quay lại cửa sổ thì phải nạp lại từ đĩa, cửa sổ đơ vài giây.
+    /// </summary>
     public static void Trim()
     {
         try
         {
             GC.Collect(2, GCCollectionMode.Optimized, blocking: false, compacting: false);
-            SetProcessWorkingSetSize(GetCurrentProcess(), new IntPtr(-1), new IntPtr(-1));
         }
         catch
         {
