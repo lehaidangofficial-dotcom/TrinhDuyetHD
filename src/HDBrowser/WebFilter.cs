@@ -104,6 +104,75 @@ public static class WebFilter
 
     static readonly HashSet<string> NeverSet = new(NeverBlock, StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Trang lớn quen thuộc (kể cả tên miền con): không chặn, không đọc nội dung.</summary>
+    public static bool IsNeverBlock(string host)
+    {
+        var span = host.TrimEnd('.').ToLowerInvariant().AsSpan();
+        while (true)
+        {
+            if (NeverSet.Contains(span.ToString()))
+                return true;
+            var dot = span.IndexOf('.');
+            if (dot < 0 || span[(dot + 1)..].IndexOf('.') < 0)
+                return false;
+            span = span[(dot + 1)..];
+        }
+    }
+
+    // Trang máy này tự nhận ra là đồi trụy khi đọc nội dung (chỉ lưu trên máy): lần sau chặn ngay từ lúc mở.
+    static readonly object LearnedGate = new();
+    static HashSet<string>? _learned;
+    static string LearnedFile => Path.Combine(CacheDir, "learned.txt");
+
+    static HashSet<string> Learned
+    {
+        get
+        {
+            if (_learned != null)
+                return _learned;
+            lock (LearnedGate)
+            {
+                if (_learned != null)
+                    return _learned;
+                var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                try
+                {
+                    if (File.Exists(LearnedFile))
+                        foreach (var l in File.ReadLines(LearnedFile).Take(20000))
+                            if (IsPlainHost(l.Trim()))
+                                set.Add(l.Trim().ToLowerInvariant());
+                }
+                catch
+                {
+                }
+                return _learned = set;
+            }
+        }
+    }
+
+    /// <summary>Ghi nhớ tên miền vừa nhận ra là đồi trụy (không nhớ máy này / địa chỉ IP).</summary>
+    public static void Learn(string host)
+    {
+        host = host.TrimEnd('.').ToLowerInvariant();
+        if (!IsPlainHost(host) || host == "localhost" || System.Net.IPAddress.TryParse(host, out _) || IsNeverBlock(host))
+            return;
+        lock (LearnedGate)
+        {
+            if (!Learned.Add(host))
+                return;
+            try
+            {
+                Directory.CreateDirectory(CacheDir);
+                File.AppendAllLines(LearnedFile, [host]);
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    public static int LearnedCount => Learned.Count;
+
     // Danh sách đã tải (số băm đã sắp xếp), theo danh mục.
     static volatile ulong[] _adult = [];
     static volatile ulong[] _gambling = [];
@@ -164,6 +233,7 @@ public static class WebFilter
 
     static void LoadLocal()
     {
+        _ = Learned.Count;
         try
         {
             var adult = ReadCache(Category.Adult);
@@ -529,6 +599,8 @@ public static class WebFilter
         while (true)
         {
             var h = Hash(span);
+            if (useLists && _learned is { Count: > 0 } learned && learned.Contains(span.ToString()))
+                return Category.Adult;
             if (Array.BinarySearch(BaseAdultHashes, h) >= 0 || (useLists && Array.BinarySearch(_adult, h) >= 0))
                 return Category.Adult;
             if (Array.BinarySearch(BaseGamblingHashes, h) >= 0 || (useLists && Array.BinarySearch(_gambling, h) >= 0))

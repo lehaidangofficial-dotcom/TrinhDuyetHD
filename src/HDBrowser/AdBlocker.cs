@@ -111,8 +111,17 @@ public sealed class AdBlocker
         "media", "object", "font", "ping", "beacon", "all", "important",
     };
 
-    volatile HashSet<string> _domains = new(StringComparer.OrdinalIgnoreCase);
-    volatile HashSet<string> _allowedDomains = new(StringComparer.OrdinalIgnoreCase);
+    // Tên miền chặn / ngoại lệ lưu dạng số băm 64 bit đã sắp xếp (thay cho bảng chuỗi): ~200.000 tên miền
+    // chỉ tốn ~1,6 MB RAM thay vì ~20 MB.
+    volatile ulong[] _domains = [];
+    volatile ulong[] _allowedDomains = [];
+
+    static ulong[] ToHashes(HashSet<string> set)
+    {
+        var arr = set.Select(d => WebFilter.Hash(d)).ToArray();
+        Array.Sort(arr);
+        return arr;
+    }
     volatile string[] _globalCosmetic = [.. BuiltInCosmetic];
     volatile string _cachedGlobalCss = "";
     volatile Dictionary<string, string[]> _siteCosmetic = new(StringComparer.OrdinalIgnoreCase);
@@ -120,7 +129,7 @@ public sealed class AdBlocker
 
     public static AdBlocker Shared { get; } = new();
 
-    public int Count => _domains.Count;
+    public int Count => _domains.Length;
     public int CosmeticCount => _globalCosmetic.Length + _siteCosmetic.Values.Sum(v => v.Length);
 
     Task _ready = Task.CompletedTask;
@@ -146,12 +155,12 @@ public sealed class AdBlocker
             AddLines(set, File.ReadLines(CacheFile));
             ListDate = File.GetLastWriteTime(CacheFile);
         }
-        _domains = set;
+        _domains = ToHashes(set);
 
         var allow = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (File.Exists(AllowFile))
             AddLines(allow, File.ReadLines(AllowFile));
-        _allowedDomains = allow;
+        _allowedDomains = ToHashes(allow);
 
         LoadCosmeticCache();
 
@@ -246,8 +255,8 @@ public sealed class AdBlocker
             File.Move(CosmeticFile + ".tmp", CosmeticFile, true);
 
             baseSet.UnionWith(fetched);
-            _domains = baseSet;
-            _allowedDomains = allowed;
+            _domains = ToHashes(baseSet);
+            _allowedDomains = ToHashes(allowed);
             _globalCosmetic = finalGlobal;
             _cachedGlobalCss = BuildCssBlock(finalGlobal);
             _siteCosmetic = finalSite;
@@ -609,21 +618,19 @@ public sealed class AdBlocker
         return MatchesDomain(_domains, host);
     }
 
-    static bool MatchesDomain(HashSet<string> set, string host)
+    static bool MatchesDomain(ulong[] set, string host)
     {
-        if (set.Count == 0)
+        if (set.Length == 0)
             return false;
-        if (set.Contains(host))
-            return true;
         var h = host.AsSpan();
         while (true)
         {
+            if (Array.BinarySearch(set, WebFilter.Hash(h)) >= 0)
+                return true;
             var dot = h.IndexOf('.');
             if (dot < 0 || h[(dot + 1)..].IndexOf('.') < 0)
                 return false;
             h = h[(dot + 1)..];
-            if (set.Contains(h.ToString()))
-                return true;
         }
     }
 

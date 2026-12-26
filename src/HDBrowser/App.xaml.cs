@@ -92,6 +92,7 @@ public partial class App : Application
             ApplyTheme(false);
         AdBlocker.Shared.StartInBackground();
         WebFilter.StartInBackground();
+        _ = Task.Run(Session.DeleteOld); // không mở lại tab cũ: xoá tệp phiên của bản cũ
         _ = Task.Run(Incognito.CleanLeftovers);
 
         // Chỉ kiểm tra WebView2 Runtime khi tạo môi trường thất bại (đỡ tốn thời gian lúc mở app).

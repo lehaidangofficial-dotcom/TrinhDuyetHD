@@ -30,9 +30,7 @@ public sealed class AppSettings
     public bool HttpsOnlyMode { get; set; } = true;
     public bool AntiFingerprintEnabled { get; set; } = true;
     public bool AutoCleanOnExit { get; set; }
-    public bool RestoreSessionOnStartup { get; set; } = true;
     public bool VerticalTabs { get; set; }
-    public List<string> SavedSessionUrls { get; set; } = [];
 
 
     /// <summary>Trình duyệt tự hỏi lưu mật khẩu và tự điền khi bấm vào ô đăng nhập.</summary>

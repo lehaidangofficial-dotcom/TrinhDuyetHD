@@ -9,7 +9,7 @@ using Microsoft.Web.WebView2.Core;
 
 namespace HDBrowser;
 
-// Tự kiểm tra 5 tính năng mới (1.0.19): nhập từ Chrome/Cốc Cốc, dịch trang,
+// Tự kiểm tra 5 tính năng mới (1.0.19): nhập từ Chrome/Cốc Cốc,
 // lưu/tự điền mật khẩu, đồng bộ, cài tiện ích Chrome Web Store.
 public sealed partial class SelfTest
 {
@@ -203,41 +203,6 @@ public sealed partial class SelfTest
             await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", JsonSerializer.Serialize(new { type = "keyUp", key = k, windowsVirtualKeyCode = vk }));
             await Task.Delay(15);
         }
-    }
-
-    // ------------------------------------------------------------------ 2) Dịch trang
-
-    async Task TestTranslate()
-    {
-        var a = PageTranslate.ToTranslated("https://example.com/a/b?x=1#h");
-        Check("Địa chỉ bản dịch đúng dạng translate.goog", a == "https://example-com.translate.goog/a/b?x=1&_x_tr_sl=auto&_x_tr_tl=vi&_x_tr_hl=vi&_x_tr_pto=wapp#h", a ?? "null");
-        var b = PageTranslate.ToTranslated("https://my-site.co.uk/");
-        Check("Tên miền có gạch nối, http, trang nội bộ", b != null && b.StartsWith("https://my--site-co-uk.translate.goog/") &&
-            PageTranslate.ToOriginal(b) == "https://my-site.co.uk/" && PageTranslate.ToOriginal(PageTranslate.ToTranslated("http://abc.vn/x")!) == "http://abc.vn/x" &&
-            PageTranslate.ToTranslated("http://127.0.0.1:5000/") == null && PageTranslate.ToOriginal(a!) == "https://example.com/a/b?x=1#h", b ?? "null");
-
-        var tab = w.Active!;
-        var (ok, _) = await NavigateAndWait(tab, "https://example.com/", 30);
-        await WaitUntil(() => tab.PageLang.Length > 0, 8);
-        await Task.Delay(500);
-        Check("Trang tiếng Anh: nút Dịch được tô sáng gợi ý", ok && tab.PageLang.StartsWith("en") && (w.TranslateButton.ToolTip as string ?? "").Contains("nước ngoài"),
-            $"lang={tab.PageLang}; {w.TranslateButton.ToolTip}");
-        var before = Unq(await Eval(tab.Core!, "document.body.innerText.slice(0,200)"));
-        w.ToggleTranslate();
-        await WaitUntil(() => PageTranslate.IsTranslated(tab.Core?.Source ?? ""), 20);
-        var vi = new System.Text.RegularExpressions.Regex("[ạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹđ]");
-        var text = "";
-        for (var i = 0; i < 30 && !vi.IsMatch(text); i++)
-        {
-            await Task.Delay(1000);
-            text = Unq(await Eval(tab.Core!, "document.body ? document.body.innerText.slice(0,400) : ''"));
-        }
-        Check("Bấm Dịch: trang chuyển sang tiếng Việt (Google Dịch)", PageTranslate.IsTranslated(tab.Core?.Source ?? "") && vi.IsMatch(text) && text != before,
-            $"{tab.Core?.Source} — \"{text.Replace("\n", " ")[..Math.Min(160, text.Length)]}\"");
-        await Shot("22-dich-trang");
-        w.ToggleTranslate();
-        await WaitUntil(() => (tab.Core?.Source ?? "").StartsWith("https://example.com"), 20);
-        Check("Bấm lần nữa: về trang gốc", (tab.Core?.Source ?? "").StartsWith("https://example.com/"), tab.Core?.Source ?? "");
     }
 
     // ------------------------------------------------------------------ 3a) Lưu và tự điền mật khẩu

@@ -45,31 +45,6 @@ public sealed class BrowserTab
 
     public BrowserTab(MainWindow owner) => _owner = owner;
 
-    /// <summary>Tab mở lại từ phiên trước: chỉ giữ địa chỉ và tiêu đề, bấm vào mới tải.</summary>
-    public void InitLazy(string url, string title, double volume = -1, bool muted = false)
-    {
-        Url = url;
-        Title = !string.IsNullOrWhiteSpace(title) ? title : url == "" ? "Tab mới" : url;
-        Volume = double.IsFinite(volume) && volume >= 0 ? Math.Clamp(volume, 0, 1) : Math.Clamp(App.Settings.DefaultVolume, 0, 1);
-        IsMuted = muted;
-        IsDiscarded = true;
-        IsSleeping = true;
-    }
-
-    /// <summary>Khôi phục âm lượng/tắt tiếng của tab từ phiên trước (không ghi đè cài đặt).</summary>
-    public async Task RestoreVolumeAsync(double volume, bool muted)
-    {
-        Volume = double.IsFinite(volume) && volume >= 0 ? Math.Clamp(volume, 0, 1) : Math.Clamp(App.Settings.DefaultVolume, 0, 1);
-        IsMuted = muted;
-        if (Core != null)
-        {
-            try { Core.IsMuted = muted; } catch { }
-        }
-        if (Volume < 0.999)
-            await ApplyVolumeAsync();
-        Raise();
-    }
-
     public bool IsNewTabPage => Url.StartsWith(App.NewTabUrl, StringComparison.OrdinalIgnoreCase);
 
     public async Task InitializeAsync(CoreWebView2Environment env, string? url, CoreWebView2NewWindowRequestedEventArgs? opener = null)
@@ -102,22 +77,6 @@ public sealed class BrowserTab
             Navigate(string.IsNullOrWhiteSpace(url) ? "" : url!);
     }
 
-    async Task ReadPageLangAsync(CoreWebView2 core)
-    {
-        try
-        {
-            var lang = System.Text.Json.JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync("(document.documentElement.lang||'').slice(0,12)")) ?? "";
-            if (lang != PageLang)
-            {
-                PageLang = lang;
-                Raise();
-            }
-        }
-        catch
-        {
-        }
-    }
-
     async Task InstallScriptsAsync(CoreWebView2 core)
     {
         _frames.Clear();
@@ -137,9 +96,6 @@ public sealed class BrowserTab
     }
 
     readonly List<CoreWebView2Frame> _frames = [];
-
-    /// <summary>Ngôn ngữ trang (thẻ lang), để gợi ý dịch.</summary>
-    public string PageLang { get; private set; } = "";
 
     /// <summary>Gửi mật khẩu đã lưu cho trang, chỉ khi trang vẫn đúng tên miền vừa hỏi.</summary>
     void SendPasswords(CoreWebView2 core, Uri src)
@@ -231,6 +187,8 @@ public sealed class BrowserTab
         };
         core.DOMContentLoaded += async (_, _) =>
         {
+            // Đọc chữ của trang một lần (ngay trên máy) để nhận ra trang đồi trụy chưa có trong danh sách.
+            _ = ContentScanAsync(core);
             if (App.Settings.AdBlockEnabled)
                 await ApplyCosmeticCssAsync(core);
             if (Volume < 0.999)
@@ -250,7 +208,6 @@ public sealed class BrowserTab
                 _ = ApplyVolumeAsync();
             if (App.Settings.AdBlockEnabled)
                 _ = ApplyCosmeticCssAsync(core);
-            _ = ReadPageLangAsync(core);
         };
         core.HistoryChanged += (_, _) => Raise();
         // Khung con (iframe) của trang bị chặn: không cho tải.
@@ -423,8 +380,9 @@ public sealed class BrowserTab
             }
             if (!App.Settings.AdBlockEnabled)
                 return;
-            // Trang đăng nhập và trang kiểm tra "bạn có phải người thật" không bao giờ bị chặn.
-            if (LoginSites.IsLoginUrl(uri))
+            // Trang đăng nhập và trang kiểm tra "bạn có phải người thật" không bao giờ bị chặn; khi đang ở trang
+            // đăng nhập (Claude, Google...) thì không lọc gì cả, để mọi thứ trang đăng nhập cần đều tải được.
+            if (LoginSites.IsLoginUrl(uri) || LoginSites.IsLoginUrl(_pendingTopUrl ?? core.Source))
                 return;
             // Tab-under: yêu cầu trang mới ngay sau khi vừa bật tab mới (chặn cả ở mức mạng).
             if (isDoc && uri != _userNavigateUrl && !WebFilter.IsBlockPage(uri) &&
@@ -482,6 +440,35 @@ public sealed class BrowserTab
             return;
         _userNavigateUrl = url;
         try { core.Navigate(url); } catch { }
+    }
+
+    string? _lastScanned;
+
+    /// <summary>Kết quả đọc nội dung trang lần gần nhất (tự kiểm tra đọc).</summary>
+    public ContentFilter.Verdict? LastContentVerdict { get; private set; }
+
+    async Task ContentScanAsync(CoreWebView2 core)
+    {
+        try
+        {
+            var url = core.Source;
+            if (url == _lastScanned || !ContentFilter.ShouldScan(url))
+                return;
+            _lastScanned = url;
+            var json = await core.ExecuteScriptAsync(ContentFilter.ExtractScript);
+            if (Core != core || core.Source != url)
+                return;
+            var v = ContentFilter.Judge(url, json);
+            LastContentVerdict = v;
+            if (!v.Block)
+                return;
+            if (Uri.TryCreate(url, UriKind.Absolute, out var u))
+                WebFilter.Learn(u.IdnHost);
+            ShowBlockedPage(core, url, WebFilter.Category.Adult);
+        }
+        catch
+        {
+        }
     }
 
     DateTime _lastCrashReload = DateTime.MinValue;

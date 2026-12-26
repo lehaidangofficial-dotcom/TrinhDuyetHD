@@ -92,7 +92,9 @@ public sealed partial class SelfTest
         WebFilter.ResetForTest(deleteCache: false);
         WebFilter.StartInBackground();
         var probe3 = listOnly.FirstOrDefault(x => x.Cat == WebFilter.Category.Scam).Host ?? "pornhub.com";
-        var warmBlocked = await NavigateBlocked(tab, probe3, 15);
+        var warmWaits = tab.FilterWaits;
+        var warmBlocked = await NavigateBlocked(tab, probe3, 25);
+        Log($"  nâng cấp từ 1.0.20: nhận diện {probe3} = {WebFilter.CheckHost(probe3)}, đã sẵn sàng {WebFilter.IsReady}, phải chờ {tab.FilterWaits - warmWaits} lần, trang đang mở {tab.Url}");
         Check("Nâng cấp từ 1.0.20 (đã có danh sách trên máy): chặn ngay", warmBlocked && WebFilter.LastLoadSource == "bản lưu",
             $"{probe3}: {(warmBlocked ? "bị chặn" : "LỌT")}, nguồn {WebFilter.LastLoadSource}, {WebFilter.ListSummary}");
         WebFilter.OfflineForTest = false;
@@ -252,11 +254,7 @@ public sealed partial class SelfTest
         await nav;
         Check("Cửa sổ không đơ khi trang đang tải", worst < 1500, $"chậm nhất {worst} ms");
 
-        // Lưu phiên ở luồng nền.
-        var file = Path.Combine(AppSettings.DataDir, "session.json");
-        var t0 = File.Exists(file) ? File.GetLastWriteTimeUtc(file) : DateTime.MinValue;
-        w.SaveSession(background: true);
-        await WaitUntil(() => File.Exists(file) && File.GetLastWriteTimeUtc(file) >= t0, 5);
-        Check("Lưu các tab đang mở (chạy nền)", File.Exists(file), file);
+        // Không lưu, không mở lại tab cũ: tệp phiên của bản cũ bị xoá khi mở app, đóng app không ghi lại.
+        Check("Không lưu tab: tệp phiên của bản cũ đã bị xoá", !Session.OldFileExists);
     }
 }

@@ -5,7 +5,7 @@ using System.Windows.Threading;
 
 namespace HDBrowser;
 
-// Dấu trang có thư mục, dịch trang, hỏi lưu mật khẩu, tiện ích Chrome Web Store.
+// Dấu trang có thư mục, hỏi lưu mật khẩu, tiện ích Chrome Web Store.
 public partial class MainWindow
 {
     // ---------------------------------------------------------------- Dấu trang
@@ -149,44 +149,6 @@ public partial class MainWindow
             items.Add(new MenuItem { Header = $"(còn {marks.Count - 500} dấu trang nữa)", IsEnabled = false });
         if (subs.Count == 0 && marks.Count == 0)
             items.Add(new MenuItem { Header = "(trống)", IsEnabled = false });
-    }
-
-    // ---------------------------------------------------------------- Dịch trang
-
-    void Translate_Click(object sender, RoutedEventArgs e) => ToggleTranslate();
-
-    public void ToggleTranslate()
-    {
-        var t = Active;
-        if (t == null || t.IsNewTabPage)
-            return;
-        var url = !string.IsNullOrWhiteSpace(t.Core?.Source) ? t.Core!.Source : t.Url;
-        if (PageTranslate.IsTranslated(url))
-        {
-            if (PageTranslate.ToOriginal(url) is { } orig)
-                t.Navigate(orig);
-            return;
-        }
-        var tr = PageTranslate.ToTranslated(url);
-        if (tr == null)
-        {
-            StatusText.Text = "Trang này không dịch được (trang nội bộ hoặc địa chỉ IP).";
-            return;
-        }
-        StatusText.Text = "Đang dịch trang sang tiếng Việt (Google Dịch)…";
-        t.Navigate(tr);
-    }
-
-    void UpdateTranslateButton(BrowserTab t)
-    {
-        var translated = PageTranslate.IsTranslated(t.Url);
-        var web = !t.IsNewTabPage && (t.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || t.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
-        TranslateButton.IsEnabled = web;
-        var foreign = web && !translated && t.PageLang.Length > 0 && !t.PageLang.StartsWith("vi", StringComparison.OrdinalIgnoreCase);
-        TranslateButton.SetResourceReference(ForegroundProperty, translated || foreign ? "AccentBrush" : "TextBrush");
-        TranslateButton.ToolTip = translated ? "Đang xem bản dịch tiếng Việt. Bấm để xem bản gốc"
-            : foreign ? $"Trang viết bằng tiếng nước ngoài ({t.PageLang}). Bấm để dịch sang tiếng Việt"
-            : "Dịch trang sang tiếng Việt";
     }
 
     // ---------------------------------------------------------------- Hỏi lưu mật khẩu

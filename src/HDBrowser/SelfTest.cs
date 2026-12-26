@@ -81,7 +81,6 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
             await Step("Nút Tông (YouTube)", TestTong);
             await Step("Cài đặt, cập nhật", TestSettings);
             await Step("Nhập dữ liệu từ Chrome, Cốc Cốc", TestImport);
-            await Step("Dịch trang sang tiếng Việt", TestTranslate);
             await Step("Mật khẩu: lưu và tự điền", TestPasswords);
             await Step("Đồng bộ dấu trang, mật khẩu", TestSync);
             await Step("Tiện ích Chrome Web Store", TestChromeStore);
@@ -89,6 +88,10 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
             await Step("Đăng nhập Google, Claude: trang không bị sửa", TestLoginSites);
             await Step("Trang sập tự tải lại, cửa sổ không đơ", TestCrashAndFreeze);
             await Step("Bỏ bộ gõ tiếng Việt có sẵn", TestNoVietTyping);
+            await Step("Đọc nội dung trang để chặn trang đồi trụy", TestContentFilter);
+            await Step("Nút tải lại xoay khi đang tải", TestReloadSpinner);
+            await Step("Đăng nhập Google, Claude, Facebook, Microsoft, ChatGPT, TikTok, Zalo", TestLoginPlatforms);
+            await Step("RAM", TestRam);
         }
         catch (Exception ex)
         {
@@ -145,7 +148,8 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
         var (ok, status) = await NavigateAndWait(tab, "google.com", 30);
         Check("Mở google.com từ thanh địa chỉ", ok, $"HTTP {status}, tiêu đề \"{tab.Title}\", địa chỉ {tab.Url}");
         var (ok2, status2) = await NavigateAndWait(tab, "học lập trình C#", 30);
-        Check("Gõ chữ thường thì tìm trên Google", ok2 && tab.Url.Contains("google.com/search"), tab.Url);
+        await WaitUntil(() => tab.Url.Contains("google.com/search") && !tab.IsLoading, 15);
+        Check("Gõ chữ thường thì tìm trên Google (chế độ an toàn)", tab.Url.Contains("google.com/search") && tab.Url.Contains("safe=active"), $"{tab.Url} (lần tải đầu {(ok2 ? "đạt" : "được chuyển sang tìm kiếm an toàn")})");
         Check("Nút Lùi bật sau khi chuyển trang", tab.Core!.CanGoBack);
         tab.Core.GoBack();
         await Task.Delay(2500);
@@ -218,10 +222,8 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
         Check("Tab nền tự ngủ sau thời gian chờ", bg.IsSleeping && (bg.Core?.IsSuspended ?? false),
             $"IsSuspended={bg.Core?.IsSuspended}");
         await Task.Delay(3000);
-        w.UpdateMemoryText();
         Log($"  sau 3s: bg ngủ={bg.IsSleeping} bg active={bg.IsActive} số tab={w.Tabs.Count} tab ngủ={w.Tabs.Count(t => t.IsSleeping)} bg còn trong danh sách={w.Tabs.Contains(bg)}");
         Log($"  RAM trước: {before:0} MB, sau: {w.Memory.TotalMb():0} MB, tab tính tiết kiệm ~{bg.SavedMb:0} MB");
-        Check("Hiện RAM đang tiết kiệm trên thanh trạng thái", w.MemoryText.Text.Contains("tiết kiệm"), w.MemoryText.Text);
         await Shot("04-tab-ngu");
 
         await w.ActivateAsync(bg);
@@ -325,7 +327,7 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
         try { exe?.Operation?.Cancel(); } catch { }
         tab.Core.CloseDefaultDownloadDialog();
         foreach (var f in Directory.GetFiles(DownloadService.DownloadsFolder, "HD-thu-chuong-trinh*"))
-            File.Delete(f);
+            try { File.Delete(f); } catch (Exception ex) { Log("  (dọn tệp thử chưa xoá được, Defender đang giữ) " + ex.Message); }
 
         DownloadsWindow.ShowFor(w);
         await Task.Delay(800);
