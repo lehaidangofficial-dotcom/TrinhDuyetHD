@@ -54,7 +54,12 @@ public sealed partial class SelfTest
             if (WebFilter.IsBlockPage(tab.Url) && tab.Url.Contains("h=" + Uri.EscapeDataString(host), StringComparison.OrdinalIgnoreCase))
                 return true;
             if (Uri.TryCreate(tab.Url, UriKind.Absolute, out var u) && u.IdnHost.EndsWith(host, StringComparison.OrdinalIgnoreCase) && !tab.IsLoading)
-                return false;
+            {
+                // Trang giữ chờ danh sách chặn được trả về một trang trắng tự chuyển sang trang báo chặn: chờ thêm chút.
+                for (var k = 0; k < 30 && !WebFilter.IsBlockPage(tab.Url); k++)
+                    await Task.Delay(100);
+                return WebFilter.IsBlockPage(tab.Url) && tab.Url.Contains("h=" + Uri.EscapeDataString(host), StringComparison.OrdinalIgnoreCase);
+            }
             await Task.Delay(100);
         }
         return WebFilter.IsBlockPage(tab.Url) && tab.Url.Contains("h=" + Uri.EscapeDataString(host), StringComparison.OrdinalIgnoreCase);
