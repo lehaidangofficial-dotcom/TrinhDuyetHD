@@ -9,6 +9,10 @@ public sealed partial class SelfTest
             Surrogates.For(new Uri("https://www.google-analytics.com/analytics.js")) != null && Surrogates.For(new Uri("https://www.googletagmanager.com/other.js")) == null);
         Check("Không chặn công cụ hỏi đồng ý cookie", Surrogates.IsConsentTool("cdn.cookielaw.org") && Surrogates.IsConsentTool("consent.cookiebot.com") && !Surrogates.IsConsentTool("doubleclick.net"));
 
+        Check("Nhận ra trang đăng nhập của trang web bất kỳ (không chặn quảng cáo ở đó)",
+            LoginSites.IsLoginPage("https://stackoverflow.com/users/login") && LoginSites.IsLoginPage("https://shop.example/dang-nhap") &&
+            LoginSites.IsLoginPage("https://a.example/account/signin.aspx") && !LoginSites.IsLoginPage("https://vnexpress.net/the-thao") &&
+            !LoginSites.IsLoginPage("https://blog.example/author/loginov"));
         var called = new TaskCompletionSource();
         _server!.Custom = (_, path, _, _) =>
         {

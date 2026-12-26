@@ -126,6 +126,32 @@ public static class LoginSites
                u.AbsolutePath.StartsWith("/recaptcha", StringComparison.OrdinalIgnoreCase);
     }
 
+    static readonly string[] LoginPathWords =
+        ["login", "log-in", "signin", "sign-in", "signup", "sign-up", "register", "auth", "oauth", "oauth2", "sso", "dang-nhap", "dangnhap", "dang-ky"];
+
+    /// <summary>
+    /// Trang đăng nhập của trang web bất kỳ (đường dẫn có login, signin, auth, dang-nhap...): không chặn quảng cáo ở đây,
+    /// vì chặn mã thống kê hay mã của bên thứ ba trên trang đăng nhập hay làm nút "Đăng nhập bằng Google/Facebook" đứng im.
+    /// Trang xấu (đồi trụy, cá cược, lừa đảo) vẫn bị chặn như thường.
+    /// </summary>
+    public static bool IsLoginPage(string? url)
+    {
+        if (IsLoginUrl(url))
+            return true;
+        if (string.IsNullOrEmpty(url) || !Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
+            return false;
+        foreach (var seg in u.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var word = seg.ToLowerInvariant();
+            var dot = word.IndexOf('.');
+            if (dot > 0)
+                word = word[..dot]; // login.php, signin.aspx
+            if (LoginPathWords.Contains(word))
+                return true;
+        }
+        return false;
+    }
+
     /// <summary>Biểu thức JavaScript: trang hiện tại là trang đăng nhập / kiểm tra người thật.</summary>
     public static string JsTest { get; } =
         "(/(^|\\.)(" + string.Join("|", Hosts.Select(h => h.Replace(".", "\\."))) + ")$/i.test(location.hostname) || " +

@@ -450,7 +450,7 @@ public sealed class BrowserTab
                 return;
             // Trang đăng nhập và trang kiểm tra "bạn có phải người thật" không bao giờ bị chặn; khi đang ở trang
             // đăng nhập (Claude, Google...) thì không lọc gì cả, để mọi thứ trang đăng nhập cần đều tải được.
-            if (LoginSites.IsLoginUrl(uri) || LoginSites.IsLoginUrl(_pendingTopUrl ?? core.Source))
+            if (LoginSites.IsLoginUrl(uri) || LoginSites.IsLoginPage(_pendingTopUrl ?? core.Source))
                 return;
             // Tab-under: yêu cầu trang mới ngay sau khi vừa bật tab mới (chặn cả ở mức mạng).
             if (isDoc && uri != _userNavigateUrl && !WebFilter.IsBlockPage(uri) &&
@@ -688,7 +688,7 @@ public sealed class BrowserTab
         try
         {
             var src = core.Source;
-            if (!Uri.TryCreate(src, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
+            if (!Uri.TryCreate(src, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https") || LoginSites.IsLoginPage(src))
                 return;
             // Mỗi lần tải trang chỉ chèn một lần (trước đây chèn hai lần: lúc dựng trang và lúc tải xong).
             if (_cosmeticUrl == src)
