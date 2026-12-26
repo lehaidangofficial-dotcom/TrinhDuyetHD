@@ -112,9 +112,6 @@ public partial class SettingsWindow : Window
             App.ApplyTheme(dark);
         if (adChanged)
             BrowserTab.AdBlockSettingChanged();
-        foreach (Window w in Application.Current.Windows)
-            if (w is MainWindow m)
-                m.UpdateMemoryText();
         if (devExtChanged)
             MessageBox.Show(this, "Thay đổi chế độ tiện ích mở rộng sẽ có hiệu lực sau khi khởi động lại Trình duyệt HD.",
                 "Cài đặt", MessageBoxButton.OK, MessageBoxImage.Information);

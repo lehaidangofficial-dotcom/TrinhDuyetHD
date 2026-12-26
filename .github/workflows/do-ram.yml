@@ -1,0 +1,38 @@
+# Đo RAM bản 1.0.20 và bản đang sửa với cùng bộ trang (chỉ chạy tay, không phát hành gì).
+name: Đo RAM
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [sua-dang-nhap-chan-web-1.0.20]
+
+permissions:
+  contents: read
+
+jobs:
+  do-ram:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: b4332ee10052c76cd43b8879de72d7e96cce4116, path: cu }
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build bản đang sửa
+        shell: pwsh
+        run: dotnet publish src/HDBrowser/HDBrowser.csproj -c Release -r win-x64 --self-contained true -o ban_moi | Select-Object -Last 3
+      - name: Build bản 1.0.20
+        shell: pwsh
+        run: dotnet publish cu/src/HDBrowser/HDBrowser.csproj -c Release -r win-x64 --self-contained true -o ban_1020 | Select-Object -Last 3
+      - name: Đo
+        shell: pwsh
+        run: |
+          $r = @()
+          $r += ./tools/ram/do-ram.ps1 -Exe ban_1020\HDBrowser.exe -Label '1.0.20'
+          $r += ./tools/ram/do-ram.ps1 -Exe ban_moi\HDBrowser.exe -Label 'moi'
+          $r | Tee-Object ram.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: do-ram, path: ram.txt }

@@ -71,7 +71,10 @@ public static class WebFilter
         ("hentai", Category.Adult), ("phimsex", Category.Adult), ("phim-sex", Category.Adult), ("clipsex", Category.Adult),
         ("clip-sex", Category.Adult), ("sexviet", Category.Adult), ("vlxx", Category.Adult), ("javhd", Category.Adult),
         ("redtube", Category.Adult), ("youporn", Category.Adult), ("brazzers", Category.Adult), ("chaturbate", Category.Adult),
-        ("onlyfans", Category.Adult), ("stripchat", Category.Adult),
+        ("onlyfans", Category.Adult), ("stripchat", Category.Adult), ("nsfw", Category.Adult),
+        ("rule34", Category.Adult), ("phimheo", Category.Adult), ("heovl", Category.Adult), ("xnhau", Category.Adult),
+        ("vietsex", Category.Adult), ("viet69", Category.Adult), ("gaigoi", Category.Adult), ("gai-goi", Category.Adult), ("camgirl", Category.Adult), ("hentai", Category.Adult),
+        ("missav", Category.Adult), ("supjav", Category.Adult), ("bokep", Category.Adult), ("erotic", Category.Adult),
         ("casino", Category.Gambling), ("nhacai", Category.Gambling), ("nha-cai", Category.Gambling),
         ("keonhacai", Category.Gambling), ("kubet", Category.Gambling), ("jun88", Category.Gambling),
         ("fb88", Category.Gambling), ("fun88", Category.Gambling), ("188bet", Category.Gambling),
@@ -81,6 +84,16 @@ public static class WebFilter
         ("dafabet", Category.Gambling), ("okvip", Category.Gambling), ("taixiu", Category.Gambling),
         ("tai-xiu", Category.Gambling), ("baccarat", Category.Gambling), ("danhde", Category.Gambling),
         ("lodeonline", Category.Gambling), ("cacuoc", Category.Gambling), ("ca-cuoc", Category.Gambling),
+        ("go88", Category.Gambling), ("sunwin", Category.Gambling), ("rikvip", Category.Gambling), ("hitclub", Category.Gambling),
+        ("iwin68", Category.Gambling), ("b52club", Category.Gambling), ("789club", Category.Gambling), ("68gamebai", Category.Gambling),
+        ("gamebai", Category.Gambling), ("game-bai", Category.Gambling), ("nohu", Category.Gambling), ("no-hu", Category.Gambling),
+        ("xocdia", Category.Gambling), ("xoc-dia", Category.Gambling), ("soikeo", Category.Gambling), ("soi-keo", Category.Gambling),
+        ("tylekeo", Category.Gambling), ("ty-le-keo", Category.Gambling), ("keonhacai", Category.Gambling), ("mb66", Category.Gambling),
+        ("hi88", Category.Gambling), ("new88", Category.Gambling), ("8kbet", Category.Gambling), ("j88", Category.Gambling),
+        ("da88", Category.Gambling), ("vn88", Category.Gambling), ("w88", Category.Gambling), ("m88", Category.Gambling),
+        ("12bet", Category.Gambling), ("v9bet", Category.Gambling), ("fi88", Category.Gambling), ("qh88", Category.Gambling),
+        ("ok365", Category.Gambling), ("kubet", Category.Gambling), ("thabet", Category.Gambling), ("bet88", Category.Gambling),
+        ("cmd368", Category.Gambling), ("lucky88", Category.Gambling), ("vin777", Category.Gambling),
     ];
 
     /// <summary>Nhãn đứng riêng trong tên miền (tách theo dấu chấm, gạch ngang): "sex", "xxx".</summary>
@@ -90,6 +103,75 @@ public static class WebFilter
     ];
 
     static readonly HashSet<string> NeverSet = new(NeverBlock, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Trang lớn quen thuộc (kể cả tên miền con): không chặn, không đọc nội dung.</summary>
+    public static bool IsNeverBlock(string host)
+    {
+        var span = host.TrimEnd('.').ToLowerInvariant().AsSpan();
+        while (true)
+        {
+            if (NeverSet.Contains(span.ToString()))
+                return true;
+            var dot = span.IndexOf('.');
+            if (dot < 0 || span[(dot + 1)..].IndexOf('.') < 0)
+                return false;
+            span = span[(dot + 1)..];
+        }
+    }
+
+    // Trang máy này tự nhận ra là đồi trụy khi đọc nội dung (chỉ lưu trên máy): lần sau chặn ngay từ lúc mở.
+    static readonly object LearnedGate = new();
+    static HashSet<string>? _learned;
+    static string LearnedFile => Path.Combine(CacheDir, "learned.txt");
+
+    static HashSet<string> Learned
+    {
+        get
+        {
+            if (_learned != null)
+                return _learned;
+            lock (LearnedGate)
+            {
+                if (_learned != null)
+                    return _learned;
+                var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                try
+                {
+                    if (File.Exists(LearnedFile))
+                        foreach (var l in File.ReadLines(LearnedFile).Take(20000))
+                            if (IsPlainHost(l.Trim()))
+                                set.Add(l.Trim().ToLowerInvariant());
+                }
+                catch
+                {
+                }
+                return _learned = set;
+            }
+        }
+    }
+
+    /// <summary>Ghi nhớ tên miền vừa nhận ra là đồi trụy (không nhớ máy này / địa chỉ IP).</summary>
+    public static void Learn(string host)
+    {
+        host = host.TrimEnd('.').ToLowerInvariant();
+        if (!IsPlainHost(host) || host == "localhost" || System.Net.IPAddress.TryParse(host, out _) || IsNeverBlock(host))
+            return;
+        lock (LearnedGate)
+        {
+            if (!Learned.Add(host))
+                return;
+            try
+            {
+                Directory.CreateDirectory(CacheDir);
+                File.AppendAllLines(LearnedFile, [host]);
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    public static int LearnedCount => Learned.Count;
 
     // Danh sách đã tải (số băm đã sắp xếp), theo danh mục.
     static volatile ulong[] _adult = [];
@@ -107,33 +189,211 @@ public static class WebFilter
     static string CacheFile(Category c) => Path.Combine(CacheDir, c.ToString().ToLowerInvariant() + ".bin");
 
     static int _started;
+    static Task _ready = Task.CompletedTask;
+    static bool _readyStarted;
 
-    /// <summary>Nạp danh sách đã lưu ở luồng nền (không chặn lúc mở app), rồi tải bản mới nếu đã cũ.</summary>
+    /// <summary>
+    /// Danh sách đã nạp xong (từ bản lưu trên máy hoặc bản kèm bộ cài). Trước lúc đó trình duyệt giữ
+    /// điều hướng lại chờ, để lần mở đầu sau khi cài / nâng cấp không lọt trang nào.
+    /// </summary>
+    public static bool IsReady => !_readyStarted || _ready.IsCompleted;
+    public static Task Ready => _ready;
+
+    /// <summary>Danh sách kèm bộ cài (tải lúc dựng bản, nén trong Assets\webfilter.zip).</summary>
+    static string SnapshotFile => Path.Combine(AppContext.BaseDirectory, "Assets", "webfilter.zip");
+    public static bool HasSnapshot => File.Exists(SnapshotFile);
+
+    /// <summary>Chỉ dùng khi tự kiểm: không tải danh sách trên mạng (giả lập máy khách mất mạng / mạng chậm).</summary>
+    public static bool OfflineForTest { get; set; }
+
+    static bool _lastUpdateFailed;
+
+    /// <summary>
+    /// Nạp danh sách ở luồng nền ngay lúc mở app: bản đã lưu trên máy, không có thì bản kèm bộ cài
+    /// (máy vừa cài / vừa nâng cấp). Sau đó tải bản mới trên mạng nếu đã cũ; tải hỏng thì 10 phút thử lại,
+    /// app mở lâu thì vài giờ kiểm tra một lần.
+    /// </summary>
     public static void StartInBackground()
     {
         if (Interlocked.Exchange(ref _started, 1) == 1)
             return;
+        _readyStarted = true;
+        _ready = Task.Run(LoadLocal);
         _ = Task.Run(async () =>
         {
+            await _ready;
+            while (true)
+            {
+                if (!OfflineForTest && (ListCount == 0 || _lastUpdateFailed || DateTime.Now - ListDate > RefreshEvery))
+                    _lastUpdateFailed = await UpdateAsync() < 0;
+                await Task.Delay(_lastUpdateFailed || ListCount == 0 ? TimeSpan.FromMinutes(10) : TimeSpan.FromHours(6));
+            }
+        });
+    }
+
+    static void LoadLocal()
+    {
+        // Chỉ dùng khi tự kiểm: giả lập máy chậm, danh sách nạp lâu.
+        if (int.TryParse(Environment.GetEnvironmentVariable("HD_TEST_FILTER_DELAY_MS"), out var slowMs) && slowMs is > 0 and <= 30000)
+            Thread.Sleep(slowMs);
+        _ = Learned.Count;
+        try
+        {
+            var adult = ReadCache(Category.Adult);
+            var gambling = ReadCache(Category.Gambling);
+            var scam = ReadCache(Category.Scam);
+            if (adult.Length > 0 && gambling.Length > 0 && scam.Length > 0)
+            {
+                _adult = adult;
+                _gambling = gambling;
+                _scam = scam;
+                ListDate = File.GetLastWriteTime(CacheFile(Category.Scam));
+                LastLoadSource = "bản lưu";
+                DebugLog?.Invoke("nạp bản lưu trên máy: " + ListSummary);
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            DebugLog?.Invoke("bản lưu hỏng: " + ex.Message);
+        }
+        LoadSnapshot();
+    }
+
+    /// <summary>Nạp danh sách kèm bộ cài. Trả về số tên miền (0 nếu bộ cài không có).</summary>
+    public static int LoadSnapshot()
+    {
+        try
+        {
+            if (!File.Exists(SnapshotFile))
+            {
+                DebugLog?.Invoke("bộ cài không có danh sách kèm theo");
+                return 0;
+            }
+            var lists = new Dictionary<Category, List<ulong>> { [Category.Adult] = [], [Category.Gambling] = [], [Category.Scam] = [] };
+            using (var zip = System.IO.Compression.ZipFile.OpenRead(SnapshotFile))
+            {
+                foreach (var entry in zip.Entries)
+                {
+                    var cat = entry.Name.StartsWith("adult", StringComparison.OrdinalIgnoreCase) ? Category.Adult
+                        : entry.Name.StartsWith("gambling", StringComparison.OrdinalIgnoreCase) ? Category.Gambling
+                        : entry.Name.StartsWith("scam", StringComparison.OrdinalIgnoreCase) ? Category.Scam
+                        : Category.None;
+                    if (cat == Category.None || entry.Length > MaxListBytes)
+                        continue;
+                    using var reader = new StreamReader(entry.Open());
+                    ParseInto(lists[cat], reader.ReadToEnd());
+                }
+            }
+            var adult = SortDistinct(lists[Category.Adult]);
+            var gambling = SortDistinct(lists[Category.Gambling]);
+            var scam = SortDistinct(lists[Category.Scam]);
+            if (adult.Length + gambling.Length + scam.Length == 0)
+                return 0;
+            if (adult.Length > 0) _adult = adult;
+            if (gambling.Length > 0) _gambling = gambling;
+            if (scam.Length > 0) _scam = scam;
+            ListDate = File.GetLastWriteTime(SnapshotFile);
             try
             {
-                _adult = ReadCache(Category.Adult);
-                _gambling = ReadCache(Category.Gambling);
-                _scam = ReadCache(Category.Scam);
-                var f = CacheFile(Category.Scam);
-                ListDate = File.Exists(f) ? File.GetLastWriteTime(f) : DateTime.MinValue;
+                Directory.CreateDirectory(CacheDir);
+                if (adult.Length > 0) WriteCache(Category.Adult, adult);
+                if (gambling.Length > 0) WriteCache(Category.Gambling, gambling);
+                if (scam.Length > 0) WriteCache(Category.Scam, scam);
             }
             catch
             {
             }
-            if (ListCount == 0 || DateTime.Now - ListDate > RefreshEvery)
-                await UpdateAsync();
-        });
+            LastLoadSource = "bộ cài";
+            DebugLog?.Invoke("nạp danh sách kèm bộ cài: " + ListSummary);
+            return ListCount;
+        }
+        catch (Exception ex)
+        {
+            DebugLog?.Invoke("danh sách kèm bộ cài hỏng: " + ex.Message);
+            return 0;
+        }
+    }
+
+    /// <summary>Chỉ dùng khi tự kiểm: xoá danh sách đang nạp và bản lưu, như máy vừa cài / vừa nâng cấp từ bản cũ.</summary>
+    public static void ResetForTest(bool deleteCache)
+    {
+        _adult = [];
+        _gambling = [];
+        _scam = [];
+        ListDate = DateTime.MinValue;
+        LastLoadSource = "";
+        if (deleteCache)
+            foreach (var c in new[] { Category.Adult, Category.Gambling, Category.Scam })
+                try { File.Delete(CacheFile(c)); } catch { }
+        _started = 0;
+    }
+
+    /// <summary>Chỉ dùng khi tự kiểm: giữ trạng thái "chưa nạp xong" tới khi <paramref name="gate"/> xong.</summary>
+    public static void HoldReadyForTest(Task gate)
+    {
+        // Như máy vừa mở app: danh sách trống, đang nạp; gate xong thì nạp (bản lưu / bộ cài).
+        ResetForTest(deleteCache: false);
+        _readyStarted = true;
+        _ready = Task.Run(async () => { await gate; LoadLocal(); });
+    }
+
+    /// <summary>Chỉ danh sách gốc kèm mã và từ khoá (không tính danh sách tải về): tự kiểm dùng để chọn tên miền thử.</summary>
+    public static bool MatchesBuiltIn(string host) => CheckHostCore(host, useLists: false) != Category.None;
+
+    /// <summary>Lấy ngẫu nhiên vài tên miền trong danh sách kèm bộ cài (tự kiểm dùng).</summary>
+    public static List<(string Host, Category Cat)> SampleSnapshot(int perCategory, int seed)
+    {
+        var result = new List<(string, Category)>();
+        if (!File.Exists(SnapshotFile))
+            return result;
+        var rnd = new Random(seed);
+        using var zip = System.IO.Compression.ZipFile.OpenRead(SnapshotFile);
+        foreach (var entry in zip.Entries)
+        {
+            var cat = entry.Name.StartsWith("adult") ? Category.Adult : entry.Name.StartsWith("gambling") ? Category.Gambling : entry.Name.StartsWith("scam") ? Category.Scam : Category.None;
+            if (cat == Category.None)
+                continue;
+            using var reader = new StreamReader(entry.Open());
+            var lines = reader.ReadToEnd().Split('\n').Select(l => l.Trim().TrimStart('*', '.'))
+                .Where(l => l.Length > 3 && l[0] != '#' && l.Contains('.') && !System.Net.IPAddress.TryParse(l, out _) && l.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-'))
+                .ToList();
+            for (var i = 0; i < perCategory && lines.Count > 0; i++)
+                result.Add((lines[rnd.Next(lines.Count)], cat));
+        }
+        return result;
     }
 
     /// <summary>Tải lại mọi danh sách. Trả về tổng số tên miền, hoặc -1 nếu không tải được nguồn nào.</summary>
+    static readonly SemaphoreSlim UpdateGate = new(1, 1);
+
+    /// <summary>Nguồn của danh sách đang dùng: "bản lưu", "bộ cài" hoặc "mạng" (tự kiểm tra đọc).</summary>
+    public static string LastLoadSource { get; private set; } = "";
+
+    /// <summary>Chỉ dùng khi tự kiểm: chờ lượt tải danh sách đang chạy (nếu có) xong.</summary>
+    public static async Task WaitIdleForTest()
+    {
+        await UpdateGate.WaitAsync();
+        UpdateGate.Release();
+    }
+
     public static async Task<int> UpdateAsync()
     {
+        await UpdateGate.WaitAsync();
+        try
+        {
+            return await UpdateCoreAsync();
+        }
+        finally
+        {
+            UpdateGate.Release();
+        }
+    }
+
+    static async Task<int> UpdateCoreAsync()
+    {
+        if (OfflineForTest)
+            return -1;
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(90) };
@@ -172,6 +432,7 @@ public static class WebFilter
                 }
             }
             ListDate = DateTime.Now;
+            LastLoadSource = "mạng";
             return ListCount;
         }
         catch (Exception ex)
@@ -304,12 +565,14 @@ public static class WebFilter
     {
         if (string.IsNullOrEmpty(url) || !Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
             return Category.None;
-        if (u.HostNameType != UriHostNameType.Dns)
+        if (u.HostNameType is not (UriHostNameType.Dns or UriHostNameType.Basic))
             return Category.None;
         return CheckHost(u.IdnHost);
     }
 
-    public static Category CheckHost(string host)
+    public static Category CheckHost(string host) => CheckHostCore(host, useLists: true);
+
+    static Category CheckHostCore(string host, bool useLists)
     {
         host = host.TrimEnd('.').ToLowerInvariant();
         if (host.Length == 0 || !host.Contains('.'))
@@ -334,16 +597,20 @@ public static class WebFilter
             foreach (var (l, cat) in Labels)
                 if (label == l)
                     return cat;
+        if (HasAdultWord(host))
+            return Category.Adult;
 
         span = host.AsSpan();
         while (true)
         {
             var h = Hash(span);
-            if (Array.BinarySearch(BaseAdultHashes, h) >= 0 || Array.BinarySearch(_adult, h) >= 0)
+            if (useLists && _learned is { Count: > 0 } learned && learned.Contains(span.ToString()))
                 return Category.Adult;
-            if (Array.BinarySearch(BaseGamblingHashes, h) >= 0 || Array.BinarySearch(_gambling, h) >= 0)
+            if (Array.BinarySearch(BaseAdultHashes, h) >= 0 || (useLists && Array.BinarySearch(_adult, h) >= 0))
+                return Category.Adult;
+            if (Array.BinarySearch(BaseGamblingHashes, h) >= 0 || (useLists && Array.BinarySearch(_gambling, h) >= 0))
                 return Category.Gambling;
-            if (Array.BinarySearch(_scam, h) >= 0)
+            if (useLists && Array.BinarySearch(_scam, h) >= 0)
                 return Category.Scam;
             var dot = span.IndexOf('.');
             if (dot < 0 || span[(dot + 1)..].IndexOf('.') < 0)
@@ -353,11 +620,74 @@ public static class WebFilter
         return Category.None;
     }
 
+    /// <summary>
+    /// Chữ "sex" nằm trong tên miền (sextop1, phimsexhay...) hoặc nhãn bắt đầu bằng "jav" (javmost...): chặn,
+    /// trừ các chữ quen thuộc có chứa nó (Essex, Sussex, Middlesex, unisex, java, javascript).
+    /// </summary>
+    static bool HasAdultWord(string host)
+    {
+        var i = host.IndexOf("sex", StringComparison.Ordinal);
+        while (i >= 0)
+        {
+            var ok = (i >= 1 && host[i - 1] == 's') /* essex, sussex, wessex, middlesex */ ||
+                     (i >= 3 && string.CompareOrdinal(host, i - 3, "uni", 0, 3) == 0) /* unisex */;
+            if (!ok)
+                return true;
+            i = host.IndexOf("sex", i + 3, StringComparison.Ordinal);
+        }
+        // Nhãn bắt đầu bằng "jav" (javhd, javmost, jav-guru...), trừ java, javascript, javelin, javier.
+        foreach (var label in host.Split('.', '-'))
+            if (label.StartsWith("jav", StringComparison.Ordinal) && !label.StartsWith("java", StringComparison.Ordinal) &&
+                !label.StartsWith("jave", StringComparison.Ordinal) && !label.StartsWith("javi", StringComparison.Ordinal))
+                return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Tìm kiếm luôn ở chế độ an toàn (Google SafeSearch, Bing, DuckDuckGo): ẩn ảnh, video đồi trụy trong kết quả.
+    /// Trả về địa chỉ đã thêm tham số an toàn; null nếu không cần đổi.
+    /// </summary>
+    public static string? ForceSafeSearch(string? url)
+    {
+        if (string.IsNullOrEmpty(url) || !Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
+            return null;
+        var host = u.IdnHost.ToLowerInvariant();
+        var path = u.AbsolutePath.ToLowerInvariant();
+        string? key = null, value = null;
+        if ((host.StartsWith("www.google.") || host.StartsWith("google.")) && IsGoogleTld(host) && (path == "/search" || path.StartsWith("/images")))
+            (key, value) = ("safe", "active");
+        else if ((host == "www.bing.com" || host == "bing.com" || host == "cn.bing.com") && (path.StartsWith("/search") || path.StartsWith("/images") || path.StartsWith("/videos")))
+            (key, value) = ("adlt", "strict");
+        else if ((host == "duckduckgo.com" || host == "www.duckduckgo.com" || host == "html.duckduckgo.com") && (path == "/" || path.StartsWith("/html")) && u.Query.Contains("q="))
+            (key, value) = ("kp", "1");
+        if (key == null)
+            return null;
+        var query = u.Query.TrimStart('?');
+        var parts = query.Length == 0 ? new List<string>() : query.Split('&').ToList();
+        var want = key + "=" + value;
+        if (parts.Count(p => p.Split('=')[0].Equals(key, StringComparison.OrdinalIgnoreCase)) == 1 && parts.Contains(want))
+            return null;
+        parts.RemoveAll(p => p.Split('=')[0].Equals(key, StringComparison.OrdinalIgnoreCase));
+        parts.Add(want);
+        return u.GetLeftPart(UriPartial.Path) + "?" + string.Join("&", parts) + u.Fragment;
+    }
+
+    static bool IsGoogleTld(string host)
+    {
+        var rest = host.StartsWith("www.") ? host[4..] : host;
+        rest = rest["google.".Length..];
+        return rest is "com" or "com.vn" or "vn" || (rest.Length <= 6 && rest.All(c => char.IsAsciiLetter(c) || c == '.'));
+    }
+
     /// <summary>Trang báo chặn của Trình duyệt HD.</summary>
+    static int _blockSeq;
+
     public static string BlockPageUrl(string blockedUrl, Category cat)
     {
         var host = Uri.TryCreate(blockedUrl, UriKind.Absolute, out var u) ? u.IdnHost : "";
-        return $"https://{App.NewTabHost}/blocked.html#c={(int)cat}&h={Uri.EscapeDataString(host)}";
+        // Thêm số thứ tự để mỗi lần chặn là một lần mở trang mới: nếu chỉ đổi phần sau dấu #, đang ở trang chặn này
+        // mà mở trang xấu khác thì WebView2 coi là cùng trang, có lúc không đổi gì (vẫn hiện lý do của trang trước).
+        return $"https://{App.NewTabHost}/blocked.html?n={Interlocked.Increment(ref _blockSeq)}#c={(int)cat}&h={Uri.EscapeDataString(host)}";
     }
 
     public static bool IsBlockPage(string? url) =>

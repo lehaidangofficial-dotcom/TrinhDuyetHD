@@ -10,7 +10,7 @@
     <RootNamespace>HDBrowser</RootNamespace>
     <ApplicationIcon>Assets\hd.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.20</Version>
+    <Version>1.0.21</Version>
     <Product>Trình duyệt HD</Product>
     <Company>HD</Company>
     <Description>Trình duyệt HD – nhẹ, tiết kiệm RAM, chặn quảng cáo</Description>
@@ -47,5 +47,40 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
+
+  <!--
+    Danh sách chặn trang đồi trụy / cờ bạc / lừa đảo kèm sẵn trong bộ cài (Assets\webfilter.zip): máy vừa cài hoặc
+    vừa nâng cấp chặn được ngay từ lần mở đầu, không phải chờ tải trên mạng. Tải lúc dựng bản; tải hỏng thì vẫn
+    dựng được (app tự tải khi chạy). Đặt HdSkipWebFilterSnapshot=true để bỏ qua.
+  -->
+  <PropertyGroup>
+    <HdWebFilterDir>$(BaseIntermediateOutputPath)webfilter\</HdWebFilterDir>
+    <HdWebFilterZip>$(BaseIntermediateOutputPath)webfilter.zip</HdWebFilterZip>
+    <HdHagezi>https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/</HdHagezi>
+    <HdHageziMirror>https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/</HdHageziMirror>
+  </PropertyGroup>
+  <Target Name="HdWebFilterSnapshot" BeforeTargets="BeforeBuild" Condition="'$(HdSkipWebFilterSnapshot)' != 'true'">
+    <ItemGroup>
+      <HdWebFilterList Include="adult.txt" Url="$(HdHagezi)nsfw-onlydomains.txt" Mirror="$(HdHageziMirror)nsfw-onlydomains.txt" />
+      <HdWebFilterList Include="gambling.txt" Url="$(HdHagezi)gambling-onlydomains.txt" Mirror="$(HdHageziMirror)gambling-onlydomains.txt" />
+      <HdWebFilterList Include="scam-fake.txt" Url="$(HdHagezi)fake-onlydomains.txt" Mirror="$(HdHageziMirror)fake-onlydomains.txt" />
+      <HdWebFilterList Include="scam-tif.txt" Url="$(HdHagezi)tif.medium-onlydomains.txt" Mirror="$(HdHageziMirror)tif.medium-onlydomains.txt" />
+    </ItemGroup>
+    <MakeDir Directories="$(HdWebFilterDir)" />
+    <DownloadFile Condition="!Exists('$(HdWebFilterZip)')" SourceUrl="%(HdWebFilterList.Url)" DestinationFolder="$(HdWebFilterDir)"
+                  DestinationFileName="%(HdWebFilterList.Identity)" Retries="4" RetryDelayMilliseconds="8000" ContinueOnError="true" />
+    <!-- GitHub raw hay trả 503 khi đông: tải lại từ bản sao jsDelivr cho tệp nào còn thiếu. -->
+    <DownloadFile Condition="!Exists('$(HdWebFilterZip)') And !Exists('$(HdWebFilterDir)%(HdWebFilterList.Identity)')" SourceUrl="%(HdWebFilterList.Mirror)" DestinationFolder="$(HdWebFilterDir)"
+                  DestinationFileName="%(HdWebFilterList.Identity)" Retries="4" RetryDelayMilliseconds="8000" ContinueOnError="true" />
+    <ZipDirectory Condition="!Exists('$(HdWebFilterZip)') And Exists('$(HdWebFilterDir)adult.txt') And Exists('$(HdWebFilterDir)gambling.txt') And Exists('$(HdWebFilterDir)scam-tif.txt')"
+                  SourceDirectory="$(HdWebFilterDir)" DestinationFile="$(HdWebFilterZip)" Overwrite="true" />
+    <ItemGroup Condition="Exists('$(HdWebFilterZip)')">
+      <Content Include="$(HdWebFilterZip)" Link="Assets\webfilter.zip">
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </Content>
+    </ItemGroup>
+    <Warning Condition="!Exists('$(HdWebFilterZip)')" Text="Không tải được danh sách chặn web để kèm bộ cài; app sẽ tự tải khi chạy." />
+  </Target>
 
 </Project>

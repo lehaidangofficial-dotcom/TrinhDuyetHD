@@ -24,7 +24,6 @@ public partial class MainWindow : Window
 
     readonly Dictionary<BrowserTab, Border> _headers = [];
     readonly List<string> _closedTabUrls = [];
-    readonly DispatcherTimer _memoryTimer = new() { Interval = TimeSpan.FromSeconds(10) };
     int _trimTicks;
     readonly string? _startUrl;
     FileStream? _incognitoLock;
@@ -86,7 +85,6 @@ public partial class MainWindow : Window
         if (!Edition.VideoDownload)
             VideoButton.Visibility = Visibility.Collapsed;
         RenderBookmarks();
-        UpdateVnButton();
         StartupTrace.Mark("nút AI xong");
         // Bắt đầu tạo tab ngay khi cửa sổ có HWND, không chờ vẽ xong khung hình đầu tiên.
         SourceInitialized += (s, _) => OnLoaded(s, new RoutedEventArgs());
@@ -97,7 +95,6 @@ public partial class MainWindow : Window
         UpdateMaxButton();
         SleepTimer.Tick += async (_, _) =>
         {
-            SaveSession(background: true);
             await SleepIdleTabsAsync();
             // Cứ ~5 phút, khi cửa sổ không phải đang dùng: dọn rác bộ nhớ .NET (không chặn giao diện).
             if (++_trimTicks >= 10)
@@ -107,7 +104,6 @@ public partial class MainWindow : Window
                     WorkingSetTrim.Trim();
             }
         };
-        _memoryTimer.Tick += (_, _) => UpdateMemoryText();
         DownloadService.Added += OnDownloadAdded;
     }
 
@@ -133,75 +129,16 @@ public partial class MainWindow : Window
             Close();
             return;
         }
-        if (!await RestoreSessionAsync())
-            await NewTabAsync(_startUrl);
-        if (App.Settings.ShowAiPanel && !IsIncognito)
-            ShowAiPanel(true);
+        // Mỗi lần mở là trình duyệt mới: một tab mới, không mở lại tab cũ; thanh AI đóng, chỉ tạo khi bấm mở.
+        await NewTabAsync(_startUrl);
         SleepTimer.Start();
-        _memoryTimer.Start();
-        UpdateMemoryText();
-    }
-
-    static bool _sessionRestored;
-
-    /// <summary>Mở lại các tab của lần trước (chỉ cửa sổ thường đầu tiên, khi không mở kèm địa chỉ).</summary>
-    async Task<bool> RestoreSessionAsync()
-    {
-        if (IsIncognito || _startUrl != null || _sessionRestored)
-            return false;
-        _sessionRestored = true;
-        var session = Session.Load();
-        if (session == null || session.Tabs.Count == 0)
-            return false;
-        var active = Math.Clamp(session.Active, 0, session.Tabs.Count - 1);
-        // Tab đang xem tải trước tiên, các tab khác chỉ tạo tiêu đề.
-        var first = await NewTabAsync(session.Tabs[active].Url);
-        await first.RestoreVolumeAsync(session.Tabs[active].Volume, session.Tabs[active].Muted);
-        for (var i = 0; i < session.Tabs.Count; i++)
-        {
-            if (i == active)
-                continue;
-            var tab = new BrowserTab(this);
-            tab.InitLazy(session.Tabs[i].Url, session.Tabs[i].Title, session.Tabs[i].Volume, session.Tabs[i].Muted);
-            var index = i < active ? Tabs.IndexOf(first) : Tabs.Count;
-            Tabs.Insert(index, tab);
-            tab.Changed += OnTabChanged;
-            var header = BuildHeader(tab);
-            _headers[tab] = header;
-            TabStrip.Children.Insert(index, header);
-            UpdateHeader(tab);
-        }
-        LayoutTabs();
-        return true;
-    }
-
-    /// <summary>Ghi lại các tab đang mở (gọi định kỳ và khi đóng cửa sổ).</summary>
-    public void SaveSession(bool background = false)
-    {
-        if (IsIncognito || Tabs.Count == 0)
-            return;
-        var s = new Session { Active = Math.Max(0, Active != null ? Tabs.IndexOf(Active) : 0) };
-        foreach (var t in Tabs)
-            s.Tabs.Add(new SessionTab
-            {
-                Url = t.IsNewTabPage ? "" : t.Url,
-                Title = t.IsNewTabPage ? "" : t.Title,
-                Volume = t.Volume,
-                Muted = t.IsMuted,
-            });
-        if (background)
-            s.SaveInBackground();
-        else
-            s.Save();
     }
 
     void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        SaveSession();
         StopTongListening();
         DownloadService.Added -= OnDownloadAdded;
         SleepTimer.Stop();
-        _memoryTimer.Stop();
         if (!IsIncognito)
         {
             var s = App.Settings;
@@ -517,7 +454,7 @@ public partial class MainWindow : Window
         {
             icon.Visibility = Visibility.Collapsed;
             glyph.Visibility = Visibility.Visible;
-            glyph.Text = ""; // đang tải
+            glyph.Text = "\ue72c"; // đang tải: vòng xoay
         }
         else if (tab.IsNewTabPage || tab.Favicon == null)
         {
@@ -532,6 +469,7 @@ public partial class MainWindow : Window
             icon.Source = tab.Favicon;
             glyph.Visibility = Visibility.Collapsed;
         }
+        SetSpinning(glyph, tab.IsLoading && !tab.IsSleeping);
         icon.Opacity = tab.IsSleeping ? 0.45 : 1;
         title.Opacity = tab.IsSleeping ? 0.6 : 1;
         sleep.Visibility = tab.IsSleeping ? Visibility.Visible : Visibility.Collapsed;
@@ -542,6 +480,28 @@ public partial class MainWindow : Window
         audio.Content = tab.IsMuted ? "" : "";
         audio.ToolTip = tab.IsMuted ? "Bật tiếng tab" : "Tắt tiếng tab";
     }
+
+    /// <summary>Cho biểu tượng xoay tròn liên tục (đang tải) hoặc dừng xoay. Chỉ bắt đầu / dừng khi trạng thái đổi.</summary>
+    static void SetSpinning(FrameworkElement el, bool on)
+    {
+        if (el.Tag is bool cur && cur == on)
+            return;
+        el.Tag = on;
+        el.RenderTransformOrigin = new Point(0.5, 0.5);
+        if (el.RenderTransform is not RotateTransform rt || rt.IsFrozen)
+            el.RenderTransform = rt = new RotateTransform();
+        if (on)
+            rt.BeginAnimation(RotateTransform.AngleProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(0, 360, TimeSpan.FromSeconds(0.9)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });
+        else
+        {
+            rt.BeginAnimation(RotateTransform.AngleProperty, null);
+            rt.Angle = 0;
+        }
+    }
+
+    /// <summary>Biểu tượng tải lại đang xoay (tự kiểm tra đọc).</summary>
+    public bool ReloadSpinning => ReloadGlyph.Tag is true;
 
     static ImageSource? _logo16;
     static ImageSource Logo16 => _logo16 ??= new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/logo-32.png"));
@@ -618,8 +578,9 @@ public partial class MainWindow : Window
             return;
         BackButton.IsEnabled = t.Core?.CanGoBack ?? false;
         ForwardButton.IsEnabled = t.Core?.CanGoForward ?? false;
-        ReloadButton.Content = t.IsLoading ? "" : "";
-        ReloadButton.ToolTip = t.IsLoading ? "Dừng tải" : "Tải lại (F5)";
+        // Đang tải: biểu tượng tải lại xoay tròn (như Chrome); bấm lúc đó là dừng tải.
+        SetSpinning(ReloadGlyph, t.IsLoading && !t.IsSleeping);
+        ReloadButton.ToolTip = t.IsLoading ? "Đang tải… bấm để dừng" : "Tải lại (F5)";
         if (!AddressBox.IsKeyboardFocused)
             AddressBox.Text = t.IsNewTabPage ? "" : t.Url;
         AddressHint.Visibility = AddressBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -637,7 +598,6 @@ public partial class MainWindow : Window
         ShieldIcon.SetResourceReference(TextBlock.ForegroundProperty, App.Settings.AdBlockEnabled ? "GoodBrush" : "SubTextBrush");
         VideoButton.IsEnabled = !t.IsNewTabPage && (t.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || t.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
         UpdateTongButton(t);
-        UpdateTranslateButton(t);
         VolumeButton.Content = t.IsMuted ? "" : t.Volume < 0.01 ? "" : "";
         StatusText.Text = !string.IsNullOrEmpty(t.StatusText) ? t.StatusText : t.IsLoading ? "Đang tải…" : "";
         var title = t.IsNewTabPage ? "Tab mới" : t.Title;
@@ -693,7 +653,7 @@ public partial class MainWindow : Window
 
     void Address_GotFocus(object sender, KeyboardFocusChangedEventArgs e) => AddressBox.SelectAll();
 
-    // Dòng gợi ý ẩn ngay khi ô có chữ (kể cả khi đang gõ, dán, hay bộ gõ tiếng Việt đang soạn chữ).
+    // Dòng gợi ý ẩn ngay khi ô có chữ (kể cả khi đang gõ, dán, hay bộ gõ của máy đang soạn chữ).
     void Address_TextChanged(object sender, TextChangedEventArgs e) =>
         AddressHint.Visibility = AddressBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -732,7 +692,6 @@ public partial class MainWindow : Window
         if (Active != null && VolumePopup.IsOpen)
         {
             await Active.SetVolumeAsync(e.NewValue / 100);
-            SaveSession();
         }
     }
 
@@ -810,7 +769,6 @@ public partial class MainWindow : Window
         m.Items.Add(Item("Lưu trang đọc ngoại tuyến", "", () => _ = SavePageOfflineAsync(), "Ctrl+Shift+O"));
         m.Items.Add(Item(Edition.Sync ? "Mật khẩu đã lưu, đồng bộ…" : "Mật khẩu đã lưu…", "", () => PasswordsWindow.ShowFor(this)));
         m.Items.Add(Item("Nhập dữ liệu từ Chrome, Cốc Cốc…", "", () => new ImportWindow(this).ShowDialog()));
-        m.Items.Add(Item("Dịch trang sang tiếng Việt", "", ToggleTranslate));
         m.Items.Add(Item("Hình trong hình (PiP)", "", () => _ = TogglePictureInPictureAsync(), "Ctrl+Shift+P"));
         m.Items.Add(Item("Tải xuống", "", () => DownloadsWindow.ShowFor(this), "Ctrl+J"));
         m.Items.Add(Item("Tiện ích mở rộng (Chrome Web Store)", "", () => ExtensionsWindow.ShowFor(this)));
@@ -826,7 +784,6 @@ public partial class MainWindow : Window
         {
             foreach (var t in Tabs.Where(t => !t.IsActive).ToList())
                 await t.SleepAsync(true);
-            UpdateMemoryText();
         }));
         m.Items.Add(new Separator());
         m.Items.Add(Item(App.Settings.DarkTheme ? "Giao diện sáng" : "Giao diện tối", App.Settings.DarkTheme ? "" : "", () =>
@@ -892,14 +849,12 @@ public partial class MainWindow : Window
             AiColumn.Width = new GridLength(0);
             AiPanel.Visibility = Visibility.Collapsed;
             foreach (var (view, _) in _aiViews.Values)
+            {
                 SetAiViewLow(view, true);
+                _ = SuspendAiViewAsync(view); // ẩn thanh AI: khung AI ngủ (giữ nguyên cuộc trò chuyện), trả RAM
+            }
         }
         AiButton.SetResourceReference(ForegroundProperty, show ? "AccentBrush" : "TextBrush");
-        if (!IsIncognito)
-        {
-            App.Settings.ShowAiPanel = show;
-            App.Settings.Save();
-        }
     }
 
     public Task? AiReady { get; private set; }
@@ -927,13 +882,33 @@ public partial class MainWindow : Window
                 continue;
             view.Visibility = Visibility.Hidden;
             SetAiViewLow(view, true);
+            _ = SuspendAiViewAsync(view);
         }
         entry.View.Visibility = Visibility.Visible;
+        try { if (entry.View.CoreWebView2?.IsSuspended == true) entry.View.CoreWebView2.Resume(); } catch { }
         SetAiViewLow(entry.View, false);
         _aiView = entry.View;
         AiReady = entry.Ready;
         AiHint.Visibility = entry.View.CoreWebView2 == null ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    /// <summary>Khung AI đang ẩn: cho ngủ (dừng chạy mã trang, giảm RAM). Hiện lại là chạy tiếp đúng chỗ cũ.</summary>
+    static async Task SuspendAiViewAsync(WebView2 view)
+    {
+        try
+        {
+            await Task.Delay(1500); // để trang kịp lưu nháp đang gõ
+            var core = view.CoreWebView2;
+            if (core != null && !core.IsSuspended && !view.IsVisible)
+                await core.TrySuspendAsync();
+        }
+        catch
+        {
+        }
+    }
+
+    /// <summary>Số khung AI đang ngủ (tự kiểm tra đọc).</summary>
+    public int AiViewsSuspended => _aiViews.Values.Count(v => v.View.CoreWebView2?.IsSuspended == true);
 
     static void SetAiViewLow(WebView2 view, bool low)
     {
@@ -1322,22 +1297,6 @@ public partial class MainWindow : Window
                     await victim.DiscardAsync();
             }
         }
-        UpdateMemoryText();
-    }
-
-    public void UpdateMemoryText()
-    {
-        if (WindowState == WindowState.Minimized && MemoryText.Text.Length > 0)
-            return;
-        var total = Memory.TotalMb();
-        var sleeping = Tabs.Count(t => t.IsSleeping);
-        var saved = Tabs.Sum(t => t.SavedMb);
-        var text = $"RAM {total:0} MB";
-        if (sleeping > 0)
-            text += $" · {sleeping} tab đang ngủ · tiết kiệm ~{saved:0} MB";
-        if (App.Settings.RamLimitMb > 0)
-            text += $" · giới hạn {App.Settings.RamLimitMb} MB";
-        MemoryText.Text = text;
     }
 
     // ---------------------------------------------------------------- Phím tắt, toàn màn hình, giao diện
