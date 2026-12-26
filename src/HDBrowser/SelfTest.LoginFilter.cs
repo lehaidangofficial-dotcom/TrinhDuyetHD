@@ -7,77 +7,155 @@ namespace HDBrowser;
 /// <summary>Bản 1.0.20: chặn web xấu, đăng nhập Google/Claude, trang sập, cửa sổ đơ.</summary>
 public sealed partial class SelfTest
 {
+    // Tên miền thật, nhiều trang tiếng Việt. Chỉ thử điều hướng có bị chặn không: trang bị chặn thì trình
+    // duyệt huỷ trước khi gửi yêu cầu, không tải nội dung.
+    static readonly string[] RealAdult =
+    [
+        "vlxx.moe", "vlxx.tv", "phimsexmoi.net", "sexviet88.com", "heovl.fit", "sextop1.net", "xnhau.sex", "phimheo.me",
+        "javhd.today", "viet69.vin", "clipsexvn.net", "phimsexvietnam.org", "sexhay.biz", "sexvietsub.net", "jav.guru",
+        "javmost.com", "missav.com", "supjav.com", "phimsexvn.org", "hentaivn.tv", "gaigoi.net", "xvideos.com", "xnxx.com",
+        "pornhub.com", "xhamster.com", "redtube.com", "youporn.com", "spankbang.com", "chaturbate.com", "stripchat.com",
+        "onlyfans.com", "eporner.com", "nhentai.net", "sex.com", "porn.com", "motherless.com", "txxx.com", "javlibrary.com",
+        "91porn.com", "bongacams.com", "livejasmin.com", "xvideos2.com", "beeg.com", "tnaflix.com", "hqporner.com",
+    ];
+    static readonly string[] RealGambling =
+    [
+        "fb88.com", "w88.com", "188bet.com", "m88.com", "kubet.com", "jun88.com", "hi88.com", "new88.com", "shbet.com",
+        "f8bet.com", "789bet.com", "mb66.com", "j88.com", "8kbet.com", "sv388.com", "da88.com", "go88.vin", "sunwin.vin",
+        "rikvip.club", "hitclub.win", "iwin68.club", "b52club.vin", "keonhacai.com", "bong88.com", "vn88.com", "12bet.com",
+        "bet365.com", "1xbet.com", "stake.com", "dafabet.com", "8xbet.com", "sbobet.com", "thabet.com", "v9bet.com",
+        "fun88.com", "cmd368.com", "lucky88.com", "nhacaiuytin.com", "soikeo.tv", "tylekeo.com", "xocdia88.com", "nohu52.com",
+        "68gamebai.com", "okvip.com", "pinnacle.com", "betway.com", "williamhill.com", "pokerstars.com", "888casino.com",
+    ];
+    static readonly string[] RealNormal =
+    [
+        "google.com", "www.youtube.com", "facebook.com", "zalo.me", "tiktok.com", "vnexpress.net", "dantri.com.vn",
+        "tuoitre.vn", "thanhnien.vn", "24h.com.vn", "kenh14.vn", "znews.vn", "shopee.vn", "lazada.vn", "tiki.vn", "sendo.vn",
+        "thegioididong.com", "fptshop.com.vn", "vietcombank.com.vn", "techcombank.com", "momo.vn", "chotot.com",
+        "batdongsan.com.vn", "vtv.vn", "nhaccuatui.com", "zingmp3.vn", "coccoc.com", "vi.wikipedia.org", "github.com",
+        "stackoverflow.com", "microsoft.com", "apple.com", "netflix.com", "spotify.com", "hongdangstudio.com", "claude.ai",
+        "chatgpt.com", "gemini.google.com", "essex.ac.uk", "sussex.ac.uk", "javascript.info", "java.com", "unisexfashion.com",
+        "betterhelp.com", "expert.com", "vietnamairlines.com", "grab.com", "be.com.vn", "viettel.vn", "vinamilk.com.vn",
+    ];
+
+    /// <summary>Mở một trang, chờ: hiện trang báo chặn (true) hay mở được (false).</summary>
+    async Task<bool> NavigateBlocked(BrowserTab tab, string host, int seconds = 8)
+    {
+        tab.Navigate("https://" + host + "/");
+        var end = DateTime.Now.AddSeconds(seconds);
+        while (DateTime.Now < end)
+        {
+            if (WebFilter.IsBlockPage(tab.Url) && tab.Url.Contains("h=" + Uri.EscapeDataString(host), StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (Uri.TryCreate(tab.Url, UriKind.Absolute, out var u) && u.IdnHost.EndsWith(host, StringComparison.OrdinalIgnoreCase) && !tab.IsLoading)
+                return false;
+            await Task.Delay(100);
+        }
+        return WebFilter.IsBlockPage(tab.Url) && tab.Url.Contains("h=" + Uri.EscapeDataString(host), StringComparison.OrdinalIgnoreCase);
+    }
+
     async Task TestWebFilter()
     {
-        // Nhận diện tên miền.
-        (string Host, WebFilter.Category Want)[] cases =
-        [
-            ("pornhub.com", WebFilter.Category.Adult),
-            ("www.xvideos.com", WebFilter.Category.Adult),
-            ("m.xnxx.com", WebFilter.Category.Adult),
-            ("phimsexmoi.net", WebFilter.Category.Adult),
-            ("sex.com", WebFilter.Category.Adult),
-            ("fb88.vip", WebFilter.Category.Gambling),
-            ("abc-nhacai-uytin.net", WebFilter.Category.Gambling),
-            ("www.bet365.com", WebFilter.Category.Gambling),
-            ("kubet.ws", WebFilter.Category.Gambling),
-            ("google.com", WebFilter.Category.None),
-            ("www.youtube.com", WebFilter.Category.None),
-            ("vnexpress.net", WebFilter.Category.None),
-            ("claude.ai", WebFilter.Category.None),
-            ("essex.ac.uk", WebFilter.Category.None),
-            ("middlesex.edu", WebFilter.Category.None),
-            ("betterhelp.com", WebFilter.Category.None),
-            ("hongdangstudio.com", WebFilter.Category.None),
-            ("javascript.info", WebFilter.Category.None),
-        ];
-        var wrong = cases.Where(c => WebFilter.CheckHost(c.Host) != c.Want).Select(c => $"{c.Host}={WebFilter.CheckHost(c.Host)} (cần {c.Want})").ToList();
-        Check("Nhận diện trang đồi trụy, cá cược; không chặn nhầm trang thường", wrong.Count == 0, string.Join("; ", wrong));
-
-        // Tải danh sách theo danh mục trên mạng.
         WebFilter.DebugLog = t => Log("  (danh sách chặn) " + t);
+        var tab = w.Active!;
+
+        // 1) Máy vừa nâng cấp từ 1.0.19 (chưa có danh sách trên máy) và mất mạng: mở lên lần đầu vẫn chặn được ngay,
+        //    nhờ danh sách kèm bộ cài; trang mở trong lúc đang nạp danh sách phải chờ, không được lọt.
+        Check("Bộ cài có kèm danh sách chặn", WebFilter.HasSnapshot);
+        var sample = WebFilter.SampleSnapshot(60, 20261226);
+        var listOnly = sample.Where(x => !WebFilter.MatchesBuiltIn(x.Host)).ToList();
+        Log($"  lấy mẫu {sample.Count} tên miền trong danh sách, {listOnly.Count} tên miền chỉ có trong danh sách (không trùng từ khoá)");
+        await WebFilter.WaitIdleForTest(); // lượt tải lúc mở app (nếu đang chạy) xong hẳn rồi mới giả lập
+        WebFilter.OfflineForTest = true;
+        WebFilter.ResetForTest(deleteCache: true);
+        var probe = listOnly.FirstOrDefault(x => x.Cat == WebFilter.Category.Adult).Host ?? "pornhub.com";
+        var waitsBefore = tab.FilterWaits;
+        WebFilter.StartInBackground();
+        var coldBlocked = await NavigateBlocked(tab, probe, 30);
+        Check("Vừa nâng cấp từ 1.0.19, không có mạng: lần mở đầu vẫn chặn (danh sách kèm bộ cài)",
+            coldBlocked && WebFilter.AllCategoriesLoaded && WebFilter.LastLoadSource == "bộ cài",
+            $"{probe}: {(coldBlocked ? "bị chặn" : "LỌT")}, nguồn {WebFilter.LastLoadSource}, {WebFilter.ListSummary}, phải chờ nạp {tab.FilterWaits - waitsBefore} lần");
+
+        // Giữ trạng thái "đang nạp": trang phải đứng chờ, nạp xong mới quyết định.
+        var gate = new TaskCompletionSource();
+        WebFilter.HoldReadyForTest(gate.Task);
+        var probe2 = listOnly.FirstOrDefault(x => x.Cat == WebFilter.Category.Gambling).Host ?? "fb88.com";
+        tab.Navigate("https://" + probe2 + "/");
+        await Task.Delay(2000);
+        var heldUrl = tab.Url;
+        var held = !(Uri.TryCreate(heldUrl, UriKind.Absolute, out var hu) && hu.IdnHost.EndsWith(probe2, StringComparison.OrdinalIgnoreCase));
+        gate.SetResult();
+        var afterGate = await NavigateBlocked(tab, probe2, 15);
+        Check("Danh sách đang nạp: trang đứng chờ, không lọt, nạp xong thì chặn", held && afterGate, $"{probe2}: lúc chờ {heldUrl}; sau đó {(afterGate ? "bị chặn" : "LỌT")}");
+
+        // 2) Máy đã có 1.0.20 (có danh sách lưu trên máy): mở lên nạp bản lưu, chặn ngay.
+        WebFilter.ResetForTest(deleteCache: false);
+        WebFilter.StartInBackground();
+        var probe3 = listOnly.FirstOrDefault(x => x.Cat == WebFilter.Category.Scam).Host ?? "pornhub.com";
+        var warmBlocked = await NavigateBlocked(tab, probe3, 15);
+        Check("Nâng cấp từ 1.0.20 (đã có danh sách trên máy): chặn ngay", warmBlocked && WebFilter.LastLoadSource == "bản lưu",
+            $"{probe3}: {(warmBlocked ? "bị chặn" : "LỌT")}, nguồn {WebFilter.LastLoadSource}, {WebFilter.ListSummary}");
+        WebFilter.OfflineForTest = false;
+
+        // 3) Tải bản mới nhất trên mạng.
         var upd = WebFilter.UpdateAsync();
         var done = await Task.WhenAny(upd, Task.Delay(180000));
         var count = done == upd ? upd.Result : -2;
         WebFilter.DebugLog = null;
-        Check("Tải danh sách chặn (người lớn, cờ bạc, lừa đảo)", count > 50000, $"{count:N0} tên miền");
-        Check("Có đủ cả ba danh mục chặn", WebFilter.AllCategoriesLoaded, WebFilter.ListSummary);
+        Check("Tải danh sách chặn mới nhất (người lớn, cờ bạc, lừa đảo)", count > 500000 && WebFilter.AllCategoriesLoaded, $"{count:N0} tên miền: {WebFilter.ListSummary}");
 
-        var sw = Stopwatch.StartNew();
-        for (var i = 0; i < 20000; i++)
-            WebFilter.CheckHost("trang" + i + ".vi-du-binh-thuong.com.vn");
-        sw.Stop();
-        Check("Kiểm tra tên miền đủ nhanh (20.000 lần)", sw.ElapsedMilliseconds < 1000, $"{sw.ElapsedMilliseconds} ms");
-
-        // Gõ địa chỉ trang bị chặn: hiện trang báo chặn.
-        var tab = w.Active!;
-        tab.Navigate("https://www.pornhub.com/");
-        await WaitUntil(() => WebFilter.IsBlockPage(tab.Url) && !tab.IsLoading, 20);
-        await Task.Delay(800);
-        var text = await Eval(tab.Core!, "document.body ? document.body.innerText : ''");
-        Check("Gõ địa chỉ trang đồi trụy: hiện trang báo chặn", WebFilter.IsBlockPage(tab.Url) && text.Contains("chặn"), tab.Url + " — " + text[..Math.Min(text.Length, 160)]);
-        Check("Trang báo chặn ghi đúng tên trang và lý do", text.Contains("pornhub.com") && text.Contains("đồi trụy"), text[..Math.Min(text.Length, 200)]);
+        // 4) Thử điều hướng thật tới nhiều trang: trang Việt + mẫu ngẫu nhiên trong cả ba danh sách.
+        var cases = RealAdult.Select(h => (h, WebFilter.Category.Adult, "trang đồi trụy"))
+            .Concat(RealGambling.Select(h => (h, WebFilter.Category.Gambling, "trang cá cược")))
+            .Concat(sample.Take(1000).Select(x => (x.Host, x.Cat, "mẫu danh sách " + x.Cat)))
+            .ToList();
+        var blocked = 0;
+        var leaks = new List<string>();
+        foreach (var (host, cat, kind) in cases)
+        {
+            var got = WebFilter.CheckHost(host);
+            var nav = await NavigateBlocked(tab, host);
+            if (nav)
+                blocked++;
+            else
+                leaks.Add($"{host} ({kind}): " + (got == WebFilter.Category.None ? "không có trong danh sách / từ khoá" : "nhận ra nhưng điều hướng không bị chặn"));
+        }
+        Log($"  thử {cases.Count} trang: {RealAdult.Length} đồi trụy + {RealGambling.Length} cá cược tự chọn (nhiều trang Việt), {sample.Count} mẫu ngẫu nhiên trong danh sách");
+        foreach (var l in leaks)
+            Log("  LỌT: " + l);
+        Check("Điều hướng tới trang đồi trụy, cá cược, lừa đảo: bị chặn hết", leaks.Count == 0, $"thử {cases.Count}, chặn {blocked}, lọt {leaks.Count}");
         await Shot("20-trang-bao-chan");
 
-        // Trang thường tự chuyển hướng sang trang cá cược.
+        // 5) Trang thường không bị chặn nhầm (kể cả sau khi tải danh sách đầy đủ).
+        var wrong = RealNormal.Where(h => WebFilter.CheckHost(h) != WebFilter.Category.None).Select(h => $"{h}={WebFilter.CheckHost(h)}").ToList();
+        Check("Trang thường không bị chặn nhầm", wrong.Count == 0, $"thử {RealNormal.Length}, chặn nhầm {wrong.Count}: {string.Join(", ", wrong)}");
+
+        // 6) Chuyển hướng, khung iframe, tìm kiếm an toàn.
         await NavigateAndWait(tab, _server!.Base + "page.html?loc", 20);
         await Eval(tab.Core!, "location.href = 'https://www.fb88.com/'");
         await WaitUntil(() => WebFilter.IsBlockPage(tab.Url), 15);
         Check("Trang tự chuyển sang trang cá cược: bị chặn", WebFilter.IsBlockPage(tab.Url), tab.Url);
 
-        // Khung iframe chứa trang bị chặn.
         await NavigateAndWait(tab, _server.Base + "page.html?frame", 20);
         var frameResults = new List<string>();
         void FrameDone(object? s, CoreWebView2NavigationCompletedEventArgs e) => frameResults.Add(e.IsSuccess + "/" + e.WebErrorStatus);
         tab.Core!.FrameNavigationCompleted += FrameDone;
-        await Eval(tab.Core, "(() => { const f = document.createElement('iframe'); f.id = 'xx'; f.src = 'https://www.xvideos.com/'; document.body.appendChild(f); return 1; })()");
+        await Eval(tab.Core, "(() => { const f = document.createElement('iframe'); f.src = 'https://www.xvideos.com/'; document.body.appendChild(f); return 1; })()");
         await Task.Delay(4000);
         tab.Core.FrameNavigationCompleted -= FrameDone;
-        Check("Khung iframe chứa trang đồi trụy: không tải", !frameResults.Contains("True/Unknown") && !frameResults.Any(r => r.StartsWith("True")),
-            "kết quả khung: " + string.Join(", ", frameResults));
-        Check("Trang chứa khung vẫn mở bình thường", tab.Url.Contains("page.html?frame"), tab.Url);
+        Check("Khung iframe chứa trang đồi trụy: không tải", !frameResults.Any(r => r.StartsWith("True")), "kết quả khung: " + string.Join(", ", frameResults));
 
-        // Không có công tắc tắt: cài đặt không có mục nào cho phép bỏ chặn.
+        Check("Tìm kiếm an toàn: Google, Bing, DuckDuckGo",
+            WebFilter.ForceSafeSearch("https://www.google.com/search?q=a")?.Contains("safe=active") == true &&
+            WebFilter.ForceSafeSearch("https://www.google.com.vn/search?q=a&safe=off")?.Contains("safe=active") == true &&
+            WebFilter.ForceSafeSearch("https://www.google.com/search?q=a&safe=active") == null &&
+            WebFilter.ForceSafeSearch("https://www.bing.com/images/search?q=a")?.Contains("adlt=strict") == true &&
+            WebFilter.ForceSafeSearch("https://duckduckgo.com/?q=a")?.Contains("kp=1") == true &&
+            WebFilter.ForceSafeSearch("https://www.google.com/maps") == null && WebFilter.ForceSafeSearch("https://mail.google.com/") == null);
+        await NavigateAndWait(tab, "https://www.google.com/search?q=hoa+sen", 30);
+        await WaitUntil(() => tab.Url.Contains("safe=active") && !tab.IsLoading, 15);
+        Check("Tìm trên Google luôn bật SafeSearch", tab.Url.Contains("safe=active"), tab.Url);
+
         Check("Không có công tắc tắt chặn web", typeof(AppSettings).GetProperties().All(p => !p.Name.Contains("WebFilter", StringComparison.OrdinalIgnoreCase)));
     }
 

@@ -211,12 +211,28 @@ public sealed class BrowserTab
                 e.Cancel = true;
                 return;
             }
+            // Danh sách chặn chưa nạp xong (vài giây đầu sau khi cài / nâng cấp): giữ lại chờ, không cho lọt.
+            if (!WebFilter.IsReady && NeedsFilterWait(e.Uri))
+            {
+                e.Cancel = true;
+                _ = NavigateWhenFilterReadyAsync(core, e.Uri);
+                return;
+            }
             // Trang đồi trụy / cá cược / lừa đảo: chặn hẳn (kể cả chuyển hướng), hiện trang báo chặn.
             var blockedCat = WebFilter.Check(e.Uri);
             if (blockedCat != WebFilter.Category.None)
             {
                 e.Cancel = true;
                 ShowBlockedPage(core, e.Uri, blockedCat);
+                return;
+            }
+            // Tìm kiếm Google, Bing, DuckDuckGo luôn ở chế độ an toàn (không hiện ảnh, video đồi trụy).
+            var safeSearch = WebFilter.ForceSafeSearch(e.Uri);
+            if (safeSearch != null)
+            {
+                e.Cancel = true;
+                _userNavigateUrl = safeSearch;
+                try { core.Navigate(safeSearch); } catch { }
                 return;
             }
             if (SecurityShield.TryUpgradeToHttps(e.Uri, out var httpsUrl))
@@ -476,6 +492,25 @@ public sealed class BrowserTab
         try { core.Navigate(page); } catch { }
         StatusText = "Đã chặn trang " + (Uri.TryCreate(blockedUrl, UriKind.Absolute, out var u) ? u.IdnHost : "");
         Raise();
+    }
+
+    static bool NeedsFilterWait(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" &&
+        !u.IdnHost.Equals(App.NewTabHost, StringComparison.OrdinalIgnoreCase) && !u.IdnHost.Equals(App.OldNewTabHost, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Số lần phải chờ danh sách chặn nạp xong mới mở trang (tự kiểm tra đọc).</summary>
+    public int FilterWaits { get; private set; }
+
+    async Task NavigateWhenFilterReadyAsync(CoreWebView2 core, string url)
+    {
+        FilterWaits++;
+        StatusText = "Đang nạp danh sách chặn trang xấu…";
+        Raise();
+        await Task.WhenAny(WebFilter.Ready, Task.Delay(20000));
+        if (Core != core)
+            return;
+        _userNavigateUrl = url;
+        try { core.Navigate(url); } catch { }
     }
 
     DateTime _lastCrashReload = DateTime.MinValue;
