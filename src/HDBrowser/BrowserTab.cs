@@ -396,13 +396,14 @@ public sealed class BrowserTab
             Raise();
             await Task.WhenAny(WebFilter.Ready, Task.Delay(20000));
             var uri = e.Request.Uri;
-            WebFilter.DebugLog?.Invoke($"nạp xong, quyết định {uri} (sẵn sàng {WebFilter.IsReady})");
             var cat = WebFilter.Check(uri);
+            var top = IsTopDocument(uri);
+            WebFilter.DebugLog?.Invoke($"nạp xong, quyết định {uri}: {cat}, trang chính {top} (đang mở {_pendingTopUrl})");
             if (cat != WebFilter.Category.None)
             {
                 e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
-                if (uri == _pendingTopUrl)
-                    ShowBlockedPage(core, uri, cat);
+                if (top)
+                    _ = ShowBlockedPageSoonAsync(core, uri, cat);
                 return;
             }
             FilterRequest(core, e);
@@ -417,6 +418,20 @@ public sealed class BrowserTab
                 Raise();
             }
         }
+    }
+
+    bool IsTopDocument(string uri) =>
+        _pendingTopUrl == null || uri == _pendingTopUrl ||
+        (Uri.TryCreate(uri, UriKind.Absolute, out var a) && Uri.TryCreate(_pendingTopUrl, UriKind.Absolute, out var b) &&
+         a.IdnHost.Equals(b.IdnHost, StringComparison.OrdinalIgnoreCase));
+
+    async Task ShowBlockedPageSoonAsync(CoreWebView2 core, string uri, WebFilter.Category cat)
+    {
+        // Để yêu cầu đang giữ kết thúc (trả lỗi) trước, rồi mới mở trang báo chặn.
+        await Task.Yield();
+        await Task.Delay(50);
+        if (Core == core)
+            ShowBlockedPage(core, uri, cat);
     }
 
     void FilterRequest(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)
