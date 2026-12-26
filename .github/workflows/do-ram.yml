@@ -3,6 +3,8 @@ name: Đo RAM
 
 on:
   workflow_dispatch:
+  push:
+    branches: [sua-dang-nhap-chan-web-1.0.20]
 
 permissions:
   contents: read
