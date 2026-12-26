@@ -401,21 +401,7 @@ public sealed class BrowserTab
             WebFilter.DebugLog?.Invoke($"nạp xong, quyết định {uri}: {cat}, trang chính {top} (đang mở {_pendingTopUrl})");
             if (cat != WebFilter.Category.None)
             {
-                if (top)
-                {
-                    // Trả về ngay một trang chuyển sang trang báo chặn (không mở thêm điều hướng thứ hai trong lúc
-                    // điều hướng cũ chưa xong: WebView2 có lúc để điều hướng cũ thắng, trang xấu vẫn hiện).
-                    var page = WebFilter.BlockPageUrl(uri, cat);
-                    _userNavigateUrl = page;
-                    var js = System.Text.Json.JsonSerializer.Serialize(page);
-                    var html = $"<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"refresh\" content=\"0;url={System.Net.WebUtility.HtmlEncode(page)}\"><title>Trang này đã bị chặn</title></head><body style=\"font-family:Segoe UI,sans-serif;text-align:center;padding-top:20vh\"><h1>Trang này đã bị chặn</h1><script>location.replace({js});</script></body></html>";
-                    e.Response = core.Environment.CreateWebResourceResponse(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(html)), 200, "OK",
-                        "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store");
-                    WebFilter.DebugLog?.Invoke($"chặn {uri} → {page}");
-                    StatusText = "Đã chặn trang " + (Uri.TryCreate(uri, UriKind.Absolute, out var bu) ? bu.IdnHost : "");
-                }
-                else
-                    e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
+                RespondBlocked(core, e, uri, cat, top);
                 return;
             }
             FilterRequest(core, e);
@@ -435,22 +421,46 @@ public sealed class BrowserTab
         (Uri.TryCreate(uri, UriKind.Absolute, out var a) && Uri.TryCreate(_pendingTopUrl, UriKind.Absolute, out var b) &&
          a.IdnHost.Equals(b.IdnHost, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// Trả lời yêu cầu tải một trang xấu. Trang chính: trả về ngay một trang tạm tự chuyển sang trang báo chặn
+    /// (không mở thêm điều hướng thứ hai lúc điều hướng cũ chưa xong: WebView2 có lúc để điều hướng cũ thắng).
+    /// Khung con: trả lỗi, không tải gì.
+    /// </summary>
+    void RespondBlocked(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e, string uri, WebFilter.Category cat, bool top)
+    {
+        if (!top)
+        {
+            e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
+            return;
+        }
+        var page = WebFilter.BlockPageUrl(uri, cat);
+        _userNavigateUrl = page;
+        var js = System.Text.Json.JsonSerializer.Serialize(page);
+        var html = $"<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"refresh\" content=\"0;url={System.Net.WebUtility.HtmlEncode(page)}\"><title>Trang này đã bị chặn</title></head><body style=\"font-family:Segoe UI,sans-serif;text-align:center;padding-top:20vh\"><h1>Trang này đã bị chặn</h1><script>location.replace({js});</script></body></html>";
+        e.Response = core.Environment.CreateWebResourceResponse(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(html)), 200, "OK",
+            "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store");
+        WebFilter.DebugLog?.Invoke($"chặn {uri} → {page}");
+        StatusText = "Đã chặn trang " + (Uri.TryCreate(uri, UriKind.Absolute, out var bu) ? bu.IdnHost : "");
+        Raise();
+    }
+
     void FilterRequest(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)
     {
         {
             var uri = e.Request.Uri;
             var isDoc = e.ResourceContext == CoreWebView2WebResourceContext.Document;
-            // Trang bị chặn nạp trong khung con hoặc qua đường khác: trả về lỗi, không tải nội dung.
-            if (isDoc && WebFilter.Check(uri) != WebFilter.Category.None)
+            // Trang bị chặn nạp trong khung con hoặc qua đường khác (kể cả lúc danh sách vừa nạp xong giữa chừng điều hướng):
+            // không tải nội dung; trang chính thì chuyển sang trang báo chặn.
+            if (isDoc && WebFilter.Check(uri) is var docCat && docCat != WebFilter.Category.None)
             {
-                e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
+                RespondBlocked(core, e, uri, docCat, uri == _pendingTopUrl);
                 return;
             }
             if (!App.Settings.AdBlockEnabled)
                 return;
             // Trang đăng nhập và trang kiểm tra "bạn có phải người thật" không bao giờ bị chặn; khi đang ở trang
             // đăng nhập (Claude, Google...) thì không lọc gì cả, để mọi thứ trang đăng nhập cần đều tải được.
-            if (LoginSites.IsLoginUrl(uri) || LoginSites.IsLoginUrl(_pendingTopUrl ?? core.Source))
+            if (LoginSites.IsLoginUrl(uri) || LoginSites.IsLoginPage(_pendingTopUrl ?? core.Source))
                 return;
             // Tab-under: yêu cầu trang mới ngay sau khi vừa bật tab mới (chặn cả ở mức mạng).
             if (isDoc && uri != _userNavigateUrl && !WebFilter.IsBlockPage(uri) &&
@@ -494,15 +504,19 @@ public sealed class BrowserTab
     async Task NavigateToBlockPageAsync(CoreWebView2 core, string page)
     {
         await Task.Yield();
+        var basePage = page.Split('#')[0];
         for (var i = 0; i < 3; i++)
         {
             if (Core != core || _userNavigateUrl != page)
+            {
+                WebFilter.DebugLog?.Invoke($"thôi mở trang báo chặn: người dùng đã mở {_userNavigateUrl}");
                 return; // người dùng đã đi trang khác
-            try { core.Navigate(page); } catch { return; }
+            }
+            try { core.Navigate(page); } catch (Exception ex) { WebFilter.DebugLog?.Invoke("không mở được trang báo chặn: " + ex.Message); return; }
             await Task.Delay(1500);
-            if ((core.Source ?? "").StartsWith(page.Split('#')[0], StringComparison.OrdinalIgnoreCase))
+            if ((core.Source ?? "").StartsWith(basePage, StringComparison.OrdinalIgnoreCase) && Url.StartsWith(basePage, StringComparison.OrdinalIgnoreCase))
                 return;
-            WebFilter.DebugLog?.Invoke($"trang báo chặn chưa hiện (đang ở {core.Source}), mở lại");
+            WebFilter.DebugLog?.Invoke($"trang báo chặn chưa hiện (Source {core.Source}, tab {Url}), mở lại");
         }
     }
 
@@ -684,7 +698,7 @@ public sealed class BrowserTab
         try
         {
             var src = core.Source;
-            if (!Uri.TryCreate(src, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
+            if (!Uri.TryCreate(src, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https") || LoginSites.IsLoginPage(src))
                 return;
             // Mỗi lần tải trang chỉ chèn một lần (trước đây chèn hai lần: lúc dựng trang và lúc tải xong).
             if (_cosmeticUrl == src)
