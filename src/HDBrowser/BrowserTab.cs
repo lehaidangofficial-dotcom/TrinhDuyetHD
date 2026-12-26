@@ -144,6 +144,7 @@ public sealed class BrowserTab
                 return;
             }
             // Danh sách chặn chưa nạp xong (vài giây đầu sau khi cài / nâng cấp): giữ lại chờ, không cho lọt.
+            StartupTrace.Mark($"bắt đầu mở {e.Uri} (danh sách chặn sẵn sàng: {WebFilter.IsReady})");
             if (!WebFilter.IsReady && NeedsFilterWait(e.Uri))
             {
                 e.Cancel = true;
@@ -188,6 +189,7 @@ public sealed class BrowserTab
         };
         core.DOMContentLoaded += async (_, _) =>
         {
+            StartupTrace.Mark("dựng xong trang " + core.Source);
             // Đọc chữ của trang một lần (ngay trên máy) để nhận ra trang đồi trụy chưa có trong danh sách.
             _ = ContentScanAsync(core);
             if (App.Settings.AdBlockEnabled)

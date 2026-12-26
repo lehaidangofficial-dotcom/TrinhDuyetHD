@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 
@@ -6,31 +7,50 @@ namespace HDBrowser;
 /// <summary>Đăng nhập xong tắt app rồi mở lại: vẫn còn đăng nhập (cookie, dữ liệu trang), không mở lại tab cũ.</summary>
 public sealed partial class SelfTest
 {
+    int _restartRun;
+
     async Task TestLoginKeptAfterRestart()
     {
-        var exe = Environment.ProcessPath;
-        if (exe == null || _server == null)
+        if (Environment.ProcessPath == null || _server == null)
         {
             Check("Tắt app rồi mở lại vẫn còn đăng nhập", false, "không tìm thấy app để chạy lại");
             return;
         }
+        // Như bản cũ (app thoát không chờ WebView2) để so sánh, rồi bản mới.
+        var old = await RestartOnce(noExitWait: true);
+        Log($"  (so sánh) app thoát không chờ WebView2: cookie máy chủ {old.ServerCookie}, cookie do trang ghi {old.JsCookie}, dữ liệu trang {old.Storage}");
+        var now = await RestartOnce(noExitWait: false);
+        Check("Đăng nhập xong tắt app ngay rồi mở lại: vẫn còn đăng nhập (cookie, dữ liệu trang)",
+            now.PageRan && now.ServerCookie && now.JsCookie && now.Storage,
+            $"trang chạy {now.PageRan}, cookie máy chủ {now.ServerCookie}, cookie do trang ghi {now.JsCookie}, dữ liệu trang {now.Storage}");
+        Check("Mở lại app không mở lại tab cũ", now.Reopened == 0, $"trang cũ mở lại {now.Reopened} lần");
+        Check("Tắt app bằng nút X: thoát gọn", now.Exited, $"{now.CloseSeconds:0.0} giây");
+    }
+
+    async Task<(bool PageRan, bool ServerCookie, bool JsCookie, bool Storage, int Reopened, bool Exited, double CloseSeconds)> RestartOnce(bool noExitWait)
+    {
+        var exe = Environment.ProcessPath!;
         var dir = Path.Combine(Path.GetTempPath(), "hd-mo-lai-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(dir);
+        var tag = noExitWait ? "a" : "b";
         var setHits = 0;
         var jsDone = new TaskCompletionSource();
         var seen = new TaskCompletionSource<(string Cookie, string Ls)>();
-        _server.Custom = (_, path, head, _) =>
+        var paths = new ConcurrentQueue<string>();
+        var sw0 = Stopwatch.StartNew();
+        _server!.Custom = (_, path, head, _) =>
         {
+            paths.Enqueue($"{sw0.Elapsed.TotalSeconds:0.0}s {path.Split('?')[0]}");
             if (path.StartsWith("/dat-dang-nhap"))
             {
                 Interlocked.Increment(ref setHits);
                 return (200, "text/html; charset=utf-8",
-                    "<!DOCTYPE html><html><head><meta charset=utf-8><title>Đã đăng nhập</title></head><body>Đăng nhập thử<script>" +
-                    "localStorage.setItem('hd_ls','ok3'); document.cookie='hd_js=ok2; max-age=2592000; path=/';" +
-                    "fetch('/da-chay-js');</script></body></html>",
-                    "Set-Cookie: hd_login=ok123; Max-Age=2592000; Path=/; HttpOnly; SameSite=Lax\r\n");
+                    "<!DOCTYPE html><html><head><meta charset=utf-8><title>Dang nhap thu</title></head><body>Dang nhap thu<script>" +
+                    $"localStorage.setItem('hd_ls','ok{tag}'); document.cookie='hd_js=js{tag}; max-age=2592000; path=/';" +
+                    "fetch('/da-chay-js'); new Image().src='/anh-js';</script></body></html>",
+                    $"Set-Cookie: hd_login=sv{tag}; Max-Age=2592000; Path=/; HttpOnly; SameSite=Lax\r\n");
             }
-            if (path.StartsWith("/da-chay-js"))
+            if (path.StartsWith("/da-chay-js") || path.StartsWith("/anh-js"))
             {
                 jsDone.TrySetResult();
                 return (200, "text/plain", "ok", "");
@@ -56,17 +76,20 @@ public sealed partial class SelfTest
         {
             var psi = new ProcessStartInfo(exe, $"\"{url}\"") { UseShellExecute = false };
             psi.Environment["HD_DATA_DIR"] = dir;
+            psi.Environment["HD_TRACE"] = Path.Combine(dir, "trace-" + (++_restartRun) + ".txt");
+            if (noExitWait)
+                psi.Environment["HD_NO_EXIT_WAIT"] = "1";
             return Process.Start(psi)!;
         }
 
         async Task<(bool Exited, double Seconds)> CloseLikeUser(Process p)
         {
-            var sw = Stopwatch.StartNew();
             for (var i = 0; i < 20 && p.MainWindowHandle == IntPtr.Zero && !p.HasExited; i++)
             {
                 await Task.Delay(500);
                 p.Refresh();
             }
+            var sw = Stopwatch.StartNew();
             p.CloseMainWindow(); // như bấm nút X
             var exited = await Task.Run(() => p.WaitForExit(30000));
             if (!exited)
@@ -76,25 +99,23 @@ public sealed partial class SelfTest
 
         try
         {
-            // Lần 1: "đăng nhập" (trang đặt cookie + dữ liệu trang), tắt app ngay sau 1,5 giây như khách hay làm.
+            // Lần 1: "đăng nhập" (máy chủ đặt cookie, trang tự ghi cookie và dữ liệu), tắt app sau 1,5 giây như khách hay làm.
             var p1 = Start(_server.Base + "dat-dang-nhap");
-            var ok1 = await Task.WhenAny(jsDone.Task, Task.Delay(60000)) == jsDone.Task;
+            var ran = await Task.WhenAny(jsDone.Task, Task.Delay(60000)) == jsDone.Task;
             await Task.Delay(1500);
             var (exit1, sec1) = await CloseLikeUser(p1);
-            Log($"  lần 1: trang đăng nhập chạy {ok1}, tắt app bằng nút X {(exit1 ? "xong" : "không tắt được")} sau {sec1:0.0} giây");
 
-            // Lần 2: mở lại app với một trang khác, xem cookie và dữ liệu trang còn không.
+            // Lần 2: mở lại app với trang khác, xem còn cookie và dữ liệu trang không.
             var p2 = Start(_server.Base + "xem-dang-nhap");
             var got = await Task.WhenAny(seen.Task, Task.Delay(60000)) == seen.Task;
             var (cookie, ls) = got ? seen.Task.Result : ("", "");
-            await Task.Delay(2000);
+            await Task.Delay(1500);
             await CloseLikeUser(p2);
-            Log($"  lần 2: cookie gửi lên \"{cookie}\", dữ liệu trang \"{ls}\", số lần trang đăng nhập bị mở lại {setHits - 1}");
-            Check("Đăng nhập xong tắt app ngay rồi mở lại: vẫn còn đăng nhập (cookie, dữ liệu trang)",
-                ok1 && got && cookie.Contains("hd_login=ok123") && cookie.Contains("hd_js=ok2") && ls == "ok3",
-                $"cookie \"{cookie}\", dữ liệu trang \"{ls}\"");
-            Check("Mở lại app không mở lại tab cũ", got && setHits == 1, $"trang cũ mở lại {setHits - 1} lần");
-            Check("Tắt app bằng nút X: thoát gọn", exit1, $"{sec1:0.0} giây");
+            Log($"  [{(noExitWait ? "không chờ" : "bản mới")}] lần 1: trang chạy {ran}, tắt bằng nút X {(exit1 ? "xong" : "KHÔNG tắt được")} sau {sec1:0.0} giây; lần 2: \"{cookie}\", dữ liệu trang \"{ls}\"");
+            Log($"  [{(noExitWait ? "không chờ" : "bản mới")}] máy chủ nhận: {string.Join(" | ", paths)}");
+            foreach (var f in Directory.GetFiles(dir, "trace-*.txt"))
+                Log($"  [{(noExitWait ? "không chờ" : "bản mới")}] {Path.GetFileName(f)}: " + string.Join(" | ", File.ReadAllLines(f).Select(l => l.Trim()).TakeLast(20)));
+            return (ran, cookie.Contains($"hd_login=sv{tag}"), cookie.Contains($"hd_js=js{tag}"), ls == $"ok{tag}", setHits - 1, exit1, sec1);
         }
         finally
         {

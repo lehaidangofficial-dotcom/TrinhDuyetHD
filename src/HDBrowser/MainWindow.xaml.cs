@@ -167,6 +167,8 @@ public partial class MainWindow : Window
         }
         _aiViews.Clear();
         _aiView = null;
+        if (!IsIncognito && browserPid is int pid)
+            App.BrowserProcessesToWait.Add(pid);
 
         if (IsIncognito && IncognitoFolder != null)
         {

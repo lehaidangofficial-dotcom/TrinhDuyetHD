@@ -139,9 +139,26 @@ public partial class App : Application
         }
     }
 
+    /// <summary>Tiến trình WebView2 của các cửa sổ thường vừa đóng.</summary>
+    public static readonly List<int> BrowserProcessesToWait = [];
+
     protected override void OnExit(ExitEventArgs e)
     {
         Settings.Save();
+        // Chờ WebView2 tự thoát hẳn (tối đa 8 giây) để kịp ghi đăng nhập, cookie, dữ liệu trang xuống đĩa.
+        // Nếu app thoát trước, những gì trang vừa lưu ngay trước khi tắt có thể mất: mở lại thấy bị đăng xuất.
+        if (Environment.GetEnvironmentVariable("HD_NO_EXIT_WAIT") != "1")
+        {
+            foreach (var pid in BrowserProcessesToWait.Distinct())
+            {
+                try
+                {
+                    using var p = System.Diagnostics.Process.GetProcessById(pid);
+                    p.WaitForExit(8000);
+                }
+                catch { }
+            }
+        }
         base.OnExit(e);
     }
 }
