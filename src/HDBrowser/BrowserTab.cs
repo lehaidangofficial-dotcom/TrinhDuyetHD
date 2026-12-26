@@ -143,14 +143,9 @@ public sealed class BrowserTab
                 e.Cancel = true;
                 return;
             }
-            // Danh sách chặn chưa nạp xong (vài giây đầu sau khi cài / nâng cấp): giữ lại chờ, không cho lọt.
             StartupTrace.Mark($"bắt đầu mở {e.Uri} (danh sách chặn sẵn sàng: {WebFilter.IsReady})");
-            if (!WebFilter.IsReady && NeedsFilterWait(e.Uri))
-            {
-                e.Cancel = true;
-                _ = NavigateWhenFilterReadyAsync(core, e.Uri);
-                return;
-            }
+            // (Danh sách chưa nạp xong thì yêu cầu tải trang được giữ lại ở WebResourceRequested cho tới khi nạp xong.
+            // Trước đây huỷ rồi mở lại: WebView2 có lúc bỏ lần mở lại, trang trắng ở lần mở app đầu sau khi cài.)
             // Trang đồi trụy / cá cược / lừa đảo: chặn hẳn (kể cả chuyển hướng), hiện trang báo chặn.
             var blockedCat = WebFilter.Check(e.Uri);
             if (blockedCat != WebFilter.Category.None)
@@ -373,6 +368,60 @@ public sealed class BrowserTab
         core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
         core.WebResourceRequested += (_, e) =>
         {
+            // Danh sách chặn chưa nạp xong (vài giây đầu sau khi cài / nâng cấp): giữ yêu cầu tải trang lại,
+            // nạp xong mới quyết định chặn hay cho tải. Không cho lọt, cũng không bỏ trang của khách.
+            if (!WebFilter.IsReady && e.ResourceContext == CoreWebView2WebResourceContext.Document && NeedsFilterWait(e.Request.Uri))
+            {
+                _ = HoldUntilFilterReadyAsync(core, e);
+                return;
+            }
+            FilterRequest(core, e);
+        };
+        
+        // Âm lượng riêng từng tab: áp cho mọi thẻ video/audio, kể cả thẻ tạo sau;
+        // đổi âm lượng trên trang (vd. nút âm lượng YouTube) cũng được đồng bộ ngược về tab.
+        if (IsMuted)
+        {
+            try { core.IsMuted = true; } catch { }
+        }
+    }
+
+    async Task HoldUntilFilterReadyAsync(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        var deferral = e.GetDeferral();
+        try
+        {
+            FilterWaits++;
+            StatusText = "Đang nạp danh sách chặn trang xấu…";
+            Raise();
+            await Task.WhenAny(WebFilter.Ready, Task.Delay(20000));
+            var uri = e.Request.Uri;
+            WebFilter.DebugLog?.Invoke($"nạp xong, quyết định {uri} (sẵn sàng {WebFilter.IsReady})");
+            var cat = WebFilter.Check(uri);
+            if (cat != WebFilter.Category.None)
+            {
+                e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
+                if (uri == _pendingTopUrl)
+                    ShowBlockedPage(core, uri, cat);
+                return;
+            }
+            FilterRequest(core, e);
+        }
+        catch { }
+        finally
+        {
+            deferral.Complete();
+            if (StatusText == "Đang nạp danh sách chặn trang xấu…")
+            {
+                StatusText = "";
+                Raise();
+            }
+        }
+    }
+
+    void FilterRequest(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        {
             var uri = e.Request.Uri;
             var isDoc = e.ResourceContext == CoreWebView2WebResourceContext.Document;
             // Trang bị chặn nạp trong khung con hoặc qua đường khác: trả về lỗi, không tải nội dung.
@@ -407,19 +456,13 @@ public sealed class BrowserTab
                 BlockedCount++;
                 _owner.OnBlockedChanged(this);
             }
-        };
-
-        // Âm lượng riêng từng tab: áp cho mọi thẻ video/audio, kể cả thẻ tạo sau;
-        // đổi âm lượng trên trang (vd. nút âm lượng YouTube) cũng được đồng bộ ngược về tab.
-        if (IsMuted)
-        {
-            try { core.IsMuted = true; } catch { }
         }
     }
 
     void ShowBlockedPage(CoreWebView2 core, string blockedUrl, WebFilter.Category cat)
     {
         var page = WebFilter.BlockPageUrl(blockedUrl, cat);
+        WebFilter.DebugLog?.Invoke($"chặn {blockedUrl} → {page}");
         _userNavigateUrl = page;
         try { core.Navigate(page); } catch { }
         StatusText = "Đã chặn trang " + (Uri.TryCreate(blockedUrl, UriKind.Absolute, out var u) ? u.IdnHost : "");
@@ -432,18 +475,6 @@ public sealed class BrowserTab
 
     /// <summary>Số lần phải chờ danh sách chặn nạp xong mới mở trang (tự kiểm tra đọc).</summary>
     public int FilterWaits { get; private set; }
-
-    async Task NavigateWhenFilterReadyAsync(CoreWebView2 core, string url)
-    {
-        FilterWaits++;
-        StatusText = "Đang nạp danh sách chặn trang xấu…";
-        Raise();
-        await Task.WhenAny(WebFilter.Ready, Task.Delay(20000));
-        if (Core != core)
-            return;
-        _userNavigateUrl = url;
-        try { core.Navigate(url); } catch { }
-    }
 
     string? _lastScanned;
 

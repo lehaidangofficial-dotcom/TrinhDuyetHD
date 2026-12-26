@@ -233,6 +233,9 @@ public static class WebFilter
 
     static void LoadLocal()
     {
+        // Chỉ dùng khi tự kiểm: giả lập máy chậm, danh sách nạp lâu.
+        if (int.TryParse(Environment.GetEnvironmentVariable("HD_TEST_FILTER_DELAY_MS"), out var slowMs) && slowMs is > 0 and <= 30000)
+            Thread.Sleep(slowMs);
         _ = Learned.Count;
         try
         {
@@ -675,10 +678,14 @@ public static class WebFilter
     }
 
     /// <summary>Trang báo chặn của Trình duyệt HD.</summary>
+    static int _blockSeq;
+
     public static string BlockPageUrl(string blockedUrl, Category cat)
     {
         var host = Uri.TryCreate(blockedUrl, UriKind.Absolute, out var u) ? u.IdnHost : "";
-        return $"https://{App.NewTabHost}/blocked.html#c={(int)cat}&h={Uri.EscapeDataString(host)}";
+        // Thêm số thứ tự để mỗi lần chặn là một lần mở trang mới: nếu chỉ đổi phần sau dấu #, đang ở trang chặn này
+        // mà mở trang xấu khác thì WebView2 coi là cùng trang, có lúc không đổi gì (vẫn hiện lý do của trang trước).
+        return $"https://{App.NewTabHost}/blocked.html?n={Interlocked.Increment(ref _blockSeq)}#c={(int)cat}&h={Uri.EscapeDataString(host)}";
     }
 
     public static bool IsBlockPage(string? url) =>

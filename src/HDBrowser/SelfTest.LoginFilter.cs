@@ -39,9 +39,15 @@ public sealed partial class SelfTest
     ];
 
     /// <summary>Mở một trang, chờ: hiện trang báo chặn (true) hay mở được (false).</summary>
-    async Task<bool> NavigateBlocked(BrowserTab tab, string host, int seconds = 8)
+    Task<bool> NavigateBlocked(BrowserTab tab, string host, int seconds = 8)
     {
         tab.Navigate("https://" + host + "/");
+        return WaitBlocked(tab, host, seconds);
+    }
+
+    /// <summary>Chờ (không mở lại) xem tab có tới trang báo chặn của <paramref name="host"/> không.</summary>
+    async Task<bool> WaitBlocked(BrowserTab tab, string host, int seconds)
+    {
         var end = DateTime.Now.AddSeconds(seconds);
         while (DateTime.Now < end)
         {
@@ -80,13 +86,15 @@ public sealed partial class SelfTest
         var gate = new TaskCompletionSource();
         WebFilter.HoldReadyForTest(gate.Task);
         var probe2 = listOnly.FirstOrDefault(x => x.Cat == WebFilter.Category.Gambling).Host ?? "fb88.com";
+        var waitsPreGate = tab.FilterWaits;
         tab.Navigate("https://" + probe2 + "/");
         await Task.Delay(2000);
         var heldUrl = tab.Url;
         var held = !(Uri.TryCreate(heldUrl, UriKind.Absolute, out var hu) && hu.IdnHost.EndsWith(probe2, StringComparison.OrdinalIgnoreCase));
+        var waitsAtGate = tab.FilterWaits;
         gate.SetResult();
-        var afterGate = await NavigateBlocked(tab, probe2, 15);
-        Check("Danh sách đang nạp: trang đứng chờ, không lọt, nạp xong thì chặn", held && afterGate, $"{probe2}: lúc chờ {heldUrl}; sau đó {(afterGate ? "bị chặn" : "LỌT")}");
+        var afterGate = await WaitBlocked(tab, probe2, 15); // không mở lại: trang đang chờ phải tự ra trang chặn
+        Check("Danh sách đang nạp: trang đứng chờ, không lọt, nạp xong thì tự chặn", held && afterGate && waitsAtGate > waitsPreGate, $"{probe2}: lúc chờ {heldUrl}, số lần giữ {waitsAtGate - waitsPreGate}; sau đó {(afterGate ? "bị chặn" : "LỌT")} ({tab.Url})");
 
         // 2) Máy đã có 1.0.20 (có danh sách lưu trên máy): mở lên nạp bản lưu, chặn ngay.
         WebFilter.ResetForTest(deleteCache: false);

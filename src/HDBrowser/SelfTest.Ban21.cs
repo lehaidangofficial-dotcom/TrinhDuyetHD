@@ -124,6 +124,8 @@ public sealed partial class SelfTest
         var email = await Eval(core, "!!document.querySelector('input[type=email],input[name=email]')");
         Log($"  {name}: {core.Source} — tiêu đề \"{core.DocumentTitle}\" — có ô email: {email} — {text}");
         var tabsBefore = w.Tabs.ToList();
+        var ownerTab = w.Tabs.FirstOrDefault(t => t.Core == core);
+        var popupsBefore = ownerTab?.PopupLog.Count ?? 0;
         var clicked = await ClickText(core, buttonPattern);
         BrowserTab? newTab = null;
         bool Reached() => (newTab = w.Tabs.FirstOrDefault(t => !tabsBefore.Contains(t))) != null ||
@@ -147,6 +149,8 @@ public sealed partial class SelfTest
         var gUrl = googleCore.Source ?? "";
         var gText = await PageText(googleCore, 400);
         Log($"  {name}: bấm \"{clicked}\" → {(newTab != null ? "mở tab mới" : "cùng trang")} {gUrl} — {gText}");
+        if (ownerTab != null && ownerTab.PopupLog.Count > popupsBefore)
+            Log($"  {name}: trình duyệt đã chặn: {string.Join(" | ", ownerTab.PopupLog.Skip(popupsBefore))}");
         await Shot("32-" + new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant());
         var reached = gUrl.Contains("accounts.google.com", StringComparison.OrdinalIgnoreCase);
         Check($"{name}: nút đăng nhập bằng Google mở được trang Google, không bị chặn", clicked.Length > 0 && reached && !LooksBlocked(gText),

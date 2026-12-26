@@ -16,23 +16,22 @@ public sealed partial class SelfTest
             Check("Tắt app rồi mở lại vẫn còn đăng nhập", false, "không tìm thấy app để chạy lại");
             return;
         }
-        // Như bản cũ (app thoát không chờ WebView2) để so sánh, rồi bản mới.
-        var old = await RestartOnce(noExitWait: true);
-        Log($"  (so sánh) app thoát không chờ WebView2: cookie máy chủ {old.ServerCookie}, cookie do trang ghi {old.JsCookie}, dữ liệu trang {old.Storage}");
-        var now = await RestartOnce(noExitWait: false);
+        var now = await RestartOnce();
+        // Lần đầu mở app sau khi cài (danh sách chặn chưa nạp xong), trang mở ngay lúc đó phải tải được.
         Check("Đăng nhập xong tắt app ngay rồi mở lại: vẫn còn đăng nhập (cookie, dữ liệu trang)",
             now.PageRan && now.ServerCookie && now.JsCookie && now.Storage,
             $"trang chạy {now.PageRan}, cookie máy chủ {now.ServerCookie}, cookie do trang ghi {now.JsCookie}, dữ liệu trang {now.Storage}");
+        Check("Lần đầu mở app sau khi cài: trang mở ngay lập tức vẫn tải được (không trắng trang)", now.PageRan);
         Check("Mở lại app không mở lại tab cũ", now.Reopened == 0, $"trang cũ mở lại {now.Reopened} lần");
         Check("Tắt app bằng nút X: thoát gọn", now.Exited, $"{now.CloseSeconds:0.0} giây");
     }
 
-    async Task<(bool PageRan, bool ServerCookie, bool JsCookie, bool Storage, int Reopened, bool Exited, double CloseSeconds)> RestartOnce(bool noExitWait)
+    async Task<(bool PageRan, bool ServerCookie, bool JsCookie, bool Storage, int Reopened, bool Exited, double CloseSeconds)> RestartOnce()
     {
         var exe = Environment.ProcessPath!;
         var dir = Path.Combine(Path.GetTempPath(), "hd-mo-lai-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(dir);
-        var tag = noExitWait ? "a" : "b";
+        const string tag = "b";
         var setHits = 0;
         var jsDone = new TaskCompletionSource();
         var seen = new TaskCompletionSource<(string Cookie, string Ls)>();
@@ -72,13 +71,13 @@ public sealed partial class SelfTest
             return null;
         };
 
-        Process Start(string url)
+        Process Start(string url, bool slowFilter = false)
         {
             var psi = new ProcessStartInfo(exe, $"\"{url}\"") { UseShellExecute = false };
             psi.Environment["HD_DATA_DIR"] = dir;
             psi.Environment["HD_TRACE"] = Path.Combine(dir, "trace-" + (++_restartRun) + ".txt");
-            if (noExitWait)
-                psi.Environment["HD_NO_EXIT_WAIT"] = "1";
+            if (slowFilter)
+                psi.Environment["HD_TEST_FILTER_DELAY_MS"] = "4000"; // giả lập máy chậm: danh sách chặn nạp mất 4 giây
             return Process.Start(psi)!;
         }
 
@@ -100,7 +99,7 @@ public sealed partial class SelfTest
         try
         {
             // Lần 1: "đăng nhập" (máy chủ đặt cookie, trang tự ghi cookie và dữ liệu), tắt app sau 1,5 giây như khách hay làm.
-            var p1 = Start(_server.Base + "dat-dang-nhap");
+            var p1 = Start(_server.Base + "dat-dang-nhap", slowFilter: true);
             var ran = await Task.WhenAny(jsDone.Task, Task.Delay(60000)) == jsDone.Task;
             await Task.Delay(1500);
             var (exit1, sec1) = await CloseLikeUser(p1);
@@ -111,10 +110,10 @@ public sealed partial class SelfTest
             var (cookie, ls) = got ? seen.Task.Result : ("", "");
             await Task.Delay(1500);
             await CloseLikeUser(p2);
-            Log($"  [{(noExitWait ? "không chờ" : "bản mới")}] lần 1: trang chạy {ran}, tắt bằng nút X {(exit1 ? "xong" : "KHÔNG tắt được")} sau {sec1:0.0} giây; lần 2: \"{cookie}\", dữ liệu trang \"{ls}\"");
-            Log($"  [{(noExitWait ? "không chờ" : "bản mới")}] máy chủ nhận: {string.Join(" | ", paths)}");
+            Log($"  lần 1: trang chạy {ran}, tắt bằng nút X {(exit1 ? "xong" : "KHÔNG tắt được")} sau {sec1:0.0} giây; lần 2: \"{cookie}\", dữ liệu trang \"{ls}\"");
+            Log($"  máy chủ nhận: {string.Join(" | ", paths)}");
             foreach (var f in Directory.GetFiles(dir, "trace-*.txt"))
-                Log($"  [{(noExitWait ? "không chờ" : "bản mới")}] {Path.GetFileName(f)}: " + string.Join(" | ", File.ReadAllLines(f).Select(l => l.Trim()).TakeLast(20)));
+                Log($"  {Path.GetFileName(f)}: " + string.Join(" | ", File.ReadAllLines(f).Select(l => l.Trim()).TakeLast(20)));
             return (ran, cookie.Contains($"hd_login=sv{tag}"), cookie.Contains($"hd_js=js{tag}"), ls == $"ok{tag}", setHits - 1, exit1, sec1);
         }
         finally
