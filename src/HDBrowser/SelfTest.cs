@@ -91,7 +91,9 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
             await Step("Đọc nội dung trang để chặn trang đồi trụy", TestContentFilter);
             await Step("Nút tải lại xoay khi đang tải", TestReloadSpinner);
             await Step("Đăng nhập Google, Claude, Facebook, Microsoft, ChatGPT, TikTok, Zalo", TestLoginPlatforms);
+            await Step("Tắt app rồi mở lại: còn đăng nhập, không mở lại tab", TestLoginKeptAfterRestart);
             await Step("RAM", TestRam);
+            await Step("RAM do mã chèn vào trang", TestScriptCost);
         }
         catch (Exception ex)
         {

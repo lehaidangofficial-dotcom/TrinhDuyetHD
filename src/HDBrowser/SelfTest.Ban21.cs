@@ -60,9 +60,10 @@ public sealed partial class SelfTest
 
         // Google: nhập một địa chỉ thử không tồn tại rồi bấm Tiếp theo; Google trả "không tìm thấy tài khoản" là cho phép trình duyệt,
         // trả "trình duyệt này không an toàn" là chặn.
-        var hasEmail = await Eval(core, "!!document.querySelector('input[type=email]')");
+        const string gField = "input[type=email],input[name=identifier],#identifierId";
+        var hasEmail = await Eval(core, $"!!document.querySelector({JsonSerializer.Serialize(gField)})");
         Check("Google: trang đăng nhập mở được, có ô email", hasEmail == "true", $"{tab.Url}: {await PageText(core, 200)}");
-        await Eval(core, "document.querySelector('input[type=email]') && document.querySelector('input[type=email]').focus()");
+        await Eval(core, $"(e => e && e.focus())(document.querySelector({JsonSerializer.Serialize(gField)}))");
         await core.CallDevToolsProtocolMethodAsync("Input.insertText", "{\"text\":\"hd-browser-test-khong-ton-tai-7391@example.com\"}");
         await Task.Delay(300);
         await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", "{\"type\":\"keyDown\",\"key\":\"Enter\",\"code\":\"Enter\",\"windowsVirtualKeyCode\":13,\"text\":\"\\r\"}");
@@ -124,8 +125,24 @@ public sealed partial class SelfTest
         Log($"  {name}: {core.Source} — tiêu đề \"{core.DocumentTitle}\" — có ô email: {email} — {text}");
         var tabsBefore = w.Tabs.ToList();
         var clicked = await ClickText(core, buttonPattern);
-        await Task.Delay(9000);
-        var newTab = w.Tabs.FirstOrDefault(t => !tabsBefore.Contains(t));
+        BrowserTab? newTab = null;
+        bool Reached() => (newTab = w.Tabs.FirstOrDefault(t => !tabsBefore.Contains(t))) != null ||
+                          (core.Source ?? "").Contains("google.com", StringComparison.OrdinalIgnoreCase);
+        for (var i = 0; i < 30 && !Reached(); i++)
+            await Task.Delay(500);
+        if (!Reached() && clicked.Length > 0)
+        {
+            // Một số trang (biểu mẫu gửi bằng mã của trang) không nhận cú bấm giả lập theo toạ độ: bấm lại bằng chính nút đó.
+            var js = "(() => { const re = new RegExp(" + JsonSerializer.Serialize(buttonPattern) + ", 'i');" +
+                     " const e = [...document.querySelectorAll('button,a,[role=button],input[type=submit]')].find(e => { const r = e.getBoundingClientRect(); return r.width > 0 && re.test((e.innerText || e.value || e.getAttribute('aria-label') || '').trim()); });" +
+                     " if (e) e.click(); return !!e; })()";
+            await Eval(core, js);
+            clicked += " (bấm lại bằng mã)";
+            for (var i = 0; i < 30 && !Reached(); i++)
+                await Task.Delay(500);
+        }
+        await Task.Delay(3000);
+        newTab = w.Tabs.FirstOrDefault(t => !tabsBefore.Contains(t));
         var googleCore = newTab?.Core ?? core;
         var gUrl = googleCore.Source ?? "";
         var gText = await PageText(googleCore, 400);

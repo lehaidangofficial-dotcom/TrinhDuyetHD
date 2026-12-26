@@ -52,17 +52,21 @@
     <HdWebFilterDir>$(BaseIntermediateOutputPath)webfilter\</HdWebFilterDir>
     <HdWebFilterZip>$(BaseIntermediateOutputPath)webfilter.zip</HdWebFilterZip>
     <HdHagezi>https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/</HdHagezi>
+    <HdHageziMirror>https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/</HdHageziMirror>
   </PropertyGroup>
   <Target Name="HdWebFilterSnapshot" BeforeTargets="BeforeBuild" Condition="'$(HdSkipWebFilterSnapshot)' != 'true'">
     <ItemGroup>
-      <HdWebFilterList Include="adult.txt" Url="$(HdHagezi)nsfw-onlydomains.txt" />
-      <HdWebFilterList Include="gambling.txt" Url="$(HdHagezi)gambling-onlydomains.txt" />
-      <HdWebFilterList Include="scam-fake.txt" Url="$(HdHagezi)fake-onlydomains.txt" />
-      <HdWebFilterList Include="scam-tif.txt" Url="$(HdHagezi)tif.medium-onlydomains.txt" />
+      <HdWebFilterList Include="adult.txt" Url="$(HdHagezi)nsfw-onlydomains.txt" Mirror="$(HdHageziMirror)nsfw-onlydomains.txt" />
+      <HdWebFilterList Include="gambling.txt" Url="$(HdHagezi)gambling-onlydomains.txt" Mirror="$(HdHageziMirror)gambling-onlydomains.txt" />
+      <HdWebFilterList Include="scam-fake.txt" Url="$(HdHagezi)fake-onlydomains.txt" Mirror="$(HdHageziMirror)fake-onlydomains.txt" />
+      <HdWebFilterList Include="scam-tif.txt" Url="$(HdHagezi)tif.medium-onlydomains.txt" Mirror="$(HdHageziMirror)tif.medium-onlydomains.txt" />
     </ItemGroup>
     <MakeDir Directories="$(HdWebFilterDir)" />
     <DownloadFile Condition="!Exists('$(HdWebFilterZip)')" SourceUrl="%(HdWebFilterList.Url)" DestinationFolder="$(HdWebFilterDir)"
-                  DestinationFileName="%(HdWebFilterList.Identity)" Retries="3" RetryDelayMilliseconds="3000" ContinueOnError="true" />
+                  DestinationFileName="%(HdWebFilterList.Identity)" Retries="4" RetryDelayMilliseconds="8000" ContinueOnError="true" />
+    <!-- GitHub raw hay trả 503 khi đông: tải lại từ bản sao jsDelivr cho tệp nào còn thiếu. -->
+    <DownloadFile Condition="!Exists('$(HdWebFilterZip)') And !Exists('$(HdWebFilterDir)%(HdWebFilterList.Identity)')" SourceUrl="%(HdWebFilterList.Mirror)" DestinationFolder="$(HdWebFilterDir)"
+                  DestinationFileName="%(HdWebFilterList.Identity)" Retries="4" RetryDelayMilliseconds="8000" ContinueOnError="true" />
     <ZipDirectory Condition="!Exists('$(HdWebFilterZip)') And Exists('$(HdWebFilterDir)adult.txt') And Exists('$(HdWebFilterDir)gambling.txt') And Exists('$(HdWebFilterDir)scam-tif.txt')"
                   SourceDirectory="$(HdWebFilterDir)" DestinationFile="$(HdWebFilterZip)" Overwrite="true" />
     <ItemGroup Condition="Exists('$(HdWebFilterZip)')">

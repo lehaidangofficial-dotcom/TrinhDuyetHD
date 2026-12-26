@@ -181,6 +181,7 @@ public sealed class BrowserTab
                 return;
             }
             _pendingTopUrl = e.Uri;
+            _cosmeticUrl = null;
             BlockedCount = 0;
             IsLoading = true;
             Raise();
@@ -591,6 +592,8 @@ public sealed class BrowserTab
     string? _ytScriptId;
     string? _popupScriptId;
 
+    string? _cosmeticUrl;
+
     async Task ApplyCosmeticCssAsync(CoreWebView2 core)
     {
         if (!App.Settings.AdBlockEnabled)
@@ -600,6 +603,10 @@ public sealed class BrowserTab
             var src = core.Source;
             if (!Uri.TryCreate(src, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
                 return;
+            // Mỗi lần tải trang chỉ chèn một lần (trước đây chèn hai lần: lúc dựng trang và lúc tải xong).
+            if (_cosmeticUrl == src)
+                return;
+            _cosmeticUrl = src;
             var css = AdBlocker.Shared.GetCosmeticCss(src);
             if (string.IsNullOrEmpty(css))
                 return;
