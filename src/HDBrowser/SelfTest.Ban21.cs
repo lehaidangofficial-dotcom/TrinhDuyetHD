@@ -91,6 +91,9 @@ public sealed partial class SelfTest
                 Log($"  Stack Overflow khi tắt chặn quảng cáo: {(okNoAd ? "tới được Google → lỗi do bộ chặn quảng cáo" : "vẫn không tới Google → không phải do bộ chặn quảng cáo")}");
             }
             finally { App.Settings.AdBlockEnabled = true; }
+            // Bật lại chặn quảng cáo, thử lần thứ ba: nếu giờ được thì lỗi do lần đầu vào trang, không phải do bộ chặn.
+            var okAgain = await LoginViaGoogleButton(tab.Core!, "Stack Overflow, bật lại chặn quảng cáo (chỉ chẩn đoán)", "https://stackoverflow.com/users/login", "(log in|sign up|login).*google|google", check: false);
+            Log($"  Stack Overflow bật lại chặn quảng cáo, thử lần 3: {(okAgain ? "tới được Google" : "không tới Google")}");
         }
 
         // Claude trong thanh AI.
