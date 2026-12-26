@@ -16,15 +16,18 @@ public static class WebFilter
     /// <summary>Nguồn danh sách: (địa chỉ chính, địa chỉ dự phòng, danh mục).</summary>
     public static readonly (string Url, string Mirror, Category Cat)[] Sources =
     [
-        ("https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/nsfw.txt",
-         "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/domains/nsfw.txt", Category.Adult),
-        ("https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/gambling.txt",
-         "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/domains/gambling.txt", Category.Gambling),
-        ("https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/fake.txt",
-         "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/domains/fake.txt", Category.Scam),
-        ("https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/tif.medium.txt",
-         "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/domains/tif.medium.txt", Category.Scam),
+        ("https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nsfw-onlydomains.txt",
+         "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/nsfw-onlydomains.txt", Category.Adult),
+        ("https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/gambling-onlydomains.txt",
+         "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/gambling-onlydomains.txt", Category.Gambling),
+        ("https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/fake-onlydomains.txt",
+         "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/fake-onlydomains.txt", Category.Scam),
+        ("https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif.medium-onlydomains.txt",
+         "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/tif.medium-onlydomains.txt", Category.Scam),
     ];
+
+    /// <summary>Ghi lại việc tải danh sách (tự kiểm tra dùng).</summary>
+    public static Action<string>? DebugLog { get; set; }
 
     static readonly TimeSpan RefreshEvery = TimeSpan.FromDays(3);
     const int MaxListBytes = 40 * 1024 * 1024;
@@ -96,6 +99,8 @@ public static class WebFilter
     static readonly ulong[] BaseGamblingHashes = SortedHashes(BaseGambling);
 
     public static int ListCount => _adult.Length + _gambling.Length + _scam.Length;
+    public static string ListSummary => $"người lớn {_adult.Length:N0}, cờ bạc {_gambling.Length:N0}, lừa đảo {_scam.Length:N0}";
+    public static bool AllCategoriesLoaded => _adult.Length > 0 && _gambling.Length > 0 && _scam.Length > 0;
     public static DateTime ListDate { get; private set; }
 
     static string CacheDir => Path.Combine(AppSettings.DataDir, "webfilter");
@@ -142,9 +147,13 @@ public static class WebFilter
             {
                 var text = await DownloadAsync(http, url) ?? await DownloadAsync(http, mirror);
                 if (text == null)
+                {
+                    DebugLog?.Invoke($"không tải được {url}");
                     continue;
+                }
                 var before = lists[cat].Count;
                 ParseInto(lists[cat], text);
+                DebugLog?.Invoke($"{cat}: +{lists[cat].Count - before:N0} tên miền từ {url} ({text.Length / 1024:N0} KB)");
                 if (lists[cat].Count > before)
                     got.Add(cat);
             }
@@ -165,8 +174,9 @@ public static class WebFilter
             ListDate = DateTime.Now;
             return ListCount;
         }
-        catch
+        catch (Exception ex)
         {
+            DebugLog?.Invoke("lỗi: " + ex.Message);
             return -1;
         }
     }
@@ -177,7 +187,10 @@ public static class WebFilter
         {
             using var resp = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
             if (!resp.IsSuccessStatusCode || resp.Content.Headers.ContentLength > MaxListBytes)
+            {
+                DebugLog?.Invoke($"HTTP {(int)resp.StatusCode}, {resp.Content.Headers.ContentLength} byte: {url}");
                 return null;
+            }
             using var stream = await resp.Content.ReadAsStreamAsync();
             using var ms = new MemoryStream();
             var buf = new byte[65536];
@@ -190,8 +203,9 @@ public static class WebFilter
             }
             return System.Text.Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length);
         }
-        catch
+        catch (Exception ex)
         {
+            DebugLog?.Invoke($"{ex.GetType().Name}: {ex.Message} ({url})");
             return null;
         }
     }

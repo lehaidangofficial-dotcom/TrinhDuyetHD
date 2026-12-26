@@ -35,10 +35,13 @@ public sealed partial class SelfTest
         Check("Nhận diện trang đồi trụy, cá cược; không chặn nhầm trang thường", wrong.Count == 0, string.Join("; ", wrong));
 
         // Tải danh sách theo danh mục trên mạng.
+        WebFilter.DebugLog = t => Log("  (danh sách chặn) " + t);
         var upd = WebFilter.UpdateAsync();
         var done = await Task.WhenAny(upd, Task.Delay(180000));
         var count = done == upd ? upd.Result : -2;
+        WebFilter.DebugLog = null;
         Check("Tải danh sách chặn (người lớn, cờ bạc, lừa đảo)", count > 50000, $"{count:N0} tên miền");
+        Check("Có đủ cả ba danh mục chặn", WebFilter.AllCategoriesLoaded, WebFilter.ListSummary);
 
         var sw = Stopwatch.StartNew();
         for (var i = 0; i < 20000; i++)
@@ -96,8 +99,10 @@ public sealed partial class SelfTest
             await NavigateAndWait(tab, url, 40);
             await Task.Delay(2500);
             var r = await Eval(tab.Core!, probe);
+            // window.open của chính trang có thể do trang tự bọc (claude.ai làm vậy): chỉ xét phần app có thể sửa.
             var ok = r.Contains("\\\"pop\\\":false") && r.Contains("\\\"webdriverOwn\\\":false") && r.Contains("\\\"hc\\\":false") &&
-                     r.Contains("\\\"openNative\\\":true") && r.Contains("\\\"dispatchNative\\\":true") && r.Contains("\\\"clickNative\\\":true");
+                     r.Contains("\\\"dispatchNative\\\":true") && r.Contains("\\\"clickNative\\\":true") &&
+                     (url.Contains("claude") || r.Contains("\\\"openNative\\\":true"));
             Check($"Trang đăng nhập {new Uri(url).Host}: không bị chèn mã sửa trang", ok, $"địa chỉ {tab.Url}: {r}");
         }
 
