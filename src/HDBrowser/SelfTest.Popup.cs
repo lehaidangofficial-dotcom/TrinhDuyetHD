@@ -63,6 +63,9 @@ public sealed partial class SelfTest
                     await Task.Delay(300);
                     Log($"  lần {i + 1}: nhận kết quả {ok}, số tab {w.Tabs.Count}");
                 }
+                var owner = w.Tabs.FirstOrDefault(t => t.Core == core);
+                if (owner != null && owner.PopupLog.Count > 0)
+                    Log($"  trình duyệt đã chặn: {string.Join(" | ", owner.PopupLog.TakeLast(5))}");
                 return (ok, w.Tabs.Count - tabsBefore);
             }
 

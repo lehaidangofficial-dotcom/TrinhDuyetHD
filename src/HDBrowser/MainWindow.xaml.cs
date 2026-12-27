@@ -124,7 +124,7 @@ public partial class MainWindow : Window
             MessageBox.Show(this, "Không khởi động được WebView2: " + ex.Message +
                 "\n\nNếu máy chưa có Microsoft Edge WebView2 Runtime, tải miễn phí tại: https://developer.microsoft.com/microsoft-edge/webview2/",
                 "Trình duyệt HD", MessageBoxButton.OK, MessageBoxImage.Error);
-            Close();
+            CloseWindow();
             return;
         }
         // Mỗi lần mở là trình duyệt mới: một tab mới, không mở lại tab cũ; thanh AI đóng, chỉ tạo khi bấm mở.
@@ -132,8 +132,25 @@ public partial class MainWindow : Window
         SleepTimer.Start();
     }
 
+    bool _allowClose;
+
+    /// <summary>Đóng cửa sổ do người dùng (nút X, Alt+F4, đóng tab cuối, menu) hoặc do app chủ động.</summary>
+    public void CloseWindow()
+    {
+        _allowClose = true;
+        Close();
+    }
+
     void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        // Không phải người dùng đóng (ví dụ cửa sổ đăng nhập Google tự đóng mà kéo theo cả trình duyệt): giữ cửa sổ lại.
+        // Khi Windows tắt máy / app thoát hẳn thì WPF bỏ qua việc giữ lại này.
+        if (!_allowClose && !App.Quitting)
+        {
+            e.Cancel = true;
+            CrashLog.Write("giữ cửa sổ chính", null, "có lệnh đóng cửa sổ không do người dùng: " + System.Environment.StackTrace);
+            return;
+        }
         StopTongListening();
         DownloadService.Added -= OnDownloadAdded;
         SleepTimer.Stop();
@@ -275,8 +292,7 @@ public partial class MainWindow : Window
             return;
         if (Tabs.Count == 1)
         {
-            CrashLog.Echo?.Invoke("đóng tab cuối → đóng cửa sổ: " + System.Environment.StackTrace);
-            Close();
+            CloseWindow();
             return;
         }
         Tabs.RemoveAt(i);
@@ -1481,7 +1497,7 @@ public partial class MainWindow : Window
 
     void Min_Click(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     void Max_Click(object s, RoutedEventArgs e) => ToggleMaximize();
-    void Close_Click(object s, RoutedEventArgs e) => Close();
+    void Close_Click(object s, RoutedEventArgs e) => CloseWindow();
 
     const int WM_GETMINMAXINFO = 0x0024;
     const uint MONITOR_DEFAULTTONEAREST = 2;
@@ -1516,10 +1532,22 @@ public partial class MainWindow : Window
     {
         var hwnd = new WindowInteropHelper(this).Handle;
         HwndSource.FromHwnd(hwnd)?.AddHook(WndProc);
+        // Lệnh đóng gửi qua hàng đợi (chương trình khác, trình quản lý tác vụ, Windows) là lệnh đóng thật: cho đóng.
+        ThreadPreprocessMessageEventHandler pre = (ref MSG m, ref bool _) =>
+        {
+            if (m.message == 0x0010 && m.hwnd == hwnd)
+                _allowClose = true;
+        };
+        ComponentDispatcher.ThreadPreprocessMessage += pre;
+        Closed += (_, _) => ComponentDispatcher.ThreadPreprocessMessage -= pre;
     }
 
     IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (msg == 0x0112 && ((long)wParam & 0xFFF0) == 0xF060) // WM_SYSCOMMAND / SC_CLOSE: Alt+F4, nút đóng trên thanh tác vụ
+            _allowClose = true;
+        if (msg == 0x0011 || msg == 0x0016) // WM_QUERYENDSESSION / WM_ENDSESSION: Windows tắt máy, đăng xuất
+            _allowClose = true;
         if (msg == WM_GETMINMAXINFO && lParam != IntPtr.Zero)
         {
             var mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);

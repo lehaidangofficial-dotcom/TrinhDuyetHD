@@ -127,7 +127,7 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
             _server?.Dispose();
             Running = false;
             await Task.Delay(1500);
-            Application.Current.Shutdown(_fail == 0 ? 0 : 1);
+            App.Quit(_fail == 0 ? 0 : 1);
         }
     }
 
@@ -404,7 +404,7 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
         await NavigateAndWait(tab, "", 10);
         await Task.Delay(1000);
         await Shot("06-an-danh", inc);
-        inc.Close();
+        inc.CloseWindow();
         if (inc.IncognitoDeleteTask != null)
             await Task.WhenAny(inc.IncognitoDeleteTask, Task.Delay(30000));
         Check("Đóng cửa sổ ẩn danh thì xoá hồ sơ tạm", !Directory.Exists(folder), folder);

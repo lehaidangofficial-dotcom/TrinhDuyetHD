@@ -79,6 +79,15 @@ public partial class App : Application
                 m.OnThemeChanged();
     }
 
+    /// <summary>App đang thoát hẳn (cập nhật, tự kiểm xong): cho mọi cửa sổ đóng.</summary>
+    public static bool Quitting { get; private set; }
+
+    public static void Quit(int code = 0)
+    {
+        Quitting = true;
+        Current.Shutdown(code);
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);

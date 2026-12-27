@@ -318,7 +318,7 @@ public sealed partial class SelfTest
                     Contrast(Title(first).Foreground, first.Background) >= 4.5 && Contrast(Title(second).Foreground, purple) >= 4.5,
                     $"tab đang xem {Contrast(Title(first).Foreground, first.Background):0.0}, tab nền {Contrast(Title(second).Foreground, purple):0.0}");
                 await Shot(dark ? "06d-an-danh-toi" : "06c-an-danh-sang", inc);
-                inc.Close();
+                inc.CloseWindow();
                 if (inc.IncognitoDeleteTask != null)
                     await Task.WhenAny(inc.IncognitoDeleteTask, Task.Delay(20000));
             }
