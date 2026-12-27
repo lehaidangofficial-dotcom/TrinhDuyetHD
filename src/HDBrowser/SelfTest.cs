@@ -51,6 +51,19 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
         DownloadService.RiskyAnswer = _ => true;
         DownloadService.Notified += (text, _) => { notices.Add(text); Log("  (thông báo) " + text); };
         w.Closing += (_, _) => Log("  (cửa sổ chính đang đóng)\n" + System.Environment.StackTrace);
+        CrashLog.Echo = t => Log("  (nhật ký lỗi) " + t);
+        try
+        {
+            // Ghi các thông điệp đóng cửa sổ gửi tới cửa sổ chính (để biết ai đóng app).
+            var hs = System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(w).Handle);
+            hs?.AddHook((IntPtr hwnd, int msg, IntPtr wp, IntPtr lp, ref bool handled) =>
+            {
+                if (msg is 0x10 or 0x2 || (msg == 0x112 && ((long)wp & 0xFFF0) == 0xF060))
+                    Log($"  (thông điệp cửa sổ chính) 0x{msg:X} wParam=0x{(long)wp:X}");
+                return IntPtr.Zero;
+            });
+        }
+        catch { }
         Application.Current.DispatcherUnhandledException += (_, e) => Log("  (lỗi giao diện) " + e.Exception);
         TaskScheduler.UnobservedTaskException += (_, e) => Log("  (lỗi tác vụ) " + e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log("  (lỗi nặng) " + e.ExceptionObject);

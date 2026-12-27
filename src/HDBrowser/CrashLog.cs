@@ -17,6 +17,9 @@ public static class CrashLog
     /// <summary>Số lỗi đã ghi từ lúc mở app (tự kiểm đọc).</summary>
     public static int Count { get; private set; }
 
+    /// <summary>Chỉ dùng khi tự kiểm: in thêm mỗi dòng ra báo cáo.</summary>
+    public static Action<string>? Echo { get; set; }
+
     public static string Clean(string? text) => Secrets.Replace(text ?? "", "[…]");
 
     public static void Write(string where, Exception? ex, string? note = null)
@@ -25,6 +28,7 @@ public static class CrashLog
         {
             var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} | bản {App.VersionText} | {where} | {Clean(note)} | " +
                        (ex == null ? "" : Clean(ex.GetType().FullName + ": " + ex.Message + Environment.NewLine + ex.StackTrace));
+            Echo?.Invoke(line);
             lock (Gate)
             {
                 Count++;

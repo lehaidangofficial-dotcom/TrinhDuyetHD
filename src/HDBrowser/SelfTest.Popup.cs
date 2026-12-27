@@ -53,6 +53,7 @@ public sealed partial class SelfTest
                 for (var i = 0; i < times; i++)
                 {
                     while (gotSignal.CurrentCount > 0) await gotSignal.WaitAsync();
+                    Log($"  lần {i + 1}: bấm (số tab {w.Tabs.Count})");
                     await ClickText(core, "Đăng nhập thử");
                     if (await gotSignal.WaitAsync(10000))
                         ok++;
@@ -60,6 +61,7 @@ public sealed partial class SelfTest
                     for (var k = 0; k < 40 && w.Tabs.Count > tabsBefore; k++)
                         await Task.Delay(100);
                     await Task.Delay(300);
+                    Log($"  lần {i + 1}: nhận kết quả {ok}, số tab {w.Tabs.Count}");
                 }
                 return (ok, w.Tabs.Count - tabsBefore);
             }

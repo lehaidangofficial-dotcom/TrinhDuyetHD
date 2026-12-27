@@ -275,6 +275,7 @@ public partial class MainWindow : Window
             return;
         if (Tabs.Count == 1)
         {
+            CrashLog.Echo?.Invoke("đóng tab cuối → đóng cửa sổ: " + System.Environment.StackTrace);
             Close();
             return;
         }
