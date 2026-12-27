@@ -255,6 +255,19 @@ public partial class MainWindow : Window
             h.BringIntoView();
     }
 
+    /// <summary>Trang tự đóng (window.close): đóng tab; là tab cuối thì mở trang tab mới thay vì tắt trình duyệt.</summary>
+    public void CloseTabFromPage(BrowserTab tab)
+    {
+        if (!Tabs.Contains(tab))
+            return;
+        if (Tabs.Count == 1)
+        {
+            try { tab.Navigate(App.NewTabUrl); } catch (Exception ex) { CrashLog.Write("trang tự đóng", ex); }
+            return;
+        }
+        CloseTab(tab);
+    }
+
     public void CloseTab(BrowserTab tab)
     {
         var i = Tabs.IndexOf(tab);
@@ -951,6 +964,14 @@ public partial class MainWindow : Window
         };
         core.SetVirtualHostNameToFolderMapping(App.NewTabHost, App.NewTabFolder, CoreWebView2HostResourceAccessKind.DenyCors);
         core.WebMessageReceived += OnAiWebMessageReceived;
+        core.ProcessFailed += (_, e) =>
+        {
+            if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
+                return;
+            CrashLog.Write("thanh AI", null, $"tiến trình dừng: {e.ProcessFailedKind}, lý do {e.Reason}, mã thoát {e.ExitCode}");
+            if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited)
+                Dispatcher.BeginInvoke(() => { try { core.Reload(); } catch { } });
+        };
         await core.AddScriptToExecuteOnDocumentCreatedAsync(AiBridgeScript);
         core.NewWindowRequested += (_, e) =>
         {

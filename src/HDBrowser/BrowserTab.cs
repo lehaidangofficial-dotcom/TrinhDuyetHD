@@ -354,7 +354,9 @@ public sealed class BrowserTab
             catch { }
         };
         core.ContainsFullScreenElementChanged += (_, _) => _owner.SetFullScreen(core.ContainsFullScreenElement);
-        core.WindowCloseRequested += (_, _) => _owner.CloseTab(this);
+        // Trang tự đóng (window.close), ví dụ cửa sổ đăng nhập Google xong việc: đóng tab SAU khi sự kiện kết thúc
+        // (huỷ WebView2 ngay trong sự kiện của chính nó có thể làm sập app), và không tắt cả trình duyệt khi đó là tab cuối.
+        core.WindowCloseRequested += (_, _) => _owner.Dispatcher.BeginInvoke(() => _owner.CloseTabFromPage(this));
         core.ProcessFailed += (_, e) => OnProcessFailed(core, e);
 
         // Chặn quảng cáo theo tên miền.
@@ -574,6 +576,18 @@ public sealed class BrowserTab
     /// </summary>
     void OnProcessFailed(CoreWebView2 core, CoreWebView2ProcessFailedEventArgs e)
     {
+        if (e.ProcessFailedKind != CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
+            CrashLog.Write("WebView2", null, $"tiến trình dừng: {e.ProcessFailedKind}, lý do {e.Reason}, mã thoát {e.ExitCode}");
+        if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited)
+        {
+            // Cả WebView2 dừng: mọi tab trắng. Mở lại tab này (WebView2 tạo lại), không để khách thấy như app sập.
+            _ = _owner.Dispatcher.InvokeAsync(async () =>
+            {
+                await Task.Delay(500);
+                try { await RecreateAfterBrowserExitAsync(); } catch (Exception ex) { CrashLog.Write("mở lại tab", ex); }
+            });
+            return;
+        }
         if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
         {
             StatusText = "Trang đang không phản hồi; chờ chút hoặc bấm Tải lại.";
@@ -986,6 +1000,22 @@ public sealed class BrowserTab
         catch
         {
         }
+    }
+
+    /// <summary>WebView2 dừng hẳn: bỏ khung cũ; tab đang xem thì mở lại ngay, tab nền mở lại khi bấm vào.</summary>
+    async Task RecreateAfterBrowserExitAsync()
+    {
+        if (IsDiscarded || WebView == null)
+            return;
+        var wv = WebView;
+        _owner.DetachWebView(this);
+        WebView = null;
+        try { wv.Dispose(); } catch { }
+        IsDiscarded = true;
+        IsSleeping = true;
+        Raise();
+        if (IsActive)
+            await WakeAsync(await _owner.Environment);
     }
 
     /// <summary>Tab được chọn lại: đánh thức (hoặc mở lại nếu đã ngủ sâu).</summary>

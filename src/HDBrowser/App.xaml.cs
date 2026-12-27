@@ -83,6 +83,18 @@ public partial class App : Application
     {
         base.OnStartup(e);
         StartupTrace.Mark("OnStartup");
+        // Lỗi không lường trước: ghi vào nhật ký trên máy; lỗi ở giao diện thì giữ app chạy tiếp thay vì tắt hẳn.
+        DispatcherUnhandledException += (_, ev) =>
+        {
+            CrashLog.Write("giao diện", ev.Exception);
+            ev.Handled = true;
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, ev) => CrashLog.Write("nặng" + (ev.IsTerminating ? " (app tắt)" : ""), ev.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, ev) =>
+        {
+            CrashLog.Write("tác vụ nền", ev.Exception);
+            ev.SetObserved();
+        };
         Settings = AppSettings.Load();
         StartupTrace.Mark("đọc cài đặt xong");
         // Khởi động WebView2 ngay từ đầu, song song với việc dựng cửa sổ (sau khi đọc cài đặt).
