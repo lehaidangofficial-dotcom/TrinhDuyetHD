@@ -48,6 +48,12 @@ public sealed partial class SelfTest
                 core.Navigate(_server.Base + "mo-popup" + query);
                 await Task.WhenAny(nav.Task, Task.Delay(20000));
                 core.NavigationCompleted -= Done;
+                for (var k = 0; k < 3 && !(core.Source ?? "").Contains("/mo-popup"); k++)
+                {
+                    // Tab vừa mở còn đang tải trang tab mới: mở lại.
+                    core.Navigate(_server.Base + "mo-popup" + query);
+                    await Task.Delay(3000);
+                }
                 await Task.Delay(800);
                 var tabsBefore = w.Tabs.Count;
                 var ok = 0;

@@ -38,3 +38,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: anh-thu-nhanh, path: selftest/, retention-days: 3 }
+      - name: Bản chạy thử không cần cài
+        shell: pwsh
+        run: |
+          $d = 'chay-thu\TrinhDuyetHD-chay-thu'
+          New-Item -ItemType Directory -Force $d | Out-Null
+          Copy-Item publish_setup\* $d -Recurse
+          # Dữ liệu riêng trong thư mục này: không đụng bản Store hay bản cài trên máy.
+          Set-Content "$d\CHAY-THU.bat" -Encoding ASCII -Value "@echo off`r`nset HD_DATA_DIR=%~dp0du-lieu-chay-thu`r`nstart `"`" `"%~dp0HDBrowser.exe`"`r`n"
+          Compress-Archive -Path $d -DestinationPath chay-thu\TrinhDuyetHD-chay-thu.zip -Force
+          Get-FileHash chay-thu\TrinhDuyetHD-chay-thu.zip -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with: { name: ban-chay-thu, path: chay-thu/TrinhDuyetHD-chay-thu.zip, retention-days: 7 }
