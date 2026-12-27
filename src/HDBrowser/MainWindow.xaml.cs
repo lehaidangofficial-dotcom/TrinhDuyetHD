@@ -1533,7 +1533,7 @@ public partial class MainWindow : Window
         var hwnd = new WindowInteropHelper(this).Handle;
         HwndSource.FromHwnd(hwnd)?.AddHook(WndProc);
         // Lệnh đóng gửi qua hàng đợi (chương trình khác, trình quản lý tác vụ, Windows) là lệnh đóng thật: cho đóng.
-        ThreadPreprocessMessageEventHandler pre = (ref MSG m, ref bool _) =>
+        ThreadMessageEventHandler pre = (ref MSG m, ref bool _) =>
         {
             if (m.message == 0x0010 && m.hwnd == hwnd)
                 _allowClose = true;
