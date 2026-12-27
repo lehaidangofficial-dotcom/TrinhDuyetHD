@@ -12,7 +12,7 @@ on:
     paths: [".github/workflows/thu-nhanh.yml"]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   thu:
@@ -48,5 +48,30 @@ jobs:
           Set-Content "$d\CHAY-THU.bat" -Encoding ASCII -Value "@echo off`r`nset HD_DATA_DIR=%~dp0du-lieu-chay-thu`r`nstart `"`" `"%~dp0HDBrowser.exe`"`r`n"
           Compress-Archive -Path $d -DestinationPath chay-thu\TrinhDuyetHD-chay-thu.zip -Force
           Get-FileHash chay-thu\TrinhDuyetHD-chay-thu.zip -Algorithm SHA256 | Format-List
+          (Get-Item chay-thu\TrinhDuyetHD-chay-thu.zip).Length
+      - name: Đẩy bản chạy thử lên nhánh chay-thu
+        shell: pwsh
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          $zip = 'chay-thu\TrinhDuyetHD-chay-thu.zip'
+          New-Item -ItemType Directory -Force nop | Out-Null
+          $bytes = [IO.File]::ReadAllBytes($zip)
+          $part = 90MB
+          if ($bytes.Length -le $part) { Copy-Item $zip nop\ }
+          else {
+            for ($i = 0; $i * $part -lt $bytes.Length; $i++) {
+              $n = [Math]::Min($part, $bytes.Length - $i * $part)
+              [IO.File]::WriteAllBytes(("nop\TrinhDuyetHD-chay-thu.zip.{0:D3}" -f ($i + 1)), $bytes[($i * $part)..($i * $part + $n - 1)])
+            }
+          }
+          (Get-FileHash $zip -Algorithm SHA256).Hash | Set-Content nop\sha256.txt
+          cd nop
+          git init -q -b chay-thu
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add -A
+          git commit -qm "Bản chạy thử: $env:GITHUB_SHA"
+          git push -qf "https://x-access-token:$env:TOKEN@github.com/$env:GITHUB_REPOSITORY" chay-thu
       - uses: actions/upload-artifact@v4
         with: { name: ban-chay-thu, path: chay-thu/TrinhDuyetHD-chay-thu.zip, retention-days: 7 }
