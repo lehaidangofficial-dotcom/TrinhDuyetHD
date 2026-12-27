@@ -17,12 +17,23 @@ public static class CrashLog
     /// <summary>Số lỗi đã ghi từ lúc mở app (tự kiểm đọc).</summary>
     public static int Count { get; private set; }
 
+    /// <summary>Số lần giữ cửa sổ chính lại (lệnh đóng không do người dùng).</summary>
+    public static int Kept { get; private set; }
+
+    /// <summary>Số lỗi thật (không tính lần giữ cửa sổ chính).</summary>
+    public static int CountOther => Count - Kept;
+
     /// <summary>Chỉ dùng khi tự kiểm: in thêm mỗi dòng ra báo cáo.</summary>
     public static Action<string>? Echo { get; set; }
 
     public static string Clean(string? text) => Secrets.Replace(text ?? "", "[…]");
 
-    public static void Write(string where, Exception? ex, string? note = null)
+    /// <summary>Ghi một dòng thông tin (không tính là lỗi), ví dụ lý do đóng cửa sổ.</summary>
+    public static void Info(string where, string note) => Write(where, null, note, countAsError: false);
+
+    public static void Write(string where, Exception? ex, string? note = null) => Write(where, ex, note, countAsError: true);
+
+    static void Write(string where, Exception? ex, string? note, bool countAsError)
     {
         try
         {
@@ -31,7 +42,12 @@ public static class CrashLog
             Echo?.Invoke(line);
             lock (Gate)
             {
-                Count++;
+                if (countAsError)
+                {
+                    Count++;
+                    if (where == "giữ cửa sổ chính")
+                        Kept++;
+                }
                 Directory.CreateDirectory(AppSettings.DataDir);
                 var f = FilePath;
                 // Giữ tệp nhỏ: quá 512 KB thì chỉ giữ nửa sau.

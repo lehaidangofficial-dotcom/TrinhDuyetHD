@@ -124,7 +124,7 @@ public partial class MainWindow : Window
             MessageBox.Show(this, "Không khởi động được WebView2: " + ex.Message +
                 "\n\nNếu máy chưa có Microsoft Edge WebView2 Runtime, tải miễn phí tại: https://developer.microsoft.com/microsoft-edge/webview2/",
                 "Trình duyệt HD", MessageBoxButton.OK, MessageBoxImage.Error);
-            CloseWindow();
+            CloseWindow("WebView2 không khởi động được");
             return;
         }
         // Mỗi lần mở là trình duyệt mới: một tab mới, không mở lại tab cũ; thanh AI đóng, chỉ tạo khi bấm mở.
@@ -133,11 +133,18 @@ public partial class MainWindow : Window
     }
 
     bool _allowClose;
+    string _closeReason = "";
 
-    /// <summary>Đóng cửa sổ do người dùng (nút X, Alt+F4, đóng tab cuối, menu) hoặc do app chủ động.</summary>
-    public void CloseWindow()
+    void AllowClose(string reason)
     {
         _allowClose = true;
+        _closeReason = reason;
+    }
+
+    /// <summary>Đóng cửa sổ do người dùng (nút X, Alt+F4, đóng tab cuối, menu) hoặc do app chủ động.</summary>
+    public void CloseWindow(string reason = "app")
+    {
+        AllowClose(reason);
         Close();
     }
 
@@ -151,6 +158,7 @@ public partial class MainWindow : Window
             CrashLog.Write("giữ cửa sổ chính", null, "có lệnh đóng cửa sổ không do người dùng: " + System.Environment.StackTrace);
             return;
         }
+        CrashLog.Info("đóng cửa sổ", (IsIncognito ? "ẩn danh, " : "") + (App.Quitting ? "app thoát" : _closeReason));
         StopTongListening();
         DownloadService.Added -= OnDownloadAdded;
         SleepTimer.Stop();
@@ -172,13 +180,13 @@ public partial class MainWindow : Window
         }
 
         int? browserPid = null;
-        foreach (var t in Tabs)
+        foreach (var t in Tabs.ToList()) // bản sao: đóng tab có thể làm danh sách đổi (lỗi "Collection was modified" ở 1.0.19)
         {
             try { browserPid ??= (int?)t.Core?.BrowserProcessId; } catch { }
-            t.Close();
+            try { t.Close(); } catch (Exception ex) { CrashLog.Write("đóng tab khi tắt app", ex); }
         }
         Tabs.Clear();
-        foreach (var (view, _) in _aiViews.Values)
+        foreach (var (view, _) in _aiViews.Values.ToList())
         {
             try { view.Dispose(); } catch { }
         }
@@ -292,7 +300,7 @@ public partial class MainWindow : Window
             return;
         if (Tabs.Count == 1)
         {
-            CloseWindow();
+            CloseWindow("đóng tab cuối");
             return;
         }
         Tabs.RemoveAt(i);
@@ -1497,7 +1505,7 @@ public partial class MainWindow : Window
 
     void Min_Click(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     void Max_Click(object s, RoutedEventArgs e) => ToggleMaximize();
-    void Close_Click(object s, RoutedEventArgs e) => CloseWindow();
+    void Close_Click(object s, RoutedEventArgs e) => CloseWindow("nút X");
 
     const int WM_GETMINMAXINFO = 0x0024;
     const uint MONITOR_DEFAULTTONEAREST = 2;
@@ -1536,7 +1544,7 @@ public partial class MainWindow : Window
         ThreadMessageEventHandler pre = (ref MSG m, ref bool _) =>
         {
             if (m.message == 0x0010 && m.hwnd == hwnd)
-                _allowClose = true;
+                AllowClose("chương trình khác yêu cầu");
         };
         ComponentDispatcher.ThreadPreprocessMessage += pre;
         Closed += (_, _) => ComponentDispatcher.ThreadPreprocessMessage -= pre;
@@ -1545,9 +1553,9 @@ public partial class MainWindow : Window
     IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (msg == 0x0112 && ((long)wParam & 0xFFF0) == 0xF060) // WM_SYSCOMMAND / SC_CLOSE: Alt+F4, nút đóng trên thanh tác vụ
-            _allowClose = true;
+            AllowClose("Alt+F4 / thanh tác vụ");
         if (msg == 0x0011 || msg == 0x0016) // WM_QUERYENDSESSION / WM_ENDSESSION: Windows tắt máy, đăng xuất
-            _allowClose = true;
+            AllowClose("Windows tắt máy / đăng xuất");
         if (msg == WM_GETMINMAXINFO && lParam != IntPtr.Zero)
         {
             var mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);

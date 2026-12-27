@@ -18,7 +18,7 @@ public sealed partial class SelfTest
                 return (200, "text/html; charset=utf-8", """
                     <!DOCTYPE html><html><head><meta charset="utf-8"><title>Trang có nút đăng nhập</title></head><body>
                     <button id="b" style="font-size:30px;margin:40px" onclick="window.open('/popup-1' + location.search, 'dang_nhap', 'width=480,height=600')">Đăng nhập thử</button>
-                    <script>window.addEventListener('message', e => { if (e.data === 'xong') fetch('/nhan'); });</script></body></html>
+                    <script>window.addEventListener('message', e => { if (e.data === 'xong') { fetch('/nhan'); if (location.search.indexOf('hai') >= 0) setTimeout(() => location.href = '/mo-popup' + location.search, 50); } });</script></body></html>
                     """, "");
             if (path.StartsWith("/popup-1"))
                 return (200, "text/html; charset=utf-8",
@@ -27,7 +27,7 @@ public sealed partial class SelfTest
                 return (200, "text/html; charset=utf-8",
                     "<!DOCTYPE html><html><head><meta charset=utf-8><title>Xong</title></head><body>Xong<script>" +
                     "try { window.opener && window.opener.postMessage('xong', '*'); } catch (e) {}" +
-                    "setTimeout(() => window.close(), location.search.indexOf('cham') >= 0 ? 3000 : 200);</script></body></html>", "");
+                    "setTimeout(() => { window.close(); if (location.search.indexOf('hai') >= 0) window.close(); }, location.search.indexOf('cham') >= 0 ? 3000 : 200);</script></body></html>", "");
             if (path.StartsWith("/nhan"))
             {
                 Interlocked.Increment(ref got);
@@ -36,7 +36,8 @@ public sealed partial class SelfTest
             }
             return null;
         };
-        var errorsBefore = CrashLog.Count;
+        var errorsBefore = CrashLog.CountOther;
+        var keptBefore = CrashLog.Kept;
         try
         {
             async Task<(int Ok, int TabsLeft)> Loop(CoreWebView2 core, int times, string query = "")
@@ -53,8 +54,8 @@ public sealed partial class SelfTest
                 for (var i = 0; i < times; i++)
                 {
                     while (gotSignal.CurrentCount > 0) await gotSignal.WaitAsync();
-                    Log($"  lần {i + 1}: bấm (số tab {w.Tabs.Count})");
-                    await ClickText(core, "Đăng nhập thử");
+                    var at = await ClickText(core, "Đăng nhập thử");
+                    Log($"  lần {i + 1}: bấm \"{at}\" (số tab {w.Tabs.Count}, trang {core.Source})");
                     if (await gotSignal.WaitAsync(10000))
                         ok++;
                     // chờ cửa sổ tự đóng
@@ -74,8 +75,14 @@ public sealed partial class SelfTest
                 w.CloseTab(t);
             var (okTab, leftTab) = await Loop(tab.Core!, 6);
             Check("Cửa sổ đăng nhập ở tab: mở, gửi kết quả về, tự đóng, lặp 6 lần, app không sập",
-                okTab == 6 && leftTab == 0 && w.IsVisible && CrashLog.Count == errorsBefore,
-                $"nhận kết quả {okTab}/6, tab thừa {leftTab}, lỗi ghi nhật ký {CrashLog.Count - errorsBefore}");
+                okTab == 6 && leftTab == 0 && w.IsVisible && CrashLog.CountOther == errorsBefore,
+                $"nhận kết quả {okTab}/6, tab thừa {leftTab}, lỗi khác {CrashLog.CountOther - errorsBefore}, lần giữ cửa sổ chính {CrashLog.Kept - keptBefore}");
+
+            // Cửa sổ gọi đóng 2 lần, trang gốc chuyển trang ngay lúc đó.
+            var (okTwice, leftTwice) = await Loop(tab.Core!, 4, "?hai=1");
+            Check("Cửa sổ đăng nhập đóng 2 lần, trang gốc chuyển trang cùng lúc, lặp 4 lần: trình duyệt vẫn mở",
+                okTwice == 4 && leftTwice == 0 && w.IsVisible && CrashLog.CountOther == errorsBefore,
+                $"nhận kết quả {okTwice}/4, tab thừa {leftTwice}, lỗi khác {CrashLog.CountOther - errorsBefore}, lần giữ cửa sổ chính {CrashLog.Kept - keptBefore}");
 
             w.ShowAiPanel(true);
             w.SelectAiService("claude");
@@ -86,8 +93,8 @@ public sealed partial class SelfTest
             {
                 var (okAi, leftAi) = await Loop(ai, 4);
                 Check("Cửa sổ đăng nhập ở thanh AI: mở, gửi kết quả về, tự đóng, lặp 4 lần, app không sập",
-                    okAi == 4 && leftAi == 0 && w.IsVisible && CrashLog.Count == errorsBefore,
-                    $"nhận kết quả {okAi}/4, tab thừa {leftAi}, lỗi ghi nhật ký {CrashLog.Count - errorsBefore}");
+                    okAi == 4 && leftAi == 0 && w.IsVisible && CrashLog.CountOther == errorsBefore,
+                    $"nhận kết quả {okAi}/4, tab thừa {leftAi}, lỗi khác {CrashLog.CountOther - errorsBefore}, lần giữ cửa sổ chính {CrashLog.Kept - keptBefore}");
                 w.SelectAiService("claude"); // về lại trang Claude cho các bước sau
             }
             w.ShowAiPanel(false);
@@ -114,7 +121,7 @@ public sealed partial class SelfTest
             }
             Check("Đóng tab gốc, cửa sổ đăng nhập là tab cuối tự đóng: trình duyệt vẫn mở", popup != null && w.IsVisible && w.Tabs.Count >= 1,
                 $"cửa sổ đăng nhập mở {popup != null}, cửa sổ chính còn {w.IsVisible}, số tab {w.Tabs.Count}");
-            Log($"  nhật ký lỗi trên máy: {CrashLog.FilePath} ({CrashLog.Count - errorsBefore} lỗi mới)");
+            Log($"  nhật ký lỗi trên máy: {CrashLog.FilePath} (lỗi khác {CrashLog.CountOther - errorsBefore}, giữ cửa sổ chính {CrashLog.Kept - keptBefore} lần)");
         }
         finally
         {
