@@ -1,0 +1,40 @@
+# Chạy nhanh vài bước tự kiểm (chỉ để chẩn đoán trên nhánh sửa; không phát hành gì).
+name: Thử nhanh
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Tên bước tự kiểm (cách nhau dấu phẩy)"
+        required: true
+  push:
+    branches: [sua-dang-nhap-chan-web-1.0.20]
+    paths: [".github/workflows/thu-nhanh.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  thu:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build
+        shell: pwsh
+        run: dotnet publish src/HDBrowser/HDBrowser.csproj -c Release -r win-x64 --self-contained true -o publish_setup
+      - name: Tự kiểm
+        shell: pwsh
+        env:
+          HD_SELFTEST_ONLY: ${{ github.event.inputs.only || 'Đăng nhập Google' }}
+        run: |
+          $out = Join-Path $pwd 'selftest'
+          $p = Start-Process -FilePath publish_setup\HDBrowser.exe -ArgumentList '--self-test', "`"$out`"" -PassThru
+          if (-not $p.WaitForExit(30 * 60 * 1000)) { $p.Kill(); Write-Host 'Quá giờ' }
+          Get-Content "$out\report.txt" -Encoding UTF8 -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: anh-thu-nhanh, path: selftest/, retention-days: 3 }
