@@ -51,6 +51,19 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
         DownloadService.RiskyAnswer = _ => true;
         DownloadService.Notified += (text, _) => { notices.Add(text); Log("  (thông báo) " + text); };
         w.Closing += (_, _) => Log("  (cửa sổ chính đang đóng)\n" + System.Environment.StackTrace);
+        CrashLog.Echo = t => Log("  (nhật ký lỗi) " + t);
+        try
+        {
+            // Ghi các thông điệp đóng cửa sổ gửi tới cửa sổ chính (để biết ai đóng app).
+            var hs = System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(w).Handle);
+            hs?.AddHook((IntPtr hwnd, int msg, IntPtr wp, IntPtr lp, ref bool handled) =>
+            {
+                if (msg is 0x10 or 0x2 || (msg == 0x112 && ((long)wp & 0xFFF0) == 0xF060))
+                    Log($"  (thông điệp cửa sổ chính) 0x{msg:X} wParam=0x{(long)wp:X}");
+                return IntPtr.Zero;
+            });
+        }
+        catch { }
         Application.Current.DispatcherUnhandledException += (_, e) => Log("  (lỗi giao diện) " + e.Exception);
         TaskScheduler.UnobservedTaskException += (_, e) => Log("  (lỗi tác vụ) " + e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log("  (lỗi nặng) " + e.ExceptionObject);
@@ -93,6 +106,7 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
             await Step("Đọc nội dung trang để chặn trang đồi trụy", TestContentFilter);
             await Step("Nút tải lại xoay khi đang tải", TestReloadSpinner);
             await Step("Chặn mã thống kê không làm hỏng nút bấm", TestSurrogates);
+            await Step("Cửa sổ đăng nhập tự đóng: app không sập", TestLoginPopupLoop);
             await Step("Đăng nhập Google, Claude, Facebook, Microsoft, ChatGPT, TikTok, Zalo", TestLoginPlatforms);
             await Step("Tắt app rồi mở lại: còn đăng nhập, không mở lại tab", TestLoginKeptAfterRestart);
             await Step("RAM", TestRam);
@@ -115,7 +129,7 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
             _server?.Dispose();
             Running = false;
             await Task.Delay(1500);
-            Application.Current.Shutdown(_fail == 0 ? 0 : 1);
+            App.Quit(_fail == 0 ? 0 : 1);
         }
     }
 
@@ -409,7 +423,7 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
         await NavigateAndWait(tab, "", 10);
         await Task.Delay(1000);
         await Shot("06-an-danh", inc);
-        inc.Close();
+        inc.CloseWindow();
         if (inc.IncognitoDeleteTask != null)
             await Task.WhenAny(inc.IncognitoDeleteTask, Task.Delay(30000));
         Check("Đóng cửa sổ ẩn danh thì xoá hồ sơ tạm", !Directory.Exists(folder), folder);
@@ -728,7 +742,7 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
         sw.Close();
         var r = await UpdateChecker.CheckAsync("");
         Check("Kiểm tra cập nhật khi chưa có máy chủ: báo chưa cấu hình", !r.Configured);
-        Check("Phiên bản app", App.VersionText == "1.0.21", App.VersionText);
+        Check("Phiên bản app", App.VersionText == "1.0.22", App.VersionText);
         Check("Tự cập nhật mặc định hỏi bản mới trên GitHub", App.Settings.UpdateUrl == AppSettings.DefaultUpdateUrl, App.Settings.UpdateUrl);
         var gh = await UpdateChecker.CheckAsync(AppSettings.DefaultUpdateUrl);
         Log($"  (cập nhật từ GitHub) đọc được: {gh.Ok}, bản mới nhất {gh.Latest}, tải: {gh.DownloadUrl} {gh.Error}");

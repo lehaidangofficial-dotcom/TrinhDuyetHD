@@ -91,6 +91,9 @@ public sealed partial class SelfTest
                 Log($"  Stack Overflow khi tắt chặn quảng cáo: {(okNoAd ? "tới được Google → lỗi do bộ chặn quảng cáo" : "vẫn không tới Google → không phải do bộ chặn quảng cáo")}");
             }
             finally { App.Settings.AdBlockEnabled = true; }
+            // Bật lại chặn quảng cáo, thử lần thứ ba: nếu giờ được thì lỗi do lần đầu vào trang, không phải do bộ chặn.
+            var okAgain = await LoginViaGoogleButton(tab.Core!, "Stack Overflow, bật lại chặn quảng cáo (chỉ chẩn đoán)", "https://stackoverflow.com/users/login", "(log in|sign up|login).*google|google", check: false);
+            Log($"  Stack Overflow bật lại chặn quảng cáo, thử lần 3: {(okAgain ? "tới được Google" : "không tới Google")}");
         }
 
         // Claude trong thanh AI.
@@ -101,8 +104,11 @@ public sealed partial class SelfTest
         var ai = w.AiView?.CoreWebView2;
         if (ai != null)
             await LoginViaGoogleButton(ai, "Claude (thanh AI)", "https://claude.ai/login", "(continue|tiếp tục).*(google)|google");
+        if (ai != null)
+            await ClaudeEmailStep(ai, "Claude (thanh AI)");
         w.ShowAiPanel(false);
         await w.ActivateAsync(tab);
+        await ClaudeEmailStep(tab.Core!, "Claude (tab)");
 
         // Các nền tảng khác: tới bước nhập tài khoản, không báo trình duyệt không hỗ trợ.
         foreach (var (name, url, field) in new[]
@@ -123,6 +129,45 @@ public sealed partial class SelfTest
             Check($"{name}: trang đăng nhập mở được, không báo trình duyệt không hỗ trợ", has == "true" && !LooksBlocked(text), $"{tab.Url}: {(text.Length > 140 ? text[..140] : text)}");
             await Shot("31-dang-nhap-" + name.ToLowerInvariant());
         }
+    }
+
+    /// <summary>
+    /// Đăng nhập Claude bằng email: nhập một địa chỉ thử (example.com, không ai nhận) rồi bấm Tiếp tục,
+    /// xem trang có sang bước nhập mã không, hay kẹt ở bước kiểm tra người thật (Cloudflare) / báo lỗi trình duyệt.
+    /// </summary>
+    async Task ClaudeEmailStep(CoreWebView2 core, string name)
+    {
+        var done = new TaskCompletionSource();
+        void Completed(object? s, CoreWebView2NavigationCompletedEventArgs e) => done.TrySetResult();
+        core.NavigationCompleted += Completed;
+        core.Navigate("https://claude.ai/login");
+        await Task.WhenAny(done.Task, Task.Delay(40000));
+        core.NavigationCompleted -= Completed;
+        await Task.Delay(5000);
+        var focused = await Eval(core, "(() => { const e = document.querySelector('input[type=email],input[name=email]'); if (!e) return false; e.focus(); return true; })()");
+        if (focused != "true")
+        {
+            Check($"{name}: đăng nhập bằng email tới bước nhập mã", false, "không thấy ô email: " + await PageText(core, 200));
+            return;
+        }
+        await core.CallDevToolsProtocolMethodAsync("Input.insertText", "{\"text\":\"hd-browser-test@example.com\"}");
+        await Task.Delay(500);
+        var clicked = await ClickText(core, "(continue|tiếp tục).*(email)");
+        var text = "";
+        for (var i = 0; i < 30; i++)
+        {
+            await Task.Delay(1000);
+            text = await PageText(core, 600);
+            if (System.Text.RegularExpressions.Regex.IsMatch(text, "(mã|code|kiểm tra (hộp thư|email)|check your (email|inbox)|verification|xác minh|đã gửi|sent)", System.Text.RegularExpressions.RegexOptions.IgnoreCase) &&
+                !text.Contains("Tiếp tục bằng email"))
+                break;
+        }
+        var turnstile = await Eval(core, "[...document.querySelectorAll('iframe')].filter(f => /challenges\\.cloudflare\\.com/.test(f.src)).length");
+        Log($"  {name}: đăng nhập bằng email — bấm \"{clicked}\" → {core.Source} — khung kiểm tra Cloudflare {turnstile} — {text}");
+        await Shot("33-email-" + new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant());
+        var next = System.Text.RegularExpressions.Regex.IsMatch(text, "(mã|code|kiểm tra (hộp thư|email)|check your (email|inbox)|verification|xác minh|đã gửi|sent)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        Check($"{name}: đăng nhập bằng email qua được bước gửi mã (không kẹt kiểm tra người thật, không báo lỗi trình duyệt)", clicked.Length > 0 && next && !LooksBlocked(text),
+            text.Length > 200 ? text[..200] : text);
     }
 
     async Task<bool> LoginViaGoogleButton(CoreWebView2 core, string name, string url, string buttonPattern, bool check = true)
@@ -169,6 +214,8 @@ public sealed partial class SelfTest
         newTab = w.Tabs.FirstOrDefault(t => !tabsBefore.Contains(t));
         var googleCore = newTab?.Core ?? core;
         var gUrl = googleCore.Source ?? "";
+        if (newTab != null)
+            Log($"  {name}: cửa sổ Google còn liên kết với trang mở nó (window.opener): {await Eval(googleCore, "(() => { try { return String(!!window.opener); } catch (e) { return 'lỗi ' + e.message; } })()")}");
         var gText = await PageText(googleCore, 400);
         Log($"  {name}: bấm \"{clicked}\" → {(newTab != null ? "mở tab mới" : "cùng trang")} {gUrl} — {gText}");
         if (ownerTab?.BlockedLog is { Count: > 0 } bl)
