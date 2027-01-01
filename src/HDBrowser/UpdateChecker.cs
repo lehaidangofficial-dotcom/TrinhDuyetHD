@@ -180,7 +180,7 @@ public static class UpdateChecker
                 UseShellExecute = true
             });
 
-            await Application.Current.Dispatcher.InvokeAsync(() => Application.Current.Shutdown());
+            await Application.Current.Dispatcher.InvokeAsync(() => App.Quit());
         }
         catch (Exception ex)
         {

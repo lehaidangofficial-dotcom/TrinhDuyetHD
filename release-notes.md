@@ -1,10 +1,15 @@
-Trình duyệt HD 1.0.19
+Trình duyệt HD 1.0.22
 
-- Bộ gõ tiếng Việt có sẵn (Telex, VNI), không cần Unikey: bấm nút E/V trên thanh công cụ để bật/tắt, chuột phải để chọn kiểu gõ và kiểu đặt dấu (hòa/hoà). Tự đặt dấu đúng chỗ, gõ tiếng Anh không bị đổi chữ lung tung. Mặc định tắt để không đụng Unikey/EVKey đang dùng.
-- Dịch cả trang sang tiếng Việt chỉ một bấm (nút Dịch, dùng Google Dịch miễn phí); trang tiếng nước ngoài thì nút Dịch tự sáng lên gợi ý. Bấm lần nữa để xem bản gốc.
-- Lưu mật khẩu: đăng nhập xong trình duyệt hỏi có lưu không, lần sau bấm vào ô đăng nhập là tự điền. Mật khẩu do Windows mã hoá, xem và quản lý ở Menu > Mật khẩu đã lưu.
-- Nhập dấu trang và mật khẩu từ Chrome, Cốc Cốc (Menu > Nhập dữ liệu từ Chrome, Cốc Cốc), hoặc từ tệp CSV xuất từ trình duyệt khác.
-- Cài tiện ích từ Chrome Web Store: mở trang tiện ích rồi bấm "Thêm vào Trình duyệt HD", hoặc dán link vào Menu > Tiện ích mở rộng. Gói tiện ích được kiểm tra chữ ký trước khi cài. Nút tiện ích (hình mảnh ghép) mở bảng điều khiển của tiện ích.
-- Thanh dấu trang có thư mục.
-- Sửa lỗi trình duyệt có thể tắt khi lưu dấu trang (Ctrl+D).
-- Các tính năng khác giữ nguyên như bản 1.0.18.
+- Sửa lỗi bấm "Đăng nhập bằng Google" (ví dụ trên Claude) thì cả trình duyệt tắt: trang web không còn làm thoát được trình duyệt; trang tự đóng tab cuối thì mở tab mới.
+- Có ghi nhật ký lỗi ngay trên máy (không gửi đi đâu, không ghi địa chỉ trang hay email) để dễ tìm lỗi.
+
+- Luôn chặn trang đồi trụy, cờ bạc, cá cược, lừa đảo (không có công tắc tắt): danh sách chặn có sẵn ngay trong bộ cài nên vừa cài hoặc vừa nâng cấp là chặn liền; nhận ra cả nhiều trang tiếng Việt đổi tên miền liên tục (phim sex, nhà cái, game bài, nổ hũ, soi kèo...).
+- Trang đồi trụy chưa có trong danh sách: trình duyệt đọc chữ trên trang ngay trong máy (không gửi đi đâu) để nhận ra và chặn; trang y tế, báo chí, giáo dục giới tính không bị chặn nhầm.
+- Tìm kiếm trên Google, Bing, DuckDuckGo luôn bật chế độ an toàn, không hiện ảnh và video đồi trụy trong kết quả.
+- Trình duyệt không còn can thiệp vào trang đăng nhập (không chặn quảng cáo, không sửa mã trang ở đó).
+- Nếu trang bị dừng đột ngột, trình duyệt tự tải lại; sửa lỗi thỉnh thoảng cửa sổ bị đơ, giật.
+- Nhẹ RAM hơn: bỏ phần chạy nền không cần, tab nền và thanh AI khi ẩn được cho ngủ để trả bộ nhớ.
+- Nút tải lại và biểu tượng tab xoay trong lúc trang đang tải.
+- Tắt app là đóng hết tab: lần sau mở lên là trình duyệt mới, không mở lại tab cũ (vẫn giữ đăng nhập, dấu trang, mật khẩu, lịch sử, cài đặt).
+- Bỏ bộ gõ tiếng Việt có sẵn (nút E/V), bỏ dịch trang và thanh hiển thị RAM ở dưới màn hình cho gọn; dùng bộ gõ quen thuộc của máy như Unikey, EVKey.
+- Thanh AI giữ nguyên cuộc trò chuyện khi đổi qua lại giữa ChatGPT, Gemini, Claude hay ẩn rồi hiện lại.

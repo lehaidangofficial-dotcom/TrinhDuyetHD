@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';">
+<title>Trang đã bị chặn</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg1: #0e1220; --bg2: #151a2e; --text: #e9ecf4; --sub: #9aa1b5; --card: #1a1f31; --border: #2e3450; --accent: #ff3b6b; --btn: #3fa9ff; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg1: #eef1f8; --bg2: #ffffff; --text: #1b1e27; --sub: #5e6576; --card: #ffffff; --border: #d3d8e3; --btn: #1a73e8; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--text);
+    background: radial-gradient(1200px 700px at 50% -10%, var(--bg2), var(--bg1));
+    display: flex; align-items: center; justify-content: center;
+  }
+  .card { width: min(560px, 92vw); background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 36px 34px 30px; text-align: center; box-shadow: 0 18px 50px rgba(0,0,0,.25); }
+  .icon { width: 72px; height: 72px; margin: 0 auto 18px; border-radius: 50%; background: rgba(255,59,107,.12); display: flex; align-items: center; justify-content: center; }
+  .icon svg { width: 38px; height: 38px; fill: var(--accent); }
+  h1 { font-size: 24px; margin: 0 0 10px; font-weight: 600; }
+  .host { display: inline-block; max-width: 100%; overflow-wrap: anywhere; font-weight: 600; padding: 4px 12px; border-radius: 8px; background: rgba(127,127,127,.12); margin: 4px 0 14px; }
+  p { color: var(--sub); font-size: 15px; line-height: 1.55; margin: 0 0 8px; }
+  .actions { margin-top: 22px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  button { font: inherit; font-size: 15px; border-radius: 10px; padding: 9px 20px; cursor: pointer; border: 1px solid var(--border); background: transparent; color: var(--text); }
+  button.primary { background: var(--btn); border-color: var(--btn); color: #fff; }
+  .brand { margin-top: 20px; font-size: 12px; color: var(--sub); }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 2 3 5.5v6.2c0 5.1 3.8 9.4 9 10.3 5.2-.9 9-5.2 9-10.3V5.5L12 2Zm0 2.2 7 2.7v4.8c0 4-2.9 7.5-7 8.3-4.1-.8-7-4.3-7-8.3V6.9l7-2.7Zm-4.2 6.6 1.4-1.4L12 12.2l2.8-2.8 1.4 1.4-2.8 2.8 2.8 2.8-1.4 1.4-2.8-2.8-2.8 2.8-1.4-1.4 2.8-2.8-2.8-2.8Z"/></svg></div>
+  <h1>Trang này đã bị chặn</h1>
+  <div class="host" id="host"></div>
+  <p id="reason">Trình duyệt HD chặn trang này để bảo vệ bạn.</p>
+  <p>Trình duyệt HD luôn chặn các trang đồi trụy, cờ bạc, cá cược và lừa đảo.</p>
+  <div class="actions">
+    <button class="primary" id="back">Quay lại</button>
+    <button id="home">Về trang chủ</button>
+  </div>
+  <div class="brand">Trình duyệt HD</div>
+</div>
+<script>
+  (() => {
+    const q = new URLSearchParams(location.hash.slice(1));
+    const host = (q.get('h') || '').slice(0, 253);
+    const reasons = {
+      '1': 'Đây là trang có nội dung đồi trụy (người lớn).',
+      '2': 'Đây là trang cờ bạc, cá cược.',
+      '3': 'Đây là trang lừa đảo hoặc nguy hiểm (giả mạo, đánh cắp tài khoản, phần mềm độc hại).',
+    };
+    document.getElementById('host').textContent = host || 'Trang không xác định';
+    if (!host) document.getElementById('host').style.display = 'none';
+    document.getElementById('reason').textContent = reasons[q.get('c')] || 'Trình duyệt HD chặn trang này để bảo vệ bạn.';
+    document.getElementById('back').onclick = () => { if (history.length > 1) history.back(); else location.href = 'https://hd.example/newtab.html'; };
+    document.getElementById('home').onclick = () => { location.href = 'https://hd.example/newtab.html'; };
+  })();
+</script>
+</body>
+</html>

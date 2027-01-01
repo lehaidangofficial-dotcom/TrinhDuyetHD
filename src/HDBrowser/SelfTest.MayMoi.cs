@@ -181,9 +181,11 @@ public sealed partial class SelfTest
                 again.GitHubSyncFolder == "D:\\Du an" && again.Bookmarks.Count == 1 && again.Bookmarks[0].Title == "Nhạc" && again.LastUpdateCheck.Year == 2026);
             using var a = JsonDocument.Parse(OldSettings);
             using var b = JsonDocument.Parse(File.ReadAllText(file));
-            var lost = a.RootElement.EnumerateObject().Where(p => !b.RootElement.TryGetProperty(p.Name, out var v) || v.GetRawText() != p.Value.GetRawText()
+            // Bản 1.0.21 cố ý bỏ lưu tab (khách yêu cầu: mở app là trình duyệt mới) nên hai mục này không còn.
+            string[] removedOnPurpose = ["RestoreSessionOnStartup", "SavedSessionUrls"];
+            var lost = a.RootElement.EnumerateObject().Where(p => !removedOnPurpose.Contains(p.Name)).Where(p => !b.RootElement.TryGetProperty(p.Name, out var v) || v.GetRawText() != p.Value.GetRawText()
                 && p.Value.ValueKind is not (JsonValueKind.Array or JsonValueKind.Object or JsonValueKind.String)).Select(p => p.Name).ToList();
-            Check("File lưu vẫn cùng kiểu với bản cũ, không mất mục nào", lost.Count == 0, string.Join(", ", lost));
+            Check("File lưu vẫn cùng kiểu với bản cũ, không mất mục nào (trừ mục lưu tab đã bỏ)", lost.Count == 0 && !b.RootElement.TryGetProperty("SavedSessionUrls", out _), string.Join(", ", lost));
         }
         finally
         {
@@ -316,7 +318,7 @@ public sealed partial class SelfTest
                     Contrast(Title(first).Foreground, first.Background) >= 4.5 && Contrast(Title(second).Foreground, purple) >= 4.5,
                     $"tab đang xem {Contrast(Title(first).Foreground, first.Background):0.0}, tab nền {Contrast(Title(second).Foreground, purple):0.0}");
                 await Shot(dark ? "06d-an-danh-toi" : "06c-an-danh-sang", inc);
-                inc.Close();
+                inc.CloseWindow();
                 if (inc.IncognitoDeleteTask != null)
                     await Task.WhenAny(inc.IncognitoDeleteTask, Task.Delay(20000));
             }

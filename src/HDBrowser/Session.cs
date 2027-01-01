@@ -1,58 +1,27 @@
 using System.IO;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace HDBrowser;
 
 /// <summary>
-/// Nhớ các tab đang mở để lần sau mở app thì mở lại đúng các tab đó (như "tiếp tục từ chỗ dừng"
-/// của Chrome). Chỉ tab đang xem được tải ngay; các tab khác chờ tới khi bấm vào mới tải, nên
-/// mở app vẫn nhanh. Không lưu cửa sổ ẩn danh.
+/// Trình duyệt không lưu và không mở lại các tab cũ: tắt app là đóng hết tab, lần sau mở lên là một tab mới.
+/// Tệp phiên của bản cũ (session.json) được xoá khi mở app. Đăng nhập, cookie, dấu trang, mật khẩu, lịch sử,
+/// cài đặt vẫn giữ.
 /// </summary>
-public sealed class Session
+public static class Session
 {
-    public List<SessionTab> Tabs { get; set; } = [];
-    public int Active { get; set; }
-
     static string FilePath => Path.Combine(AppSettings.DataDir, "session.json");
 
-    public static Session? Load()
+    public static void DeleteOld()
     {
         try
         {
-            if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize(File.ReadAllText(FilePath), SessionJson.Default.Session);
-        }
-        catch
-        {
-        }
-        return null;
-    }
-
-    public void Save()
-    {
-        try
-        {
-            Directory.CreateDirectory(AppSettings.DataDir);
-            var tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(this, SessionJson.Default.Session));
-            File.Move(tmp, FilePath, true);
+            File.Delete(FilePath);
+            File.Delete(FilePath + ".tmp");
         }
         catch
         {
         }
     }
-}
 
-public sealed class SessionTab
-{
-    public string Url { get; set; } = "";
-    public string Title { get; set; } = "";
-    public double Volume { get; set; } = -1; // -1: phiên bản cũ chưa lưu, dùng âm lượng mặc định
-    public bool Muted { get; set; }
-}
-
-[JsonSerializable(typeof(Session))]
-internal partial class SessionJson : JsonSerializerContext
-{
+    public static bool OldFileExists => File.Exists(FilePath);
 }

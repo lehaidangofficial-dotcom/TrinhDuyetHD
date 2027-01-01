@@ -45,31 +45,6 @@ public sealed class BrowserTab
 
     public BrowserTab(MainWindow owner) => _owner = owner;
 
-    /// <summary>Tab mở lại từ phiên trước: chỉ giữ địa chỉ và tiêu đề, bấm vào mới tải.</summary>
-    public void InitLazy(string url, string title, double volume = -1, bool muted = false)
-    {
-        Url = url;
-        Title = !string.IsNullOrWhiteSpace(title) ? title : url == "" ? "Tab mới" : url;
-        Volume = double.IsFinite(volume) && volume >= 0 ? Math.Clamp(volume, 0, 1) : Math.Clamp(App.Settings.DefaultVolume, 0, 1);
-        IsMuted = muted;
-        IsDiscarded = true;
-        IsSleeping = true;
-    }
-
-    /// <summary>Khôi phục âm lượng/tắt tiếng của tab từ phiên trước (không ghi đè cài đặt).</summary>
-    public async Task RestoreVolumeAsync(double volume, bool muted)
-    {
-        Volume = double.IsFinite(volume) && volume >= 0 ? Math.Clamp(volume, 0, 1) : Math.Clamp(App.Settings.DefaultVolume, 0, 1);
-        IsMuted = muted;
-        if (Core != null)
-        {
-            try { Core.IsMuted = muted; } catch { }
-        }
-        if (Volume < 0.999)
-            await ApplyVolumeAsync();
-        Raise();
-    }
-
     public bool IsNewTabPage => Url.StartsWith(App.NewTabUrl, StringComparison.OrdinalIgnoreCase);
 
     public async Task InitializeAsync(CoreWebView2Environment env, string? url, CoreWebView2NewWindowRequestedEventArgs? opener = null)
@@ -102,22 +77,6 @@ public sealed class BrowserTab
             Navigate(string.IsNullOrWhiteSpace(url) ? "" : url!);
     }
 
-    async Task ReadPageLangAsync(CoreWebView2 core)
-    {
-        try
-        {
-            var lang = System.Text.Json.JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync("(document.documentElement.lang||'').slice(0,12)")) ?? "";
-            if (lang != PageLang)
-            {
-                PageLang = lang;
-                Raise();
-            }
-        }
-        catch
-        {
-        }
-    }
-
     async Task InstallScriptsAsync(CoreWebView2 core)
     {
         _frames.Clear();
@@ -128,7 +87,6 @@ public sealed class BrowserTab
             try { await core.AddScriptToExecuteOnDocumentCreatedAsync(SecurityShield.AntiFingerprintScript); } catch { }
         }
         try { await core.AddScriptToExecuteOnDocumentCreatedAsync(SecurityShield.MouseGesturesScript); } catch { }
-        try { _vnScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(VietTyping.Script()); } catch { }
         if (!_owner.IsIncognito)
         {
             try { await core.AddScriptToExecuteOnDocumentCreatedAsync(EmbeddedScripts.Get("pwmgr.js")); } catch { }
@@ -137,33 +95,7 @@ public sealed class BrowserTab
         DownloadService.Attach(core, _owner.IsIncognito);
     }
 
-    string? _vnScriptId;
     readonly List<CoreWebView2Frame> _frames = [];
-
-    /// <summary>Ngôn ngữ trang (thẻ lang), để gợi ý dịch.</summary>
-    public string PageLang { get; private set; } = "";
-
-    /// <summary>Đổi chế độ bộ gõ tiếng Việt cho trang đang mở và các trang mở sau trong tab này.</summary>
-    public async Task ApplyVietTypingAsync()
-    {
-        var core = Core;
-        if (core == null)
-            return;
-        try
-        {
-            if (_vnScriptId != null)
-                core.RemoveScriptToExecuteOnDocumentCreated(_vnScriptId);
-            _vnScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(VietTyping.Script());
-            await core.ExecuteScriptAsync(VietTyping.SetScript());
-            foreach (var f in _frames.ToList())
-            {
-                try { await f.ExecuteScriptAsync(VietTyping.SetScript()); } catch { }
-            }
-        }
-        catch
-        {
-        }
-    }
 
     /// <summary>Gửi mật khẩu đã lưu cho trang, chỉ khi trang vẫn đúng tên miền vừa hỏi.</summary>
     void SendPasswords(CoreWebView2 core, Uri src)
@@ -211,6 +143,26 @@ public sealed class BrowserTab
                 e.Cancel = true;
                 return;
             }
+            StartupTrace.Mark($"bắt đầu mở {e.Uri} (danh sách chặn sẵn sàng: {WebFilter.IsReady})");
+            // (Danh sách chưa nạp xong thì yêu cầu tải trang được giữ lại ở WebResourceRequested cho tới khi nạp xong.
+            // Trước đây huỷ rồi mở lại: WebView2 có lúc bỏ lần mở lại, trang trắng ở lần mở app đầu sau khi cài.)
+            // Trang đồi trụy / cá cược / lừa đảo: chặn hẳn (kể cả chuyển hướng), hiện trang báo chặn.
+            var blockedCat = WebFilter.Check(e.Uri);
+            if (blockedCat != WebFilter.Category.None)
+            {
+                e.Cancel = true;
+                ShowBlockedPage(core, e.Uri, blockedCat);
+                return;
+            }
+            // Tìm kiếm Google, Bing, DuckDuckGo luôn ở chế độ an toàn (không hiện ảnh, video đồi trụy).
+            var safeSearch = WebFilter.ForceSafeSearch(e.Uri);
+            if (safeSearch != null)
+            {
+                e.Cancel = true;
+                _userNavigateUrl = safeSearch;
+                try { core.Navigate(safeSearch); } catch { }
+                return;
+            }
             if (SecurityShield.TryUpgradeToHttps(e.Uri, out var httpsUrl))
             {
                 e.Cancel = true;
@@ -225,12 +177,16 @@ public sealed class BrowserTab
                 return;
             }
             _pendingTopUrl = e.Uri;
+            _cosmeticUrl = null;
             BlockedCount = 0;
             IsLoading = true;
             Raise();
         };
         core.DOMContentLoaded += async (_, _) =>
         {
+            StartupTrace.Mark("dựng xong trang " + core.Source);
+            // Đọc chữ của trang một lần (ngay trên máy) để nhận ra trang đồi trụy chưa có trong danh sách.
+            _ = ContentScanAsync(core);
             if (App.Settings.AdBlockEnabled)
                 await ApplyCosmeticCssAsync(core);
             if (Volume < 0.999)
@@ -250,9 +206,14 @@ public sealed class BrowserTab
                 _ = ApplyVolumeAsync();
             if (App.Settings.AdBlockEnabled)
                 _ = ApplyCosmeticCssAsync(core);
-            _ = ReadPageLangAsync(core);
         };
         core.HistoryChanged += (_, _) => Raise();
+        // Khung con (iframe) của trang bị chặn: không cho tải.
+        core.FrameNavigationStarting += (_, e) =>
+        {
+            if (WebFilter.Check(e.Uri) != WebFilter.Category.None)
+                e.Cancel = true;
+        };
         core.FrameCreated += (_, e) =>
         {
             var f = e.Frame;
@@ -270,7 +231,22 @@ public sealed class BrowserTab
                 e.Handled = true;
                 return;
             }
+            var popupCat = WebFilter.Check(e.Uri);
+            if (popupCat != WebFilter.Category.None)
+            {
+                e.Handled = true; // không mở trang bị chặn; người dùng tự bấm thì mở trang báo chặn
+                if (e.IsUserInitiated)
+                    _ = _owner.NewTabAsync(WebFilter.BlockPageUrl(e.Uri, popupCat));
+                return;
+            }
             if (!App.Settings.AdBlockEnabled)
+            {
+                _owner.OnNewWindowRequested(this, e);
+                return;
+            }
+            // Cửa sổ đăng nhập (Google, Microsoft, Apple...) người dùng vừa bấm mở: mở ngay, không qua
+            // bộ lọc quảng cáo (trước đây đôi khi bị chặn nhầm nên đăng nhập lúc được lúc không).
+            if (e.IsUserInitiated && LoginSites.IsLoginUrl(e.Uri))
             {
                 _owner.OnNewWindowRequested(this, e);
                 return;
@@ -314,11 +290,6 @@ public sealed class BrowserTab
                 var root = doc.RootElement;
                 if (root.ValueKind != System.Text.Json.JsonValueKind.Object)
                     return;
-                if (root.TryGetProperty("__hdVnToggle", out System.Text.Json.JsonElement _))
-                {
-                    _owner.ToggleVietTyping(fromShortcut: true);
-                    return;
-                }
                 if (root.TryGetProperty("__hdPwReq", out System.Text.Json.JsonElement _))
                 {
                     SendPasswords(core, src);
@@ -383,16 +354,10 @@ public sealed class BrowserTab
             catch { }
         };
         core.ContainsFullScreenElementChanged += (_, _) => _owner.SetFullScreen(core.ContainsFullScreenElement);
-        core.WindowCloseRequested += (_, _) => _owner.CloseTab(this);
-        core.ProcessFailed += (_, e) =>
-        {
-            if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited ||
-                e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
-            {
-                StatusText = "Trang bị treo hoặc dừng; bấm Tải lại.";
-                Raise();
-            }
-        };
+        // Trang tự đóng (window.close), ví dụ cửa sổ đăng nhập Google xong việc: đóng tab SAU khi sự kiện kết thúc
+        // (huỷ WebView2 ngay trong sự kiện của chính nó có thể làm sập app), và không tắt cả trình duyệt khi đó là tab cuối.
+        core.WindowCloseRequested += (_, _) => _owner.Dispatcher.BeginInvoke(() => _owner.CloseTabFromPage(this));
+        core.ProcessFailed += (_, e) => OnProcessFailed(core, e);
 
         // Chặn quảng cáo theo tên miền.
 #if DEBUG || HD_BENCH
@@ -405,12 +370,102 @@ public sealed class BrowserTab
         core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
         core.WebResourceRequested += (_, e) =>
         {
-            if (!App.Settings.AdBlockEnabled)
+            // Danh sách chặn chưa nạp xong (vài giây đầu sau khi cài / nâng cấp): giữ yêu cầu tải trang lại,
+            // nạp xong mới quyết định chặn hay cho tải. Không cho lọt, cũng không bỏ trang của khách.
+            if (!WebFilter.IsReady && e.ResourceContext == CoreWebView2WebResourceContext.Document && NeedsFilterWait(e.Request.Uri))
+            {
+                _ = HoldUntilFilterReadyAsync(core, e);
                 return;
+            }
+            FilterRequest(core, e);
+        };
+        
+        // Âm lượng riêng từng tab: áp cho mọi thẻ video/audio, kể cả thẻ tạo sau;
+        // đổi âm lượng trên trang (vd. nút âm lượng YouTube) cũng được đồng bộ ngược về tab.
+        if (IsMuted)
+        {
+            try { core.IsMuted = true; } catch { }
+        }
+    }
+
+    async Task HoldUntilFilterReadyAsync(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        var deferral = e.GetDeferral();
+        try
+        {
+            FilterWaits++;
+            StatusText = "Đang nạp danh sách chặn trang xấu…";
+            Raise();
+            await Task.WhenAny(WebFilter.Ready, Task.Delay(20000));
+            var uri = e.Request.Uri;
+            var cat = WebFilter.Check(uri);
+            var top = IsTopDocument(uri);
+            WebFilter.DebugLog?.Invoke($"nạp xong, quyết định {uri}: {cat}, trang chính {top} (đang mở {_pendingTopUrl})");
+            if (cat != WebFilter.Category.None)
+            {
+                RespondBlocked(core, e, uri, cat, top);
+                return;
+            }
+            FilterRequest(core, e);
+        }
+        catch { }
+        finally
+        {
+            deferral.Complete();
+            if (StatusText == "Đang nạp danh sách chặn trang xấu…")
+                StatusText = "";
+            Raise();
+        }
+    }
+
+    bool IsTopDocument(string uri) =>
+        _pendingTopUrl == null || uri == _pendingTopUrl ||
+        (Uri.TryCreate(uri, UriKind.Absolute, out var a) && Uri.TryCreate(_pendingTopUrl, UriKind.Absolute, out var b) &&
+         a.IdnHost.Equals(b.IdnHost, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Trả lời yêu cầu tải một trang xấu. Trang chính: trả về ngay một trang tạm tự chuyển sang trang báo chặn
+    /// (không mở thêm điều hướng thứ hai lúc điều hướng cũ chưa xong: WebView2 có lúc để điều hướng cũ thắng).
+    /// Khung con: trả lỗi, không tải gì.
+    /// </summary>
+    void RespondBlocked(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e, string uri, WebFilter.Category cat, bool top)
+    {
+        if (!top)
+        {
+            e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
+            return;
+        }
+        var page = WebFilter.BlockPageUrl(uri, cat);
+        _userNavigateUrl = page;
+        var js = System.Text.Json.JsonSerializer.Serialize(page);
+        var html = $"<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"refresh\" content=\"0;url={System.Net.WebUtility.HtmlEncode(page)}\"><title>Trang này đã bị chặn</title></head><body style=\"font-family:Segoe UI,sans-serif;text-align:center;padding-top:20vh\"><h1>Trang này đã bị chặn</h1><script>location.replace({js});</script></body></html>";
+        e.Response = core.Environment.CreateWebResourceResponse(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(html)), 200, "OK",
+            "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store");
+        WebFilter.DebugLog?.Invoke($"chặn {uri} → {page}");
+        StatusText = "Đã chặn trang " + (Uri.TryCreate(uri, UriKind.Absolute, out var bu) ? bu.IdnHost : "");
+        Raise();
+    }
+
+    void FilterRequest(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        {
             var uri = e.Request.Uri;
             var isDoc = e.ResourceContext == CoreWebView2WebResourceContext.Document;
+            // Trang bị chặn nạp trong khung con hoặc qua đường khác (kể cả lúc danh sách vừa nạp xong giữa chừng điều hướng):
+            // không tải nội dung; trang chính thì chuyển sang trang báo chặn.
+            if (isDoc && WebFilter.Check(uri) is var docCat && docCat != WebFilter.Category.None)
+            {
+                RespondBlocked(core, e, uri, docCat, uri == _pendingTopUrl);
+                return;
+            }
+            if (!App.Settings.AdBlockEnabled)
+                return;
+            // Trang đăng nhập và trang kiểm tra "bạn có phải người thật" không bao giờ bị chặn; khi đang ở trang
+            // đăng nhập (Claude, Google...) thì không lọc gì cả, để mọi thứ trang đăng nhập cần đều tải được.
+            if (LoginSites.IsLoginUrl(uri) || LoginSites.IsLoginPage(_pendingTopUrl ?? core.Source))
+                return;
             // Tab-under: yêu cầu trang mới ngay sau khi vừa bật tab mới (chặn cả ở mức mạng).
-            if (isDoc && uri != _userNavigateUrl &&
+            if (isDoc && uri != _userNavigateUrl && !WebFilter.IsBlockPage(uri) &&
                 (DateTime.UtcNow - _lastPopupAt).TotalSeconds < 2 &&
                 Uri.TryCreate(uri, UriKind.Absolute, out var nu) && Uri.TryCreate(core.Source, UriKind.Absolute, out var cu) &&
                 !AdBlocker.SameSite(nu.IdnHost, cu.IdnHost))
@@ -425,19 +480,141 @@ public sealed class BrowserTab
             var page = _pendingTopUrl ?? core.Source;
             if (YouTubeAdBlock.ShouldBlock(uri) || AdBlocker.Shared.ShouldBlock(uri, page, isDoc))
             {
-                e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
+                Uri.TryCreate(uri, UriKind.Absolute, out var bu);
+                if (bu != null && Surrogates.IsConsentTool(bu.IdnHost))
+                    return; // công cụ hỏi đồng ý cookie: trang cần nó mới chạy được
+                var stub = bu != null && !isDoc ? Surrogates.For(bu) : null;
+                e.Response = stub != null
+                    ? core.Environment.CreateWebResourceResponse(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(stub)), 200, "OK",
+                        "Content-Type: application/javascript; charset=utf-8\r\nCache-Control: no-store")
+                    : core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
                 BlockedCount++;
+                if (BlockedLog != null)
+                {
+                    BlockedLog.Enqueue(SanitizeLogText(uri, 200));
+                    while (BlockedLog.Count > 40) BlockedLog.TryDequeue(out _);
+                }
                 _owner.OnBlockedChanged(this);
             }
-        };
-
-        // Âm lượng riêng từng tab: áp cho mọi thẻ video/audio, kể cả thẻ tạo sau;
-        // đổi âm lượng trên trang (vd. nút âm lượng YouTube) cũng được đồng bộ ngược về tab.
-        if (IsMuted)
-        {
-            try { core.IsMuted = true; } catch { }
         }
     }
+
+    /// <summary>
+    /// Mở trang báo chặn sau khi điều hướng vừa huỷ kết thúc, rồi kiểm tra lại: gọi Navigate ngay trong lúc điều hướng
+    /// trước chưa xong thì WebView2 có lúc bỏ qua, tab đứng yên ở trang cũ.
+    /// </summary>
+    async Task NavigateToBlockPageAsync(CoreWebView2 core, string page)
+    {
+        await Task.Yield();
+        var basePage = page.Split('#')[0];
+        for (var i = 0; i < 3; i++)
+        {
+            if (Core != core || _userNavigateUrl != page)
+            {
+                WebFilter.DebugLog?.Invoke($"thôi mở trang báo chặn: người dùng đã mở {_userNavigateUrl}");
+                return; // người dùng đã đi trang khác
+            }
+            try { core.Navigate(page); } catch (Exception ex) { WebFilter.DebugLog?.Invoke("không mở được trang báo chặn: " + ex.Message); return; }
+            await Task.Delay(1500);
+            if ((core.Source ?? "").StartsWith(basePage, StringComparison.OrdinalIgnoreCase) && Url.StartsWith(basePage, StringComparison.OrdinalIgnoreCase))
+                return;
+            WebFilter.DebugLog?.Invoke($"trang báo chặn chưa hiện (Source {core.Source}, tab {Url}), mở lại");
+        }
+    }
+
+    void ShowBlockedPage(CoreWebView2 core, string blockedUrl, WebFilter.Category cat)
+    {
+        var page = WebFilter.BlockPageUrl(blockedUrl, cat);
+        WebFilter.DebugLog?.Invoke($"chặn {blockedUrl} → {page}");
+        _userNavigateUrl = page;
+        _ = NavigateToBlockPageAsync(core, page);
+        StatusText = "Đã chặn trang " + (Uri.TryCreate(blockedUrl, UriKind.Absolute, out var u) ? u.IdnHost : "");
+        Raise();
+    }
+
+    static bool NeedsFilterWait(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" &&
+        !u.IdnHost.Equals(App.NewTabHost, StringComparison.OrdinalIgnoreCase) && !u.IdnHost.Equals(App.OldNewTabHost, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Số lần phải chờ danh sách chặn nạp xong mới mở trang (tự kiểm tra đọc).</summary>
+    public int FilterWaits { get; private set; }
+
+    string? _lastScanned;
+
+    /// <summary>Kết quả đọc nội dung trang lần gần nhất (tự kiểm tra đọc).</summary>
+    public ContentFilter.Verdict? LastContentVerdict { get; private set; }
+
+    async Task ContentScanAsync(CoreWebView2 core)
+    {
+        try
+        {
+            var url = core.Source;
+            if (url == _lastScanned || !ContentFilter.ShouldScan(url))
+                return;
+            _lastScanned = url;
+            var json = await core.ExecuteScriptAsync(ContentFilter.ExtractScript);
+            if (Core != core || core.Source != url)
+                return;
+            var v = ContentFilter.Judge(url, json);
+            LastContentVerdict = v;
+            if (!v.Block)
+                return;
+            if (Uri.TryCreate(url, UriKind.Absolute, out var u))
+                WebFilter.Learn(u.IdnHost);
+            ShowBlockedPage(core, url, WebFilter.Category.Adult);
+        }
+        catch
+        {
+        }
+    }
+
+    DateTime _lastCrashReload = DateTime.MinValue;
+
+    /// <summary>
+    /// Trang bị sập (hết bộ nhớ, lỗi trình hiển thị): tự tải lại một lần thay vì để trang trắng
+    /// (khách thấy như "bị văng" khỏi Claude). Sập liên tục trong 1 phút thì chỉ báo, không tải lại vòng lặp.
+    /// </summary>
+    void OnProcessFailed(CoreWebView2 core, CoreWebView2ProcessFailedEventArgs e)
+    {
+        if (e.ProcessFailedKind != CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
+            CrashLog.Write("WebView2", null, $"tiến trình dừng: {e.ProcessFailedKind}, lý do {e.Reason}, mã thoát {e.ExitCode}");
+        if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited)
+        {
+            // Cả WebView2 dừng: mọi tab trắng. Mở lại tab này (WebView2 tạo lại), không để khách thấy như app sập.
+            _ = _owner.Dispatcher.InvokeAsync(async () =>
+            {
+                await Task.Delay(500);
+                try { await RecreateAfterBrowserExitAsync(); } catch (Exception ex) { CrashLog.Write("mở lại tab", ex); }
+            });
+            return;
+        }
+        if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
+        {
+            StatusText = "Trang đang không phản hồi; chờ chút hoặc bấm Tải lại.";
+            Raise();
+            return;
+        }
+        if (e.ProcessFailedKind != CoreWebView2ProcessFailedKind.RenderProcessExited)
+            return;
+        if (WebView == null || Core != core || IsDiscarded)
+            return;
+        if ((DateTime.UtcNow - _lastCrashReload).TotalSeconds > 60)
+        {
+            _lastCrashReload = DateTime.UtcNow;
+            CrashReloads++;
+            StatusText = "Trang vừa bị dừng đột ngột, đã tự tải lại.";
+            Raise();
+            _ = _owner.Dispatcher.InvokeAsync(() => { try { core.Reload(); } catch { } });
+        }
+        else
+        {
+            StatusText = "Trang bị dừng nhiều lần; bấm Tải lại.";
+            Raise();
+        }
+    }
+
+    /// <summary>Số lần tự tải lại sau khi trang bị sập (tự kiểm tra đọc).</summary>
+    public int CrashReloads { get; private set; }
 
     DateTime _lastPopupAt = DateTime.MinValue;
 
@@ -446,6 +623,9 @@ public sealed class BrowserTab
 
     /// <summary>Danh sách gần đây (để tự kiểm tra và hiện trong menu khiên).</summary>
     public List<string> PopupLog { get; } = [];
+
+    /// <summary>Chỉ dùng khi tự kiểm (bật bằng cách gán): 40 địa chỉ bị chặn quảng cáo gần nhất.</summary>
+    public System.Collections.Concurrent.ConcurrentQueue<string>? BlockedLog { get; set; }
 
     DateTime _lastClickAt = DateTime.MinValue;
     bool _lastClickInter;
@@ -484,6 +664,8 @@ public sealed class BrowserTab
     {
         if (e.Uri == _userNavigateUrl || e.NavigationKind != CoreWebView2NavigationKind.NewDocument)
             return false; // người dùng tự gõ, lùi/tới, tải lại
+        if (LoginSites.IsLoginUrl(e.Uri) || WebFilter.IsBlockPage(e.Uri))
+            return false; // chuyển sang trang đăng nhập (Google, Claude...) hoặc trang báo chặn
         var current = core.Source;
         if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var target) || (target.Scheme != "http" && target.Scheme != "https"))
             return false;
@@ -521,6 +703,8 @@ public sealed class BrowserTab
     string? _ytScriptId;
     string? _popupScriptId;
 
+    string? _cosmeticUrl;
+
     async Task ApplyCosmeticCssAsync(CoreWebView2 core)
     {
         if (!App.Settings.AdBlockEnabled)
@@ -528,8 +712,12 @@ public sealed class BrowserTab
         try
         {
             var src = core.Source;
-            if (!Uri.TryCreate(src, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
+            if (!Uri.TryCreate(src, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https") || LoginSites.IsLoginPage(src))
                 return;
+            // Mỗi lần tải trang chỉ chèn một lần (trước đây chèn hai lần: lúc dựng trang và lúc tải xong).
+            if (_cosmeticUrl == src)
+                return;
+            _cosmeticUrl = src;
             var css = AdBlocker.Shared.GetCosmeticCss(src);
             if (string.IsNullOrEmpty(css))
                 return;
@@ -814,6 +1002,22 @@ public sealed class BrowserTab
         }
     }
 
+    /// <summary>WebView2 dừng hẳn: bỏ khung cũ; tab đang xem thì mở lại ngay, tab nền mở lại khi bấm vào.</summary>
+    async Task RecreateAfterBrowserExitAsync()
+    {
+        if (IsDiscarded || WebView == null)
+            return;
+        var wv = WebView;
+        _owner.DetachWebView(this);
+        WebView = null;
+        try { wv.Dispose(); } catch { }
+        IsDiscarded = true;
+        IsSleeping = true;
+        Raise();
+        if (IsActive)
+            await WakeAsync(await _owner.Environment);
+    }
+
     /// <summary>Tab được chọn lại: đánh thức (hoặc mở lại nếu đã ngủ sâu).</summary>
     public async Task WakeAsync(CoreWebView2Environment env)
     {
@@ -909,15 +1113,15 @@ public sealed class MemoryMonitor
 /// <summary>Trả bộ nhớ làm việc thừa của tiến trình chính về hệ thống khi cửa sổ thu nhỏ / không dùng.</summary>
 public static class WorkingSetTrim
 {
-    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
-    [DllImport("kernel32.dll", SetLastError = true)] static extern bool SetProcessWorkingSetSize(IntPtr hProcess, IntPtr min, IntPtr max);
-
+    /// <summary>
+    /// Chỉ dọn rác .NET, không chặn giao diện. Trước đây còn ép Windows đẩy toàn bộ bộ nhớ của app ra đĩa
+    /// (SetProcessWorkingSetSize): quay lại cửa sổ thì phải nạp lại từ đĩa, cửa sổ đơ vài giây.
+    /// </summary>
     public static void Trim()
     {
         try
         {
             GC.Collect(2, GCCollectionMode.Optimized, blocking: false, compacting: false);
-            SetProcessWorkingSetSize(GetCurrentProcess(), new IntPtr(-1), new IntPtr(-1));
         }
         catch
         {

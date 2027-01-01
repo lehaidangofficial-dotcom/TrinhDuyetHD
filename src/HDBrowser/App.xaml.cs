@@ -58,8 +58,10 @@ public partial class App : Application
                 "--enable-quic --enable-gpu-rasterization --enable-zero-copy --ignore-gpu-blocklist " +
                 // Cho phép video tự phát khi mở tab mới (kể cả khi đã lọc quảng cáo, không còn quảng cáo mở màn).
                 "--autoplay-policy=no-user-gesture-required " +
-                // Đừng giữ trang cũ trong bộ nhớ đệm tiến/lùi; giới hạn heap JS và cache đĩa để đỡ RAM.
-                "--disable-features=BackForwardCache --js-flags=--max-old-space-size=384 --disk-cache-size=134217728 " +
+                // Đừng giữ trang cũ trong bộ nhớ đệm tiến/lùi; giới hạn cache đĩa để đỡ chỗ.
+                // KHÔNG giới hạn bộ nhớ JavaScript (trước đây 384 MB): trang nặng như Claude, Gemini chạm trần
+                // thì giật liên tục rồi sập (khách thấy bị văng, cửa sổ đơ). Tab nền đã có chế độ ngủ để đỡ RAM.
+                "--disable-features=BackForwardCache --disk-cache-size=134217728 " +
                 "--force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-background-networking",
         };
         return CoreWebView2Environment.CreateAsync(null, userDataFolder, options);
@@ -77,10 +79,31 @@ public partial class App : Application
                 m.OnThemeChanged();
     }
 
+    /// <summary>App đang thoát hẳn (cập nhật, tự kiểm xong): cho mọi cửa sổ đóng.</summary>
+    public static bool Quitting { get; private set; }
+
+    public static void Quit(int code = 0)
+    {
+        Quitting = true;
+        Current.Shutdown(code);
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         StartupTrace.Mark("OnStartup");
+        // Lỗi không lường trước: ghi vào nhật ký trên máy; lỗi ở giao diện thì giữ app chạy tiếp thay vì tắt hẳn.
+        DispatcherUnhandledException += (_, ev) =>
+        {
+            CrashLog.Write("giao diện", ev.Exception);
+            ev.Handled = true;
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, ev) => CrashLog.Write("nặng" + (ev.IsTerminating ? " (app tắt)" : ""), ev.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, ev) =>
+        {
+            CrashLog.Write("tác vụ nền", ev.Exception);
+            ev.SetObserved();
+        };
         Settings = AppSettings.Load();
         StartupTrace.Mark("đọc cài đặt xong");
         // Khởi động WebView2 ngay từ đầu, song song với việc dựng cửa sổ (sau khi đọc cài đặt).
@@ -89,6 +112,8 @@ public partial class App : Application
         if (!Settings.DarkTheme)
             ApplyTheme(false);
         AdBlocker.Shared.StartInBackground();
+        WebFilter.StartInBackground();
+        _ = Task.Run(Session.DeleteOld); // không mở lại tab cũ: xoá tệp phiên của bản cũ
         _ = Task.Run(Incognito.CleanLeftovers);
 
         // Chỉ kiểm tra WebView2 Runtime khi tạo môi trường thất bại (đỡ tốn thời gian lúc mở app).

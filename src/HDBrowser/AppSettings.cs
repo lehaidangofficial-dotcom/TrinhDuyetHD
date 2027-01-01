@@ -20,6 +20,8 @@ public sealed class AppSettings
     public bool DarkTheme { get; set; } = true;
     public bool ShowAiPanel { get; set; }
     public string AiService { get; set; } = "chatgpt";
+    /// <summary>Trang đang xem lần trước của từng AI (cuộc trò chuyện đang dở), để mở lại đúng chỗ.</summary>
+    public Dictionary<string, string> AiLastUrls { get; set; } = [];
     public double AiPanelWidth { get; set; } = 420;
     public string AiProjectFolder { get; set; } = "";
     public string GitHubSyncFolder { get; set; } = "";
@@ -28,16 +30,8 @@ public sealed class AppSettings
     public bool HttpsOnlyMode { get; set; } = true;
     public bool AntiFingerprintEnabled { get; set; } = true;
     public bool AutoCleanOnExit { get; set; }
-    public bool RestoreSessionOnStartup { get; set; } = true;
     public bool VerticalTabs { get; set; }
-    public List<string> SavedSessionUrls { get; set; } = [];
 
-    /// <summary>Bộ gõ tiếng Việt có sẵn: bật/tắt (mặc định tắt để không đụng Unikey/EVKey), kiểu gõ, kiểu đặt dấu.</summary>
-    public bool VnTypingOn { get; set; }
-    public string VnTypingMethod { get; set; } = "telex";
-    public bool VnToneNewStyle { get; set; }
-    /// <summary>Đã từng bật bộ gõ HD: chỉ khi đó Ctrl+Shift mới bật/tắt (tránh đụng phím tắt của Unikey).</summary>
-    public bool VnTypingUsed { get; set; }
 
     /// <summary>Trình duyệt tự hỏi lưu mật khẩu và tự điền khi bấm vào ô đăng nhập.</summary>
     public bool PasswordManagerEnabled { get; set; } = true;

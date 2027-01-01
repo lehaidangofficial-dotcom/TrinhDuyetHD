@@ -51,6 +51,19 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
         DownloadService.RiskyAnswer = _ => true;
         DownloadService.Notified += (text, _) => { notices.Add(text); Log("  (thông báo) " + text); };
         w.Closing += (_, _) => Log("  (cửa sổ chính đang đóng)\n" + System.Environment.StackTrace);
+        CrashLog.Echo = t => Log("  (nhật ký lỗi) " + t);
+        try
+        {
+            // Ghi các thông điệp đóng cửa sổ gửi tới cửa sổ chính (để biết ai đóng app).
+            var hs = System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(w).Handle);
+            hs?.AddHook((IntPtr hwnd, int msg, IntPtr wp, IntPtr lp, ref bool handled) =>
+            {
+                if (msg is 0x10 or 0x2 || (msg == 0x112 && ((long)wp & 0xFFF0) == 0xF060))
+                    Log($"  (thông điệp cửa sổ chính) 0x{msg:X} wParam=0x{(long)wp:X}");
+                return IntPtr.Zero;
+            });
+        }
+        catch { }
         Application.Current.DispatcherUnhandledException += (_, e) => Log("  (lỗi giao diện) " + e.Exception);
         TaskScheduler.UnobservedTaskException += (_, e) => Log("  (lỗi tác vụ) " + e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log("  (lỗi nặng) " + e.ExceptionObject);
@@ -81,11 +94,21 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
             await Step("Nút Tông (YouTube)", TestTong);
             await Step("Cài đặt, cập nhật", TestSettings);
             await Step("Nhập dữ liệu từ Chrome, Cốc Cốc", TestImport);
-            await Step("Bộ gõ tiếng Việt", TestVietTyping);
-            await Step("Dịch trang sang tiếng Việt", TestTranslate);
             await Step("Mật khẩu: lưu và tự điền", TestPasswords);
             await Step("Đồng bộ dấu trang, mật khẩu", TestSync);
             await Step("Tiện ích Chrome Web Store", TestChromeStore);
+            await Step("Chặn web đồi trụy, cá cược, lừa đảo", TestWebFilter);
+            await Step("Đăng nhập Google, Claude: trang không bị sửa", TestLoginSites);
+            await Step("Trang sập tự tải lại, cửa sổ không đơ", TestCrashAndFreeze);
+            await Step("Bỏ bộ gõ tiếng Việt có sẵn", TestNoVietTyping);
+            await Step("Đọc nội dung trang để chặn trang đồi trụy", TestContentFilter);
+            await Step("Nút tải lại xoay khi đang tải", TestReloadSpinner);
+            await Step("Chặn mã thống kê không làm hỏng nút bấm", TestSurrogates);
+            await Step("Cửa sổ đăng nhập tự đóng: app không sập", TestLoginPopupLoop);
+            await Step("Đăng nhập Google, Claude, Facebook, Microsoft, ChatGPT, TikTok, Zalo", TestLoginPlatforms);
+            await Step("Tắt app rồi mở lại: còn đăng nhập, không mở lại tab", TestLoginKeptAfterRestart);
+            await Step("RAM", TestRam);
+            await Step("RAM do mã chèn vào trang", TestScriptCost);
         }
         catch (Exception ex)
         {
@@ -104,7 +127,7 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
             _server?.Dispose();
             Running = false;
             await Task.Delay(1500);
-            Application.Current.Shutdown(_fail == 0 ? 0 : 1);
+            App.Quit(_fail == 0 ? 0 : 1);
         }
     }
 
@@ -142,7 +165,8 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
         var (ok, status) = await NavigateAndWait(tab, "google.com", 30);
         Check("Mở google.com từ thanh địa chỉ", ok, $"HTTP {status}, tiêu đề \"{tab.Title}\", địa chỉ {tab.Url}");
         var (ok2, status2) = await NavigateAndWait(tab, "học lập trình C#", 30);
-        Check("Gõ chữ thường thì tìm trên Google", ok2 && tab.Url.Contains("google.com/search"), tab.Url);
+        await WaitUntil(() => tab.Url.Contains("google.com/search") && !tab.IsLoading, 15);
+        Check("Gõ chữ thường thì tìm trên Google (chế độ an toàn)", tab.Url.Contains("google.com/search") && tab.Url.Contains("safe=active"), $"{tab.Url} (lần tải đầu {(ok2 ? "đạt" : "được chuyển sang tìm kiếm an toàn")})");
         Check("Nút Lùi bật sau khi chuyển trang", tab.Core!.CanGoBack);
         tab.Core.GoBack();
         await Task.Delay(2500);
@@ -215,10 +239,8 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
         Check("Tab nền tự ngủ sau thời gian chờ", bg.IsSleeping && (bg.Core?.IsSuspended ?? false),
             $"IsSuspended={bg.Core?.IsSuspended}");
         await Task.Delay(3000);
-        w.UpdateMemoryText();
         Log($"  sau 3s: bg ngủ={bg.IsSleeping} bg active={bg.IsActive} số tab={w.Tabs.Count} tab ngủ={w.Tabs.Count(t => t.IsSleeping)} bg còn trong danh sách={w.Tabs.Contains(bg)}");
         Log($"  RAM trước: {before:0} MB, sau: {w.Memory.TotalMb():0} MB, tab tính tiết kiệm ~{bg.SavedMb:0} MB");
-        Check("Hiện RAM đang tiết kiệm trên thanh trạng thái", w.MemoryText.Text.Contains("tiết kiệm"), w.MemoryText.Text);
         await Shot("04-tab-ngu");
 
         await w.ActivateAsync(bg);
@@ -322,7 +344,7 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
         try { exe?.Operation?.Cancel(); } catch { }
         tab.Core.CloseDefaultDownloadDialog();
         foreach (var f in Directory.GetFiles(DownloadService.DownloadsFolder, "HD-thu-chuong-trinh*"))
-            File.Delete(f);
+            try { File.Delete(f); } catch (Exception ex) { Log("  (dọn tệp thử chưa xoá được, Defender đang giữ) " + ex.Message); }
 
         DownloadsWindow.ShowFor(w);
         await Task.Delay(800);
@@ -382,7 +404,7 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
         await NavigateAndWait(tab, "", 10);
         await Task.Delay(1000);
         await Shot("06-an-danh", inc);
-        inc.Close();
+        inc.CloseWindow();
         if (inc.IncognitoDeleteTask != null)
             await Task.WhenAny(inc.IncognitoDeleteTask, Task.Delay(30000));
         Check("Đóng cửa sổ ẩn danh thì xoá hồ sơ tạm", !Directory.Exists(folder), folder);
@@ -480,28 +502,62 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
             await Task.WhenAny(w.AiReady, Task.Delay(30000));
         foreach (var (key, name, _) in MainWindow.AiServicesList)
         {
+            w.SelectAiService(key);
+            if (w.AiReady != null)
+                await Task.WhenAny(w.AiReady, Task.Delay(30000));
             var core = w.AiView?.CoreWebView2;
             if (core == null)
             {
                 Check($"Thanh AI: {name}", false, "khung AI chưa sẵn sàng");
                 continue;
             }
-            var tcs = new TaskCompletionSource<(bool, int)>();
-            void Done(object? s, CoreWebView2NavigationCompletedEventArgs e) => tcs.TrySetResult((e.IsSuccess, e.HttpStatusCode));
-            core.NavigationCompleted += Done;
-            w.SelectAiService(key);
-            var r = await Task.WhenAny(tcs.Task, Task.Delay(40000));
-            core.NavigationCompleted -= Done;
+            var hostWord = key == "chatgpt" ? "chatgpt" : key == "gemini" ? "google" : "claude";
+            await WaitUntil(() => Uri.TryCreate(core.Source, UriKind.Absolute, out var s0) && s0.Host.Contains(hostWord), 40);
             await Task.Delay(4000);
-            var (ok, status) = r == tcs.Task ? tcs.Task.Result : (false, 0);
             var title = core.DocumentTitle;
             var body = await Eval(core, "document.body ? document.body.innerText.slice(0, 160) : ''");
-            var loaded = Uri.TryCreate(core.Source, UriKind.Absolute, out var src)
-                && src.Host.Contains(key == "chatgpt" ? "chatgpt" : key == "gemini" ? "google" : "claude")
-                && body.Trim('"').Length > 40;
-            Check($"Thanh AI: {name} mở được", ok || status is 200 or 403 || loaded, $"HTTP {status}, địa chỉ {core.Source}, tiêu đề \"{title}\", nội dung: {body.Replace("\\n", " ")}");
+            var loaded = Uri.TryCreate(core.Source, UriKind.Absolute, out var src) && src.Host.Contains(hostWord) && body.Trim('"').Length > 40;
+            var onHost = src != null && src.Host.Contains(hostWord);
+            Check($"Thanh AI: {name} mở được", loaded || (onHost && title.Length > 0), $"địa chỉ {core.Source}, tiêu đề \"{title}\", nội dung: {body.Replace("\\n", " ")}");
             await Shot($"07-ai-{key}");
         }
+
+        // Đổi qua lại giữa các AI, ẩn rồi hiện thanh AI: giữ nguyên khung và trang, không tải lại.
+        var first = MainWindow.AiServicesList[0].Key;
+        var last = MainWindow.AiServicesList[^1].Key;
+        w.SelectAiService(first);
+        var firstView = w.AiView;
+        var firstCore = firstView?.CoreWebView2;
+        if (firstCore != null)
+        {
+            var marker = await Eval(firstCore, "window.__hdKeep = 'con-nguyen-' + Date.now(); window.__hdKeep");
+            var navs = 0;
+            void Count(object? s0, CoreWebView2NavigationStartingEventArgs e0) => navs++;
+            firstCore.NavigationStarting += Count;
+            w.SelectAiService(last);
+            await Task.Delay(800);
+            w.SelectAiService(first);
+            await Task.Delay(800);
+            w.ShowAiPanel(false);
+            await Task.Delay(500);
+            w.ShowAiPanel(true);
+            await Task.Delay(800);
+            w.SelectAiService(first); // bấm lại đúng AI đang mở
+            await Task.Delay(800);
+            firstCore.NavigationStarting -= Count;
+            var still = await Eval(firstCore, "window.__hdKeep || ''");
+            Check("Thanh AI: đổi AI, ẩn rồi hiện lại không tải lại trang (giữ cuộc trò chuyện)",
+                navs == 0 && still == marker && w.AiView == firstView && w.AiViewCount == MainWindow.AiServicesList.Length,
+                $"số lần tải lại {navs}, dấu trên trang trước {marker} sau {still}, số khung {w.AiViewCount}");
+        }
+        else
+            Check("Thanh AI: đổi AI không tải lại trang", false, "khung AI chưa sẵn sàng");
+
+        // Lần sau mở app: mở lại đúng trang AI lần trước (cùng trang AI, https).
+        var lastUrls = App.Settings.AiLastUrls;
+        Check("Thanh AI: nhớ trang đang xem của từng AI để mở lại lần sau",
+            MainWindow.AiServicesList.Any(a => lastUrls.ContainsKey(a.Key)),
+            string.Join(", ", lastUrls.Select(kv => kv.Key + "=" + kv.Value)));
         w.ShowAiPanel(false);
     }
 
@@ -625,7 +681,7 @@ public sealed partial class SelfTest(MainWindow w, string outDir)
         sw.Close();
         var r = await UpdateChecker.CheckAsync("");
         Check("Kiểm tra cập nhật khi chưa có máy chủ: báo chưa cấu hình", !r.Configured);
-        Check("Phiên bản app", App.VersionText == "1.0.19", App.VersionText);
+        Check("Phiên bản app", App.VersionText == "1.0.22", App.VersionText);
         Check("Tự cập nhật mặc định hỏi bản mới trên GitHub", App.Settings.UpdateUrl == AppSettings.DefaultUpdateUrl, App.Settings.UpdateUrl);
         var gh = await UpdateChecker.CheckAsync(AppSettings.DefaultUpdateUrl);
         Log($"  (cập nhật từ GitHub) đọc được: {gh.Ok}, bản mới nhất {gh.Latest}, tải: {gh.DownloadUrl} {gh.Error}");

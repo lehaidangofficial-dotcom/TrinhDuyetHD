@@ -70,7 +70,10 @@
                 <StackPanel Orientation="Horizontal">
                     <Button x:Name="BackButton" Style="{StaticResource IconButton}" Content="&#xE72B;" ToolTip="Lùi (Alt+←)" Click="Back_Click"/>
                     <Button x:Name="ForwardButton" Style="{StaticResource IconButton}" Content="&#xE72A;" ToolTip="Tới (Alt+→)" Click="Forward_Click"/>
-                    <Button x:Name="ReloadButton" Style="{StaticResource IconButton}" Content="&#xE72C;" ToolTip="Tải lại (F5)" Click="Reload_Click"/>
+                    <Button x:Name="ReloadButton" Style="{StaticResource IconButton}" ToolTip="Tải lại (F5)" Click="Reload_Click">
+                        <TextBlock x:Name="ReloadGlyph" Text="&#xE72C;" FontFamily="{StaticResource IconFont}" RenderTransformOrigin="0.5,0.5"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Button>
                     <Button x:Name="HomeButton" Style="{StaticResource IconButton}" Content="&#xE80F;" ToolTip="Trang tab mới" Click="Home_Click"/>
                 </StackPanel>
 
@@ -105,11 +108,6 @@
                             <TextBlock x:Name="TongButtonText" Text="Tông" FontFamily="{StaticResource UiFont}" FontWeight="SemiBold" FontSize="12"
                                        Margin="5,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
-                    </Button>
-                    <Button x:Name="TranslateButton" Style="{StaticResource IconButton}" Content="&#xF2B7;" ToolTip="Dịch trang sang tiếng Việt" Click="Translate_Click"/>
-                    <Button x:Name="VnButton" Style="{StaticResource IconButton}" Width="Auto" Padding="8,0" Click="Vn_Click" MouseRightButtonUp="Vn_RightClick"
-                            ToolTip="Bộ gõ tiếng Việt có sẵn (bấm để bật/tắt, chuột phải để chọn Telex/VNI)">
-                        <TextBlock x:Name="VnButtonText" Text="E" FontFamily="{StaticResource UiFont}" FontWeight="Bold" FontSize="13" VerticalAlignment="Center"/>
                     </Button>
                     <Button x:Name="VolumeButton" Style="{StaticResource IconButton}" Content="&#xE767;" ToolTip="Âm lượng của tab này" Click="Volume_Click"/>
                     <Button x:Name="VideoButton" Style="{StaticResource IconButton}" Content="&#xE714;" ToolTip="Tải video từ trang này (yt-dlp)" Click="Video_Click"/>
@@ -219,11 +217,6 @@
         <Border Grid.Row="4" Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="0,1,0,0" Padding="10,3">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <TextBlock Text="&#xE708;" FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center"
-                               Foreground="{DynamicResource AccentBrush}" Margin="0,0,6,0"/>
-                    <TextBlock x:Name="MemoryText" FontSize="12" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
-                </StackPanel>
                 <TextBlock x:Name="StatusText" FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center"/>
             </DockPanel>
